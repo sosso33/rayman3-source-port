@@ -278,6 +278,10 @@ générées pour arm64, x86_64 et ARMv7 (`port/loader/r3_loader_tables_*.c`) ; l
 n'a pas été essayée (en-tête de `tools/native/build.sh`) ; `tools/check64.py` compile `src/` pour x86_64, arm64 et i386
 (`docs/decompilation.md`). Le dorsal POSIX vise aussi Linux et BSD (en-tête de `port/sys/r3_sys.h`).
 
+**Mac Intel** (x86_64) est expérimental aussi : `./build.sh macos-intel`, sans changement du code. Essayé sous Rosetta
+seulement ; dans Wood_10 et Intro_15, la même suite de touches donne les mêmes traces que sur Apple Silicon
+(`docs/portage_natif.md`, « Mac Intel »).
+
 **Windows x64** est expérimental : construit depuis macOS par `./build.sh windows` (mingw-w64), essayé sous Wine
 seulement, films sautés. Le premier essai a montré un défaut instructif : Rayman restait bloqué après un pas ou en chute
 après un saut. La fonction « l'animation est-elle finie ? » renvoie un octet, et une déclaration en attendait quatre. Le

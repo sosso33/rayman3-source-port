@@ -101,7 +101,8 @@ films de fin de niveau dans leur enchaînement réel, les mondes après Wood_11.
 * **PS Vita** : saccades tant que le cache des nuanceurs se remplit ; textures compressées, invites de boutons
   PlayStation et écrans de chargement 16:9 restent à faire dans le moteur (`docs/pack_vita.md`).
 * **Plates-formes** : seules macOS arm64 et la PS Vita sont jouées ; Windows x64 est construit et essayé sous Wine
-  seulement, jamais sur un vrai PC (`docs/portage_natif.md`, « Windows x64 »).
+  seulement, jamais sur un vrai PC, et la version Mac Intel sous Rosetta seulement (`docs/portage_natif.md`, « Windows
+  x64 » et « Mac Intel »).
 
 ### Réglé depuis le 2026-12-12
 
