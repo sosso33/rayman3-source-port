@@ -39,8 +39,8 @@ Le jeu compilé avec le dorsal de son `sdl3` (celui par défaut), deux relevés 
 ```
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 40 $T/l07.log \
     R3_NO_VIDEO=1 R3_SOUND_TRACE=1 R3_SOUND_STATS=1
-grep -c '^\[son\] requête' $T/l07.log
-grep -m3 '^\[son' $T/l07.log
+grep -c '^\[sound\] request' $T/l07.log
+grep -m3 '^\[sound' $T/l07.log
 ```
 
 ```
@@ -62,7 +62,7 @@ grep -m3 '^\[son' $T/l07.log
 Et le thème musical :
 
 ```
-grep '^\[son sdl3\] .*thème' $T/l07.log | head -3
+grep '^\[sound sdl3\] .*theme' $T/l07.log | head -3
 ```
 
 ```

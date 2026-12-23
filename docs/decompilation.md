@@ -4,14 +4,14 @@
 
 But : un code C au comportement équivalent à celui du jeu, vérifié contre l'exécutable Mac PowerPC d'origine
 tournant dans rosetta-ppc (rppc). Base de lecture : la version Mac (symboles, templates de byte-swap).
-Contexte et décisions : `../NOTES.md`, `../FAQ.md`, `../ANALYSIS.md`.
+Contexte et décisions : notes de travail de l'auteur (`NOTES.md`, `FAQ.md`, `ANALYSIS.md`), hors du dépôt.
 
 ## Pourquoi la version Mac PowerPC plutôt que Windows
 
 Rayman 3 est sorti d'abord sur PC (Windows, x86, 2003). La version Mac est un portage de Zonic (édité par Feral,
 fin 2003) : le même code C du moteur Ubisoft, recompilé pour PowerPC avec CodeWarrior, posé sur des couches de
 compatibilité (`IndirectX` imite DirectX 8, `Macdoze` imite Win32). La logique du jeu est donc la même ; seuls
-l'affichage, le son et les entrées passent par ces couches. Le plan d'origine (`../NOTES.md`, 2026-10-13) faisait
+l'affichage, le son et les entrées passent par ces couches. Le plan d'origine (`NOTES.md`, 2026-10-13) faisait
 du Mac un simple dictionnaire de symboles et de Windows la référence. Le 2026-12-04, le Mac 1.0.2 est devenu la base
 complète (lecture **et** référence de comportement), pour quatre raisons :
 

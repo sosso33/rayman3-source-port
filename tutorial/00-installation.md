@@ -73,7 +73,7 @@ tools/native/build.sh $T/build
 ```
 
 ```
-compiled 318 files, 0 failure(s)
+compiled 319 files, 0 failure(s)
 linked: /tmp/r3tuto/build/r3 (arm64; render vulkan, sound sdl3, video ffmpeg)
 ```
 
@@ -104,9 +104,11 @@ cat $T/run.log
 ```
 
 ```
-arrêté après 40 s
+stopped after 40 s
+[settings] /tmp/r3tuto/user/Preferences/Rayman3Port.ini created with the default values
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [loader] big-endian (Mac) data (byte order detected on fix)
+[pack] replacement textures: none
 level checksum doesn't match with fix checksum !!!
 ```
 
@@ -121,7 +123,8 @@ level checksum doesn't match with fix checksum !!!
 * le journal est coupé à 20 Mo, et le processus est **toujours tué** à la fin du délai (`kill -9`) : « arrêté
   après 40 s ». Si le jeu s'arrête de lui-même, la ligne devient « terminé ».
 
-Les trois lignes du jeu :
+`[settings]` : au premier lancement, le portage crée son fichier de réglages dans `$T/user`. `[pack]` : aucun pack de
+textures dans les données. Les trois autres lignes du jeu :
 
 * `[vulkan] … offscreen` : le dorsal de rendu a trouvé un périphérique Vulkan (ici par MoltenVK) ;
 * `[loader] big-endian (Mac) data` : le **chargeur natif** (`port/loader/`) a reconnu l'ordre des
@@ -144,7 +147,7 @@ appels du jeu) :
 ```
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 45 $T/run2.log \
     R3_RENDER_STATS=1 R3_D3D_STATS=1
-grep -m1 '^\[vulkan\] image' $T/run2.log
+grep -m1 '^\[vulkan\] frame' $T/run2.log
 ```
 
 Les variables passées **après** le nom du journal vont au jeu seul (`env "$@"` dans `run.sh`) : c'est la façon
@@ -181,6 +184,6 @@ Rien à défaire dans le dépôt :
 git status --short
 ```
 
-ne doit rien montrer d'autre que ce qui y était avant toi (au moment de la rédaction, les dossiers `book/` et
-`manual/`, écrits en parallèle). Le dossier `$T/user` est resté vide : le jeu n'y écrit qu'en sauvegardant ou
-en enregistrant ses options, ce que personne n'a demandé.
+ne doit rien montrer d'autre que ce qui y était avant toi. Le dossier `$T/user` ne contient que
+`Preferences/Rayman3Port.ini`, créé au premier lancement : le jeu n'y écrit ensuite qu'en sauvegardant ou en
+enregistrant ses options, ce que personne n'a demandé.

@@ -55,10 +55,10 @@ grep -rhoE 'getenv\("R3_[A-Z_0-9]*"\)' port src | sort -u | wc -l
 ```
 
 ```
-      60
+      82
 ```
 
-Soixante variables. Celle de cette leçon : `R3_DEBUG_WHERE=perso,…` (`port/glue/r3_hudtrace.c`) écrit la
+Quatre-vingt-deux variables. Celle de cette leçon : `R3_DEBUG_WHERE=perso,…` (`port/glue/r3_hudtrace.c`) écrit la
 position des persos nommés toutes les 100 trames. Le perso du joueur s'appelle `Rayman`.
 
 ## Modifier
@@ -102,9 +102,10 @@ head -16 $T/l04.log
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [tuto] trame 0 niveau  mode 1
 [loader] big-endian (Mac) data (byte order detected on fix)
+[pack] replacement textures: none
 level checksum doesn't match with fix checksum !!!
 [hud] t100 where Rayman (16.81 131.12 -2.91)
-[R3_LEVEL] menumap -> Intro_15 (trame 200)
+[R3_LEVEL] menumap -> Intro_15 (frame 200)
 level checksum doesn't match with fix checksum !!!
 [hud] t100 where Rayman (-97.59 75.09 -7.97)
 [hud] t200 where Rayman (-97.59 75.09 -7.97)
@@ -121,8 +122,8 @@ Lis-le ligne par ligne, c'est toute la leçon :
 
 * `[tuto] trame 0 niveau  mode 1` : ta trace tourne **avant** le premier chargement. Le nom de niveau est vide,
   le mode vaut 1. La colle voit le jeu dès le premier pompage ;
-* `[hud] t100 où Rayman (16.81 …)` : dans `menumap`, l'écran-titre, il existe un perso `Rayman` ;
-* `[R3_LEVEL] menumap -> Intro_15 (trame 200)` : la demande de changement de niveau, à la trame 200 ;
+* `[hud] t100 where Rayman (16.81 …)` : dans `menumap`, l'écran-titre, il existe un perso `Rayman` ;
+* `[R3_LEVEL] menumap -> Intro_15 (frame 200)` : la demande de changement de niveau, à la trame 200 ;
 * le second `level checksum…` : le chargement d'`Intro_15` (le même bug de l'original que la leçon 0) ;
 * `[hud] t100` **de nouveau** : le compteur de trames est reparti de 0 au chargement ;
 * `[tuto] trame 300 … mode 9`, puis toutes les 300 trames : en jeu, le mode vaut 9.
@@ -132,7 +133,7 @@ Ce 9 est une bonne occasion de te méfier des noms. `src/main/main.c` l'appelle
 `src/gam/gam_engine_struct.h` dit « 9 : changement de niveau, supposé ». Ta trace tranche : c'est la valeur
 pendant tout le jeu. Le code est vérifié ; les noms, eux, sont parfois des hypothèses (leçon 2).
 
-Plus loin dans le journal, sans aucune entrée, Rayman bouge une fois (`t1700 où Rayman (-95.90 56.43 -9.09)`) :
+Plus loin dans le journal, sans aucune entrée, Rayman bouge une fois (`t1700 where Rayman (-95.90 56.43 -9.09)`) :
 le début d'`Intro_15` est une cinématique qui le déplace. Pour le piloter, il faut des entrées (leçon 8).
 
 ## Défaire

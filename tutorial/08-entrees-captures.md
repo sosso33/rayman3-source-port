@@ -56,10 +56,11 @@ cat $T/l08.log
 ```
 
 ```
-terminé
+done
 2026-12-12 01:06:51.359 r3[47078:3956264] [script] /tmp/r3tuto/menu.txt: 7 events
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [loader] big-endian (Mac) data (byte order detected on fix)
+[pack] replacement textures: none
 level checksum doesn't match with fix checksum !!!
 [d3d] frame 600 captured: /tmp/r3tuto/cap8/image_00600.png
 2026-12-12 01:07:06.385 r3[47078:3956264] [script] 15.03 s, frame 655: down 0x01
@@ -75,7 +76,7 @@ level checksum doesn't match with fix checksum !!!
 
 À lire, dans l'ordre :
 
-* `terminé` et non « arrêté après 55 s » : le `quit` a fermé le jeu proprement, avant le délai. C'est la seule
+* `done` et non « stopped after 55 s » : le `quit` a fermé le jeu proprement, avant le délai. C'est la seule
   façon d'obtenir les bilans écrits à la fermeture (`R3_RENDER_STATS`, `R3_SOUND_STATS`…), puisque `run.sh`
   tue le processus sinon ;
 * `7 événements` : un `press` en fait deux (appui, relâche), plus le `quit` ;
@@ -117,7 +118,7 @@ Le journal montre les touches attendues (`down 0x01`, deux fois `down 0xD0`, `do
 
 Regarde de nouveau le menu principal de l'image 1200 du premier lancement : **Continue** est d'un bleu sombre,
 les autres entrées sont claires. Continue est **désactivée** : il n'y a pas de sauvegarde, puisque ton
-`R3_USER_DIR` est vide. Le curseur la saute. Depuis New, un cran vers le bas mène donc directement à Options, et
+`R3_USER_DIR` n'en contient aucune. Le curseur la saute. Depuis New, un cran vers le bas mène donc directement à Options, et
 deux crans à Album.
 
 Corrige le script (un seul `+5 press Down`, puis `+2 press Return`) et relance :
@@ -153,5 +154,6 @@ git status --short
 ls -A $T/user
 ```
 
-Le dossier utilisateur est resté vide : naviguer dans le menu n'écrit rien. Les scripts et les PNG restent dans
+Le dossier utilisateur ne contient que `Preferences`, les réglages créés au premier lancement : naviguer dans le menu
+n'écrit rien. Aucune sauvegarde n'est apparue. Les scripts et les PNG restent dans
 `$T`.

@@ -129,7 +129,7 @@ disque :
 ls -A $T/user
 ```
 
-ne montre rien. Les procédures absentes, elles, sont celles du décor de l'écran-titre (rotations d'objets
+ne montre que `Preferences` (les réglages du premier lancement), aucune sauvegarde. Les procédures absentes, elles, sont celles du décor de l'écran-titre (rotations d'objets
 `SPO`, visées de caméra, changements d'action des persos) qui n'ont pas eu le temps de commencer : l'expérience
 a quitté l'écran-titre à 15 s, le témoin y est resté 40 s. Une différence de relevés n'est une cause que si les
 deux lancements ne diffèrent que par elle ; ici ils diffèrent aussi par la durée passée sur l'écran-titre,

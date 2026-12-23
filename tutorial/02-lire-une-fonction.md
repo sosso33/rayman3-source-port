@@ -102,8 +102,8 @@ cat src/*/*.c | grep -cw "sic"
 ```
 
 ```
-678
-166
+677
+318
 ```
 
 * « **supposé** » marque un nom ou un rôle deviné. Le code est exact ; le nom peut être faux. Exemple vécu à
@@ -183,6 +183,5 @@ git checkout -- src/mth/mth.c
 git status --short
 ```
 
-Le dépôt est revenu à l'état d'avant (seuls `book/`, `manual/` et `tutorial/` y apparaissent, écrits à côté de
-toi). Pas de reconstruction native à faire : tu n'as rien compilé pour arm64 dans cette leçon. Les photos
+Le dépôt est revenu à l'état d'avant. Pas de reconstruction native à faire : tu n'as rien compilé pour arm64 dans cette leçon. Les photos
 d'`asmdiff` restent dans `$T/asmsnap` ; la leçon 5 s'en resservira.

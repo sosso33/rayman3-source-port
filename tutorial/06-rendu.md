@@ -93,7 +93,7 @@ rien n'est écrit et rien ne le dit (leçon 10).
 mkdir -p $T/cap_mut
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 40 $T/l06m.log \
     R3_NO_VIDEO=1 R3_RENDER_CAPTURE=600 R3_RENDER_CAPTURE_DIR=$T/cap_mut
-grep capturée $T/l06m.log
+grep captured $T/l06m.log
 ```
 
 ```

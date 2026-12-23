@@ -72,7 +72,7 @@ La déclaration de `printf` n'est pas une coquetterie : le code du jeu n'inclut 
 (leçon 1), et `ai.h` ne déclare pas `printf`. Sans elle, la compilation native échoue :
 
 ```
-compiled 318 files, 1 failure(s)
+compiled 319 files, 1 failure(s)
 src/ai/ai.c
 details: /tmp/r3tuto/build/compile.log
 ```

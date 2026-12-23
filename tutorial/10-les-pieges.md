@@ -93,16 +93,17 @@ cat $T/sanscap.log
 ```
 
 ```
-arrêté après 40 s
+stopped after 40 s
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [loader] big-endian (Mac) data (byte order detected on fix)
+[pack] replacement textures: none
 level checksum doesn't match with fix checksum !!!
 ```
 
 Pas de ligne `[d3d] frame 600 captured`, aucun message d'erreur : le dossier n'existait pas, l'écriture du
 PNG a échoué en silence (`r3d_vCapture` n'écrit sa ligne qu'en cas de succès). La même absence a deux autres
 causes : un délai trop court (l'image 600 n'est pas atteinte en 30 s avec les films), ou un `quit` scripté avant
-l'image. **Le symptôme** : pas de ligne « capturée ». **La parade** : `mkdir -p` avant, et chercher la ligne.
+l'image. **Le symptôme** : pas de ligne « captured ». **La parade** : `mkdir -p` avant, et chercher la ligne.
 
 ### Piège 5 — trois compteurs d'images
 
@@ -162,11 +163,10 @@ grep '^\[tuto\]' $T/l10a.log
 
 ## Vérifier
 
-`git status --short` ne montre que les dossiers non suivis qui étaient déjà là (`book/`, `manual/`,
-`tutorial/`), et pourtant :
+`git status --short` ne montre rien, et pourtant :
 
 ```
-arrêté après 30 s
+stopped after 30 s
 [tuto] trame 0 niveau  mode 1
 [tuto] trame 300 niveau menumap mode 9
 [tuto] trame 600 niveau menumap mode 9

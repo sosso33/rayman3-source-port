@@ -26,7 +26,7 @@ cat src/*/*.c | wc -l
 ```
       68
      279
-  137369
+  148773
 ```
 
 | dossier | ce qu'il contient | compilé pour |
@@ -103,7 +103,7 @@ tools/native/build.sh $T/build
 ```
  port/r3_services.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
-compiled 318 files, 0 failure(s)
+compiled 319 files, 0 failure(s)
 link failed: /tmp/r3tuto/build/link.log
   "_R3_MemMove", referenced from:
 1 symboles non définis : {'portage': 1}
@@ -154,7 +154,7 @@ tools/native/build.sh $T/build
 ```
 
 ```
-compiled 318 files, 0 failure(s)
+compiled 319 files, 0 failure(s)
 linked: /tmp/r3tuto/build/r3 (arm64; render vulkan, sound sdl3, video ffmpeg)
 ```
 

@@ -84,17 +84,21 @@ cat $T/l09.log
 ## Vérifier
 
 ```
-compiled 318 files, 0 failure(s)
+compiled 319 files, 0 failure(s)
 linked: /tmp/r3tuto/build/r3 (arm64; render journal, sound sdl3, video ffmpeg)
+port_render_common_r3_fx.c.o
+port_render_common_r3_png.c.o
+port_render_common_r3_render_mt.c.o
 port_render_journal_r3_render_journal.c.o
 ```
 
-Un seul objet de rendu, le tien : `build.sh` n'a compilé ni `vulkan` ni `null`. Le journal du jeu :
+Un seul dorsal de rendu, le tien, avec les trois fichiers communs à tous (`port/render/common/`) : `build.sh` n'a compilé ni `vulkan` ni `null`. Le journal du jeu :
 
 ```
-terminé
+done
 2026-12-12 01:10:08.643 r3[50823:3967578] [script] /tmp/r3tuto/quit.txt: 1 events
 [loader] big-endian (Mac) data (byte order detected on fix)
+[pack] replacement textures: none
 level checksum doesn't match with fix checksum !!!
 [journal] image 300 : 124679 dessins sur les 300 dernières images
 [journal] image 600 : 144256 dessins sur les 300 dernières images
