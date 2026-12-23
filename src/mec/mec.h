@@ -204,7 +204,7 @@ void MEC_vInitTranslation(DNM_stDynamics *p_stDyn, HIE_tdstSuperObject *hSO, MTH
 /* fonctions d'autres modules pas encore recompilées | EN: functions of other modules not yet rewritten */
 struct tdstDynam;
 DNM_stDynamics *fn_p_stDynamGetDynamics(struct tdstDynam *p_stDynam);
-ACP_tdxBool fn_bStandardGameIsAPlatform(HIE_tdstSuperObject *hSO);
+ubiU8 fn_bStandardGameIsAPlatform(HIE_tdstSuperObject *hSO);
 ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
 DNM_stDynamics *fn_p_stDynamGetDynamicsSO(HIE_tdstSuperObject *hSO);
 void fn_vReputCharacterSuperObjectAtTheWorld(HIE_tdstSuperObject *hSO);

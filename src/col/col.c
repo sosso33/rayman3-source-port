@@ -1862,7 +1862,7 @@ void COL_fn_vAddInStaticCollisionTable(MTH_tdxReal xRate, MTH3D_tdstVector *p_st
             lToMove--;
         if (lToMove == 0)
             break;
-        R3_MemMove(p_stObs + 1, p_stObs, (unsigned long)(lToMove * (ubiS32)sizeof(DNM_stMecObstacle)));
+        R3_MemMove(p_stObs + 1, p_stObs, (R3_uintptr_t)(lToMove * (ubiS32)sizeof(DNM_stMecObstacle)));
         p_stEdge = COL_g_a_stCollidedEdges;
         for (i = COL_g_iNbCollidedEdges; i > 0; i--, p_stEdge++)
             if (p_stEdge->iIndex >= lIndex)
@@ -1928,7 +1928,7 @@ static void COL_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
         R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
         break;
     default:
-        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        R3_MemMove(p_vDst, p_vSrc, (R3_uintptr_t)lSize);
         break;
     }
 }

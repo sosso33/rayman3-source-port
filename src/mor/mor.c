@@ -458,7 +458,7 @@ static void MOR_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
         R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
         break;
     default:
-        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        R3_MemMove(p_vDst, p_vSrc, (R3_uintptr_t)lSize);
         break;
     }
 }

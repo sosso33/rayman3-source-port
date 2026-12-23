@@ -753,9 +753,9 @@ void fn_vPutMorphElementInChannel(tdstMorphList *hList, ubiU16 uwChannel, ubiS16
 void *fn_hGetMorphedObjectInChannel(tdstMorphList *hList, ubiU16 uwChannel);
 void fn_vInitMorphList(tdstMorphList **p_hList);
 ubiU8 fn_bObjectTypeAnimationLinkBis(R3_intptr_t lParam1, ubiS32 lUnused, ubiS32 lParam2);
-ubiS32 fn_s32ObjectTypeAnimationVX(ubiS32 lParam);
-ubiS32 fn_s32ObjectTypeAnimationVY(ubiS32 lParam);
-ubiS32 fn_s32ObjectTypeAnimationVZ(ubiS32 lParam);
+ubiS32 fn_s32ObjectTypeAnimationVX(R3_intptr_t lParam);
+ubiS32 fn_s32ObjectTypeAnimationVY(R3_intptr_t lParam);
+ubiS32 fn_s32ObjectTypeAnimationVZ(R3_intptr_t lParam);
 void fn_vFreeTransitionAllocatedMemory(void);
 void fn_vFreeLevelAllowedMemory(void);
 void fn_vFreeMorphList(tdstMorphList **p_hList);

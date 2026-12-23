@@ -234,7 +234,7 @@ static ubiU32 GLD_fn_ulConvertComponent(ubiU16 uwPixel, GLD_tdstPixelComponent *
 void GLD_vBitmapConvert16bPixelFormat(GLD_stPixelFormat *p_stDst, GLD_stPixelFormat *p_stSrc, ubiU16 *p_uwPixels,
                                       ubiS32 lSize)
 {
-    unsigned long ulEnd;
+    R3_size_t ulEnd;
     ubiS32 lRSrc, lGSrc, lBSrc, lRDst, lGDst, lBDst;
 
     if (p_stDst->wFormat == p_stSrc->wFormat)
@@ -247,8 +247,8 @@ void GLD_vBitmapConvert16bPixelFormat(GLD_stPixelFormat *p_stDst, GLD_stPixelFor
     lBDst = 8 - p_stDst->stBlue.lNbBits;
     /* fin calculée en adresse non signée (comme l'original : une taille négative peut faire le tour)
      * EN: end computed as an unsigned address (like the original: a negative size can wrap around) */
-    ulEnd = (unsigned long)p_uwPixels + (unsigned long)(ubiU32)((lSize / 2) * 2);
-    for (; (unsigned long)p_uwPixels < ulEnd; p_uwPixels++) {
+    ulEnd = (R3_size_t)p_uwPixels + (R3_size_t)(ubiU32)((lSize / 2) * 2);
+    for (; (R3_size_t)p_uwPixels < ulEnd; p_uwPixels++) {
         ubiU16 uwPixel = *p_uwPixels;
         ubiU32 ulR = GLD_fn_ulConvertComponent(uwPixel, &p_stDst->stRed, &p_stSrc->stRed, lRSrc, lRDst);
         ubiU32 ulG = GLD_fn_ulConvertComponent(uwPixel, &p_stDst->stGreen, &p_stSrc->stGreen, lGSrc, lGDst);

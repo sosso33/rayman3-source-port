@@ -203,10 +203,10 @@ void fn_vInternalChangeComportProcedure(tdstIntelligence *p_stIntell, tdstCompor
  * EN: ======== Functions from other modules (rewritten elsewhere or not) ========
  * Those that return a byte are declared as returning a word: the code converts. */
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(tdstStandardGame *p_stStdGame);
-ubiU32 fn_ucChangeComportIntell(tdstIntelligence *p_stIntell, tdstComport *p_stComport);
+ubiU8 fn_ucChangeComportIntell(tdstIntelligence *p_stIntell, tdstComport *p_stComport);
 void fn_vSetProcedureActionReturn(ubiU8 ucReturn);
-ubiU32 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
-ubiU32 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
+ubiU8 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
+ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
 char *fn_szGetStringFromTextOrStringParam(tdstGetSetParam *p_stParam);
 
 ubiS32 TXT_GetBoundingBox(ubiS32 lString, ubiS32 *p_lLeft, ubiS32 *p_lTop, ubiS32 *p_lRight, ubiS32 *p_lBottom);
@@ -215,24 +215,24 @@ void TXT_vSetTransparence(ubiS32 lString, ubiU32 ulTransparence);
 void TXT_vDoFadeIn(ubiS32 lString);
 void TXT_vDoFadeOut(ubiS32 lString);
 void TXT_vSetFrameMode(ubiS32 lString, ubiU8 ucMode);
-ubiU32 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
-ubiU32 GAM_MultiVP_fn_ucGetNumberOfColumns(void);
+ubiU8 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
+ubiU8 GAM_MultiVP_fn_ucGetNumberOfColumns(void);
 void GAM_MultiVP_fn_vSetNumberOfPlayers(ubiU8 ucPlayers, ubiU8 ucColumns);
 void GLI_vTakePicture(void);
 void GLI_vReleasePicture(void);
 void AGO_vSetIcon(ubiS32 lA, ubiS32 lB, MTH_tdxReal *p_xA, MTH_tdxReal *p_xB, MTH_tdxReal xValue, void *p_vData);
 void AGO_vSetGauge(ubiS32 lA, ubiS32 lB, MTH_tdxReal *p_xA, MTH_tdxReal *p_xB, MTH_tdxReal xA, MTH_tdxReal xB,
                    void *p_vA, void *p_vB);
-ubiU32 GAM_fn_bLoadBitmapForAGO(ubiS32 lA, char *szName, ubiU8 ucMode, ubiS32 lB, MTH_tdxReal *p_xA,
+ubiU8 GAM_fn_bLoadBitmapForAGO(ubiS32 lA, char *szName, ubiU8 ucMode, ubiS32 lB, MTH_tdxReal *p_xA,
                                 MTH_tdxReal *p_xB);
 void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_vData,
                       MTH_tdxReal xValue);
 void PLA_fn_vUpdateTransparencyForModules(HIE_tdstSuperObject *hSO);
-ubiU32 PLA_fn_bSetNewStateWithRandom(HIE_tdstSuperObject *hSO, tdstState *p_stState);
+ACP_tdxBool PLA_fn_bSetNewStateWithRandom(HIE_tdstSuperObject *hSO, tdstState *p_stState);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 void *fn_hGetStateMechanicsIdCard(tdstState *p_stState);
 void DNM_fn_vChangeIdCard(void *p_stDynamics, void *p_stIdCard);
-ubiU32 GLI_fn_SinusEffect_vGetFlag(void);
+ubiU8 GLI_fn_SinusEffect_vGetFlag(void);
 void GLI_fn_SinusEffect_vSetAmplitude(MTH3D_tdstVector *p_stAmplitude);
 void GLI_fn_vSetSinusPreMultiplier(MTH_tdxReal xA, MTH_tdxReal xB, MTH_tdxReal xC);
 void GLI_fn_SinusEffect_vSetFreqMesh(ubiS32 lA, ubiS32 lB, ubiS32 lC);
@@ -244,7 +244,7 @@ ubiS32 GLI_xSetMaterialColor(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor
 ubiS32 GLI_xSetMaterialDiffuseCoef(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor);
 ubiS32 GLI_xSetMaterialAmbientCoef(GLI_tdstMaterial *p_stMat, GEO_tdstColor *p_stColor);
 void GLI_vSetMaterialAsChromed(GLI_tdstMaterial *p_stMat, ubiS32 lChromed);
-ubiS32 GLI_xSetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS32 lA, ubiS32 lB, MTH_tdxReal xU,
+MTH_tdxReal GLI_xSetMaterialTextureScrollingCoef(GLI_tdstMaterial *p_stMat, ubiS32 lA, ubiS32 lB, MTH_tdxReal xU,
                                             MTH_tdxReal xV);
 void GLI_vLockAnimatedTexture(GLI_tdstMaterial *p_stMat);
 void GLI_vUnLockAnimatedTexture(GLI_tdstMaterial *p_stMat);
@@ -272,7 +272,7 @@ void fn_v_TranslateSOL(tdstSuperObjectLinks *p_stSOL, MTH3D_tdstVector *p_stMove
 tdstSuperObjectLinks *SOL_SearchSOLFromSPO(HIE_tdstSuperObject *hSPO);
 void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY,
                                 MTH3D_tdstVector *p_stZ);
-ubiU32 fn_ucGetDsgVar(ubiU8 ucDsgVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetSetParam *p_stParam);
+ubiU8 fn_ucGetDsgVar(ubiU8 ucDsgVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetSetParam *p_stParam);
 ubiS32 fn_b_ObjectAlreadyTreatedWithSPO(ubiS32 lNb, void **a_pvTreated, void *p_vObject);
 void fn_v_RotateOneSpoLinkedToOneSPO(HIE_tdstSuperObject *hSO, MAT_tdstTransformation *p_stT);
 void fn_v_RotateOneWayPointLinkedToOneSPO(void *hWayPoint, MAT_tdstTransformation *p_stT);
@@ -311,7 +311,7 @@ void fn_vSetDistanceWaypointMin(MTH_tdxReal xDist);
 void fn_vSetDistanceWaypointMax(MTH_tdxReal xDist);
 void fn_vSetDistanceActMin(MTH_tdxReal xDist);
 void fn_vSetDistanceActMax(MTH_tdxReal xDist);
-ubiU32 WP_fnb_WayPoint_IsDynamic(WP_tdstWayPoint *hWayPoint);
+ACP_tdxBool WP_fnb_WayPoint_IsDynamic(WP_tdstWayPoint *hWayPoint);
 void WP_fnv_WayPoint_SetVertex(WP_tdstWayPoint *hWayPoint, MTH3D_tdstVector *p_stVertex);
 void WP_fnv_WayPoint_SetRadius(WP_tdstWayPoint *hWayPoint, MTH_tdxReal xRadius);
 void MEC_vInitTranslation(void *p_stDynamics, HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPos);
@@ -321,8 +321,8 @@ HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(void *p_stSectInfo);
 void fn_vSectInfoSetCurrentSector(void *p_stSectInfo, HIE_tdstSuperObject *hSector);
 void PLA_fn_vSetCurrFrame(HIE_tdstSuperObject *hSO, ubiS16 wFrame);
 void fn_vMSLightSetRLIParameter(void *p_stMSLight, ubiS32 lMode, ubiS32 lA, ubiS32 lB, ubiS32 lC);
-ubiS32 GLI_xSetMaterialTextureScrollingOnOff(GLI_tdstMaterial *p_stMat, ubiS32 lOnOff);
-ubiS32 GLI_xSetMaterialTextureDecalage(GLI_tdstMaterial *p_stMat, ubiS32 lA, ubiS32 lB, MTH_tdxReal xU,
+MTH_tdxReal GLI_xSetMaterialTextureScrollingOnOff(GLI_tdstMaterial *p_stMat, ubiS32 lOnOff);
+MTH_tdxReal GLI_xSetMaterialTextureDecalage(GLI_tdstMaterial *p_stMat, ubiS32 lA, ubiS32 lB, MTH_tdxReal xU,
                                        MTH_tdxReal xV);
 void WPG_fn_vReinitGraph(void *hGraph);
 void fn_vSetCapabilities(tdstEngineObject *p_stObject, ubiU32 ulCapabilities);
@@ -340,7 +340,7 @@ void SECT_fn_vAddTailDNMLightsListNode(HIE_tdstSuperObject *hSector, void *p_stN
 void fn_vMSLightSetLocalLight(void *p_stMSLight, ubiU8 ucLocal);
 void fn_vMSLightSetOnlyLocalLight(void *p_stMSLight, ubiU8 ucOnly);
 HIE_tdstSuperObject *GAM_fn_hGetCurrentSector(HIE_tdstSuperObject *hSO);
-ubiU32 fn_ucSetDsgVar(ubiU8 ucDsgVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetSetParam *p_stParam);
+ubiU8 fn_ucSetDsgVar(ubiU8 ucDsgVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetSetParam *p_stParam);
 void IPT_fn_vSetJoystickAxesForPadNumber2(ubiU8 ucPad, IPT_tdstEntryElement_ *p_stA, IPT_tdstEntryElement_ *p_stB,
                                           IPT_tdstEntryElement_ *p_stC, IPT_tdstEntryElement_ *p_stD);
 ubiS32 GLI_fn_lRequestNewDisplayMode(ubiS32 lMode);
@@ -381,7 +381,7 @@ void CS_fn_vSetPrivilegedActivationZone(ubiU8 ucType, void *p_stCollSet, ubiS16 
 void fn_vSuperObjectSetLastCollidedCharacter(HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hCollided);
 DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
 HIE_tdstSuperObject *fn_p_stGetPersoInList(tdstList *p_stList, ubiU8 ucIndex);
-ubiU32 fn_bStandardGameIsAPlatform(HIE_tdstSuperObject *hSO);
+ubiU8 fn_bStandardGameIsAPlatform(HIE_tdstSuperObject *hSO);
 ubiS32 DNM_fn_eIdentityCardGetType(void *p_stIdCard);
 void MEC_fn_vForcePlatformLink(void *p_stDynamics, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject *hPlatform);
 void MEC_fn_vFreePlatformLink(void *p_stDynamics, HIE_tdstSuperObject *hSO);
@@ -405,7 +405,7 @@ void AI_vComputeNewRotationMatrix(MAT_tdstTransformation *p_stT, ubiU32 ulAX, ub
                                   ubiU32 ulBY, ubiU32 ulBZ, ubiU16 uwMode);
 void fn_vCollSetSetColliderType(void *p_stCollSet, ubiU8 ucType);
 void fn_vCollSetSetColliderPriority(void *p_stCollSet, ubiU8 ucPriority);
-ubiU32 fn_ucCollSetGetColliderPriority(void *p_stCollSet);
+ubiU8 fn_ucCollSetGetColliderPriority(void *p_stCollSet);
 void fn_vCollSetSetColliderActor(void *p_stCollSet, ubiS16 wSlot, HIE_tdstSuperObject *hActor);
 void fn_vCollSetSetColliderVector(void *p_stCollSet, ubiS16 wSlot, MTH3D_tdstVector *p_stVector);
 void fn_vCollSetSetColliderReal(void *p_stCollSet, ubiS16 wSlot, MTH_tdxReal xValue);
@@ -436,7 +436,7 @@ void fn_vInterList(tdstList *p_stA, tdstList *p_stB, tdstList *p_stC);
 void fn_vDiffList(tdstList *p_stA, tdstList *p_stB, tdstList *p_stC);
 void fn_vInsertPersoAtPositionInList(tdstList *p_stList, HIE_tdstSuperObject *hSO, ubiU8 ucPosition);
 void fn_vDeletePersoAtPositionInList(tdstList *p_stList, ubiU8 ucPosition);
-ubiU32 fn_bFindPersoAndDeleteInList(tdstList *p_stList, HIE_tdstSuperObject *hSO);
+ubiS8 fn_bFindPersoAndDeleteInList(tdstList *p_stList, HIE_tdstSuperObject *hSO);
 tdstNodeInterpret *fn_p_stListSelect(tdstList *p_stList, ubiS8 cMode, tdstNodeInterpret *p_stNode);
 tdstNodeInterpret *fn_p_stListSort(tdstList *p_stList, ubiU8 ucA, ubiS8 cB, tdstNodeInterpret *p_stNode);
 void fn_vSortListByFamily(tdstList *p_stList, void *hFamily);
@@ -449,13 +449,13 @@ void fn_vSetHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucValue);
 void fn_vSetHitPointsMaxToInitValue(tdstEngineObject *p_stObject);
 void fn_vSetHitPointsMaxToMaxValue(tdstEngineObject *p_stObject);
 void fn_vAddHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucValue);
-ubiU32 fn_ucSubHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucValue);
+ubiU8 fn_ucSubHitPointsMax(tdstEngineObject *p_stObject, ubiU8 ucValue);
 void fn_vSetHitPoints(tdstEngineObject *p_stObject, ubiU8 ucValue);
 void fn_vSetHitPointsInit(tdstEngineObject *p_stObject, ubiU8 ucValue);
 void fn_vSetHitPointsToInitValue(tdstEngineObject *p_stObject);
 void fn_vSetHitPointsToMaxValue(tdstEngineObject *p_stObject);
 void fn_vAddHitPoints(tdstEngineObject *p_stObject, ubiU8 ucValue);
-ubiU32 fn_ucSubHitPoints(tdstEngineObject *p_stObject, ubiU8 ucValue);
+ubiU8 fn_ucSubHitPoints(tdstEngineObject *p_stObject, ubiU8 ucValue);
 HIE_tdstSuperObject *CAM_fn_hCineInfoGetSuperObjectTargeted(tdstInternalStructurCineinfo *p_stInternal);
 void fn_vSnifThePlayerIsDeadWithResurrectionAt(HIE_tdstSuperObject *hPlayer, HIE_tdstSuperObject *hResurrection);
 void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject);
@@ -473,13 +473,13 @@ void fn_vR3SetNbBonusOpen(ubiU32 ulNb);
 void fn_vR3SetEndOfGame(ubiU32 ulValue);
 ubiU8 fn_ucGetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 tdstNodeInterpret *fn_p_stSkipThisArgument(tdstNodeInterpret *p_stNode);
-ubiU32 fn_ucAreThereFloatIfYesConvertThem(tdstGetSetParam *p_stA, tdstGetSetParam *p_stB);
+ubiU8 fn_ucAreThereFloatIfYesConvertThem(tdstGetSetParam *p_stA, tdstGetSetParam *p_stB);
 ubiS32 IPT_fn_xGetSectorForPadNumber(ubiU8 ucPad);
 MTH_tdxReal IPT_fn_xGetRotationAngleForPadNumber(ubiU8 ucPad);
 MTH_tdxReal IPT_fn_xGetTrueAnalogForceForPadNumber(ubiU8 ucPad);
 MTH_tdxReal IPT_fn_xGetAnalogForceForPadNumber(ubiU8 ucPad);
-ubiS32 IPT_fn_wGetVAxisForPadNumber(ubiU8 ucPad);
-ubiS32 IPT_fn_vGetHAxisForPadNumber(ubiU8 ucPad);
+ubiS16 IPT_fn_wGetVAxisForPadNumber(ubiU8 ucPad);
+ubiS16 IPT_fn_vGetHAxisForPadNumber(ubiU8 ucPad);
 void IPT_fn_vGetGlobalVectorForPadNumber(ubiU8 ucPad, MTH3D_tdstVector *p_stVector);
 void MAT_fn_vGetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stX, MTH3D_tdstVector *p_stY,
                                 MTH3D_tdstVector *p_stZ);
@@ -491,9 +491,9 @@ ubiS32 MOR_fn_xMorphing(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS16 *a_wTa
 ubiS32 MOR_fn_xStopMorph(HIE_tdstSuperObject *hSO, ubiS16 wChannel);
 ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hSO, ubiS16 wChannel, ubiS16 *a_wTargets, ubiU8 ucNb, ubiS32 lA,
                             MTH_tdxReal *a_xStart, MTH_tdxReal *a_xRates, ubiU8 ucMode, ubiS16 wValue);
-ubiU32 MOR_fn_bIsChannelMorphed(HIE_tdstSuperObject *hSO, ubiS16 wChannel);
-ubiU32 PLA_bCheckDistForMorph(HIE_tdstSuperObject *hSO);
-ubiU32 fn_ucGetConditionUltraOperator(ubiS32 eCondId);
+ACP_tdxBool MOR_fn_bIsChannelMorphed(HIE_tdstSuperObject *hSO, ubiS16 wChannel);
+ACP_tdxBool PLA_bCheckDistForMorph(HIE_tdstSuperObject *hSO);
+ubiU8 fn_ucGetConditionUltraOperator(ubiS32 eCondId);
 void GAM_fn_vSetFixClippingCoordinates(ubiS32 lA, ubiS32 lB, ubiS32 lC, ubiS32 lD);
 void AGO3_vKill(ubiS32 lId);
 void AGO3_ReInit(ubiU32 ulA, ubiU32 ulB, MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB, void *p_stMaterial,

@@ -14,7 +14,7 @@
 
 /* Fonctions et globales d'autres modules (déclarées ici et non dans l'en-tête partagé)
  * EN: Functions and globals of other modules (declared here and not in the shared header) */
-ubiU32 fn_ucGetConditionUltraOperator(ubiS32 eCondId);
+ubiU8 fn_ucGetConditionUltraOperator(ubiS32 eCondId);
 #include "../wp/wp_types.h"
 ubiS32 MSWay_fn_lGetCurrentIndexInPath(tdstMSWay *p_stMSWay);
 ubiS32 MSWay_fn_lGetNumberWayPointInPath(tdstMSWay *p_stMSWay);

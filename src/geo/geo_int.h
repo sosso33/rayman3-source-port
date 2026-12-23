@@ -95,7 +95,7 @@ void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucChannel, ubiU32 ulError
                               ubiS32 lDebugLevel, ubiU8 ucTypeOfError, ubiU8 ucMode, char *szMessage);
 ubiU8 Erm_fn_ucInitErrMsg(void);
 void GLI_vSignalCurrentMemoryChannel(ubiU8 ucChannel);
-ubiS32 GLI_fn_bIsObjectInTransitionBloc(GEO_tdstGeometricObject *p_stObj);
+ACP_tdxBool GLI_fn_bIsObjectInTransitionBloc(GEO_tdstGeometricObject *p_stObj);
 void GLI_xCreateMaterial(GLI_tdhMaterial *p_hMaterial);
 ubiS16 GLI_xGetMaterialTextureScrollingCoef(GLI_tdhMaterial hMat, ubiS32 lStage, ubiS32 *p_lMode,
                                             MTH_tdxReal *p_xU, MTH_tdxReal *p_xV);

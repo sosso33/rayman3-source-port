@@ -19,7 +19,7 @@ ubiS32 fn_MarioMode(CAM_Shooter *p_stShooter);
 ubiS32 fn_BackMode(CAM_Shooter *p_stShooter);
 MTH_tdxReal fn_xAngleVectorVertical(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
 MTH_tdxReal fn_xAngleVectorXOY(MTH3D_tdstVector *p_stA, MTH3D_tdstVector *p_stB);
-ubiS32 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
+ubiU8 GAM_MultiVP_fn_ucGetNumberOfPlayers(void);
 void CAM_fn_vSetResetInternalFlag(tdstCineinfo *p_stCineinfo, ubiU16 *p_uwCurrent, ubiU16 *p_uwVisibility,
                                   ubiU16 *p_uwWork, ubiS32 lMode, ubiS32 lSet, ubiU16 uwFlags);
 

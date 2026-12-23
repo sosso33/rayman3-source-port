@@ -160,6 +160,7 @@ static const char r3glue_c_szHelp[] =
     "                        installation PC (celui qui contient Gamedatabin et videos) ;\n"
     "                        par défaut le dossier de l'exécutable\n"
     "  R3_USER_DIR=DIR       réglages et sauvegardes ; par défaut ~/Library/Application Support/Rayman3\n"
+    "                        (Windows : %APPDATA%\\Rayman3)\n"
     "\n"
     "Réglages : <R3_USER_DIR>/Preferences/Rayman3Port.ini, section [Rayman3] ; créé avec les valeurs\n"
     "  par défaut au premier lancement, jamais modifié ensuite par le portage (le jeu y écrit ses options)\n"

@@ -5,8 +5,8 @@
  * plate-forme : seulement cette interface. Chaque plate-forme fournit un dorsal (port/sys/<plate-forme>/) :
  *   posix/  : macOS, Linux, BSD (pthreads, clock_gettime) ;
  *   vita/   : PS Vita (SceThreadMgr, LwMutex, LwCond, sceIo) ;
- *   à venir : Windows, et les autres consoles dont la création de fils passe par une API propriétaire
- *             (Windows : CreateThread, SRWLock… ; Switch : nn::os).
+ *   win32/  : Windows x64 (CreateThread, CRITICAL_SECTION, CONDITION_VARIABLE) ;
+ *   à venir : les autres consoles dont la création de fils passe par une API propriétaire (Switch : nn::os).
  * Le dorsal est choisi à la construction (tools/native/build.sh, variable R3_SYS).
  *
  * Contrat :
@@ -22,8 +22,8 @@
  * thread API: only this interface. Each platform provides a backend (port/sys/<platform>/):
  *   posix/  : macOS, Linux, BSD (pthreads, clock_gettime);
  *   vita/   : PS Vita (SceThreadMgr, LwMutex, LwCond, sceIo);
- *   to come: Windows, and the other consoles whose thread creation goes through a proprietary API
- *             (Windows: CreateThread, SRWLock…; Switch: nn::os).
+ *   win32/  : Windows x64 (CreateThread, CRITICAL_SECTION, CONDITION_VARIABLE);
+ *   to come: the other consoles whose thread creation goes through a proprietary API (Switch: nn::os).
  * The backend is chosen at build time (tools/native/build.sh, R3_SYS variable).
  *
  * Contract:

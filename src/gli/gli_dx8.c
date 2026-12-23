@@ -680,7 +680,7 @@ void GLI_fn_vHandleArrayOfGeometricBeforeEnding(void)
 
     IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 0, NULL, 0);
     IDirect3DDevice8_SetStreamSource(GLI_DX8_g_p_stDevice, 1, NULL, 0);
-    for (i = 0; (unsigned long)p_p_stObj < (unsigned long)p_p_stEnd; p_p_stObj++, i++) {
+    for (i = 0; (R3_size_t)p_p_stObj < (R3_size_t)p_p_stEnd; p_p_stObj++, i++) {
         if ((ubiU8)fn_bLevelHasTransitionMemory() != 0 && GLI_g_d_ucTransitionObjectsFlags[i] != 0 &&
             fn_bDoTransition() != 0)
             continue;
@@ -1371,7 +1371,7 @@ void GLI_Material_fn_vInitMultiTexturePart(GLI_tdstMaterial *p_stMaterial)
 
     memset(p_stMaterial->a_stMultiMaterial, 0, sizeof(p_stMaterial->a_stMultiMaterial));
     for (p_stStage = p_stMaterial->a_stMultiMaterial;
-         (unsigned long)p_stStage < (unsigned long)(p_stMaterial->a_stMultiMaterial + GLI_C_lNbMaxTextureStages);
+         (R3_size_t)p_stStage < (R3_size_t)(p_stMaterial->a_stMultiMaterial + GLI_C_lNbMaxTextureStages);
          p_stStage++) {
         p_stStage->c_Operator = GLI_C_ucTexOpNone;
         p_stStage->xScaleV = 1.0f;
@@ -1721,7 +1721,7 @@ void GLI_DX8_vFreeVertexBufferForIndexedTriangleElement(GEO_tdstGeometricObject 
             GEO_tdstGeometricObject **p_p_stEnd = GLI_g_d_p_stTransitionObjects + GLI_g_lNbTransitionObjects;
 
             HMU_fn_vFree(&p_stData->p_vSharedData, 1);
-            for (; (unsigned long)p_p_stObj < (unsigned long)p_p_stEnd; p_p_stObj++) {
+            for (; (R3_size_t)p_p_stObj < (R3_size_t)p_p_stEnd; p_p_stObj++) {
                 ubiS32 lElem;
 
                 for (lElem = 0; lElem < (*p_p_stObj)->xNbElements; lElem++) {

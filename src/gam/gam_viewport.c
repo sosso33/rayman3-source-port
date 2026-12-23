@@ -43,7 +43,7 @@ extern void *GAM_g_a_p_stBlockEventSlot[];
 extern GAM_tdstSubMapPosition *GAM_g_p_stFirstSubMapPosition;
 
 ACP_tdxBool GLI_xGetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera_ **p_p_stCamera);
-ACP_tdxBool GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera_ *p_stCamera);
+ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera_ *p_stCamera);
 ACP_tdxBool GLD_bDeleteViewport(ubiS16 hDev, ubiS16 hVpt);
 void fn_vCreateViewPort(ubiU8 ucViewport);
 HIE_tdstSuperObject *CAM_fn_hGetActiveCamera(ubiS32 lViewport);

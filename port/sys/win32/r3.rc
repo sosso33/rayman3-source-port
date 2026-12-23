@@ -1,0 +1,3 @@
+/* Manifeste : page de code UTF-8, pour que fopen et les fonctions « A » acceptent tous les chemins (Windows 10 1903+)
+ * EN: Manifest: UTF-8 code page, so that fopen and the "A" functions accept every path (Windows 10 1903+) */
+1 24 "r3.manifest"

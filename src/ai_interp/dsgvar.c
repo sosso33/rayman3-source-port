@@ -37,7 +37,7 @@ ubiU32 fn_eGetEngineFieldType(ubiU32 eFieldId);
 AI_tdfnFieldSet fn_p_fn_pGetFieldSetFunctionPtr(ubiU32 eFieldId);
 AI_tdfnFieldTypeSet fn_p_fn_pGetFieldTypeSetFunctionPtr(ubiU32 eFieldTypeId);
 HIE_tdstSuperObject *fn_h_StandardGameGetSuperObject(void *p_stStdGame);
-ubiU32 GMT_fn_b_ulIsValid(void *hGameMaterial);
+ACP_tdxBool GMT_fn_b_ulIsValid(void *hGameMaterial);
 char *FON_fn_szGetTextPointerForHandle(ubiS32 lTextHandle);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 void MEC_vTurnAroundZAxis(void *p_stDynamics, MTH_tdxReal xAngle);

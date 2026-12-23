@@ -63,7 +63,7 @@ extern MTH_tdxReal AI_g_xGlobalAccelerationFactor;
 void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void Erm_fn_v_UpdateLastError(ubiU16 uwErrType, ubiU8 ucModuleId, ubiU32 ulErrNumber, ubiU16 uwMessage,
                               ubiS32 lDebugInfo, ubiU8 ucChannel, ubiU8 ucMessageType, char *p_szText);
-ubiU32 fn_bLevelHadTransitionMemory(void);
+ubiU8 fn_bLevelHadTransitionMemory(void);
 void *MC_fn_hGetFirstMainCharNode(void);
 HIE_tdstSuperObject *MC_fn_hGetCharacterInMainCharacterNode(void *hNode);
 void fn_vReinitAIWithFlags(void *p_stMind, ubiU32 eObjectInit);

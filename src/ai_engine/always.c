@@ -22,7 +22,7 @@ extern ubiS32 GAM_g_bKeepAlwaysModelsInFix;  /* non nul : les modèles du fixe n
 extern ubiS32 GAM_g_lDemoAlwaysIndex;        /* numéro d'objet « always » imposé par la démo (supposé)
                                               * EN: "always" object number forced by the demo (assumed) */
 
-ubiU32 PLA_fn_bTestIfEndOfAction(HIE_tdstSuperObject *hSO);
+ACP_tdxBool PLA_fn_bTestIfEndOfAction(HIE_tdstSuperObject *hSO);
 void fn_vKillEngineObjectOrAlwaysByPointer(tdstEngineObject *p_stObject);
 void fn_vInitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);
 void fn_vDesinitOneObject(tdstEngineObject *p_stObject, ubiU32 eObjectInit);

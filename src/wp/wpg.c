@@ -101,7 +101,7 @@ static void WPG_fn_vCopyPath(WP_tdstGraphNode **a_hDst, WP_tdstGraphNode **a_hSr
         R3_CopyWord(&a_hDst[0], &a_hSrc[0]);
         R3_CopyWord(&a_hDst[1], &a_hSrc[1]);
     } else
-        R3_MemMove(a_hDst, a_hSrc, (unsigned long)lSize);
+        R3_MemMove(a_hDst, a_hSrc, (R3_uintptr_t)lSize);
 }
 
 /* 0x6e6a0 : meilleur chemin de hNodeA à hNodeB (recherche récursive exhaustive) parmi les nœuds de a_hNodes,
@@ -362,7 +362,7 @@ static void WPG_fn_vCopyBlock(void *p_vDst, void *p_vSrc, ubiS32 lSize)
         R3_CopyWord((ubiU32 *)p_vDst + 1, (ubiU32 *)p_vSrc + 1);
         break;
     default:
-        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        R3_MemMove(p_vDst, p_vSrc, (R3_uintptr_t)lSize);
         break;
     }
 }

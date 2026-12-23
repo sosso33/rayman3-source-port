@@ -229,7 +229,7 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor);
 /* Fonctions d'autres modules pas encore recompilées | EN: Functions of other modules not yet rewritten */
 ubiU32 PLA_fn_bSetNewState(HIE_tdstSuperObject *hSO, tdstState *p_stState, ubiU8 ucA, ubiU8 ucB, ubiU8 ucC,
                            ubiU32 ulD, MTH_tdxReal xE, ubiU8 ucF);
-ubiU32 fn_ucChangeComportIntell(tdstIntelligence *p_stIntell, tdstComport *p_stComport);
+ubiU8 fn_ucChangeComportIntell(tdstIntelligence *p_stIntell, tdstComport *p_stComport);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 void MEC_vImposeRotationMatrix(DNM_stDynamics *p_stDyn, MAT_tdstTransformation *p_stT);
 ubiS32 SND_fn_vSetPan(ubiS32 lPan);   /* ne renvoie rien : r3 laissé par la fonction

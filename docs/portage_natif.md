@@ -1868,3 +1868,26 @@ l'envoi au pilote (`GLI_fn_vAlpha32`, src/gli/gli_tex.c, sous `R3_NATIVE`), une 
 `tex32.cnt` a au moins 10 % de points semi-transparents est prise dans `tex32.cnt` (même taille, mêmes réductions).
 Relevé : 843 textures 4444 dans `tex16.cnt`, 370 à dégradé. Swamp_60 : 62 textures (brume, fumées, ombres, police,
 fonds de menus), 7,8 Mo d'images ; Vita3K : mémoire vidéo 22 → 28,5 Mo sur 64, cadence inchangée.
+
+## Windows x64 : construction croisée, premiers essais (2026-12-23)
+
+`./build.sh windows` compile le jeu depuis macOS avec mingw-w64 (GCC 16) : dorsal système `port/sys/win32/`, hôte et son
+SDL3, rendu Vulkan, films sautés (`R3_VIDEO=null`). `tools/native/windows_deps.sh` prépare les bibliothèques.
+
+- **Dispositions** : les structures de `src/` ont sous Windows x64 celles des tables x86_64 du chargeur (comparaison des
+  dispositions de clang) ; ces tables, identiques à celles d'arm64 hors en-tête, resservent telles quelles.
+- **Noms de Win32** : `src/` et `port/` définissent eux-mêmes des fonctions nommées comme celles du système (92 :
+  `Sleep`, `CreateWindowExA`, `rand`…). La construction les renomme `r3w_*` dans tous les objets sauf le dorsal système.
+- **`long` de 32 bits** (LLP64) : comparaisons de pointeurs passées par `unsigned long` dans `gli_dx8.c`, `gld.c` et
+  `isi.c`, remplacées par `R3_size_t` ; objets arm64 identiques à l'octet.
+- **Pas bloqués, chutes sans fin** (vu en jouant) : `PLA_fn_bTestIfEndOfAnim` renvoie un `ubiU8`, mais `ai_fn1.h` la
+  déclarait `ubiU32`. ARM et PowerPC étendent l'octet à tout le registre ; x86-64 laisse les bits hauts quelconques, et la
+  condition 118 de l'IA (fin d'animation) répondait au hasard. Même défaut pour 54 autres fonctions : déclarations
+  alignées sur les définitions. `tools/native/check_signatures.py` les recherche (0 écart).
+- Au passage : `fn_s32ObjectTypeAnimationVX/VY/VZ` tronquaient l'objet sonore, un pointeur, à 32 bits (toutes cibles 64 bits).
+
+Vérifié sous Wine (CrossOver, Apple M3) : couche système (`tools/native/systest.c`, 77 vérifications) ; Wood_10 avec les
+données PC, 50 à 60 images/s sans affichage. Avec une horloge à pas fixe (copie de travail), marche, sauts, double saut,
+tir et roulade dans Wood_10 donnent sur macOS et Windows des traces de Rayman et de la caméra identiques (13 433 lignes).
+
+Non vérifié : un vrai PC sous Windows, le son et la manette, les films, les autres niveaux joués.

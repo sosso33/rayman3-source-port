@@ -12,6 +12,7 @@
  * The LOD "xIndex" are indices (16-bit integers) despite the x notation: result in r3, not in f1.
  */
 #include "isi.h"
+#include "../platform/r3_port.h"
 
 #define ISI_C_xToISIScale 256.0f                 /* flottant → ISI (ColGEOToISI) | EN: float → ISI (ColGEOToISI) */
 #define ISI_C_xFromISIScale 0.003921568859368563f /* 1/255 : ISI → flottant | EN: 1/255: ISI → float */
@@ -52,9 +53,9 @@ static ISI_tdstLOD *ISI_fn_p_stGetLOD(void *hISI, ubiS16 xLOD)
 static ubiU32 ISI_fn_ulNbIterations(const void *p_vStart, ubiU32 ulNb, ubiU32 ulElementSize)
 {
     ubiU32 ulBytes = ulNb * ulElementSize;
-    unsigned long ulStart = (unsigned long)p_vStart;
+    R3_size_t ulStart = (R3_size_t)p_vStart;
 
-    if (!(ulStart < (unsigned long)(ulStart + ulBytes)))
+    if (!(ulStart < (R3_size_t)(ulStart + ulBytes)))
         return 0;
     return ulBytes / ulElementSize;
 }

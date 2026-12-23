@@ -11,6 +11,7 @@ usage() {
 usage: ./build.sh [COMMAND]
   macos          build the macOS game -> build/macos/r3 (default on a Mac)
   vita           build the PS Vita package -> build/vita/rayman3.vpk (needs vitasdk)
+  windows        cross-build the Windows x64 game with mingw-w64 -> build/windows/r3.exe (needs mingw-w64, cmake, ninja)
   deps           check the macOS dependencies; "deps --install" installs the missing ones with Homebrew
   clean          delete build/macos (settings and saves are elsewhere, nothing else is touched)
   help           this text
@@ -43,6 +44,9 @@ case "${1:-macos}" in
     vita)
         [ -x "$VITASDK/bin/arm-vita-eabi-gcc" ] || { echo "vitasdk not found in $VITASDK (set VITASDK; https://vitasdk.org)"; exit 1; }
         exec tools/native/build_vita.sh "$PWD/build/vita" ;;
+    windows)
+        [ -f "${R3_WIN_DEPS:-build/windows-deps/inst}/lib/libjpeg.a" ] || tools/native/windows_deps.sh
+        exec tools/native/build_windows.sh "$PWD/build/windows" ;;
     deps) shift; deps "$@" ;;
     clean) rm -rf build/macos; echo "build/macos deleted" ;;
     help|-h|--help) usage ;;

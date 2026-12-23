@@ -197,12 +197,12 @@ ACP_tdxBool INT_fn_bDetectIntersectSegmentWithBox(MTH3D_tdstVector *p_stA, MTH3D
                                                   MTH_tdxReal *p_xRate);
 void *PO_fn_hGetCollideSet(void *hPhysicalObject);
 void *fn_hMakeOneObjectFromManyZdx(ubiU8 ucType, HIE_tdstSuperObject *hSO);
-ubiS32 PIC_bIntersectSegmentWithCollideObject(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stDirection,
+ACP_tdxBool PIC_bIntersectSegmentWithCollideObject(MTH3D_tdstVector *p_stPoint, MTH3D_tdstVector *p_stDirection,
                                               void *p_stCollideObject, void *p_stPicked);
 void GLI_vSetOutlineMode(ubiU8 ucOn, ubiU32 ulColor, MTH_tdxReal xWidth);
 void MAT_fn_vSetRotationVectors(MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stI, MTH3D_tdstVector *p_stJ,
                                 MTH3D_tdstVector *p_stK);
-ACP_tdxBool fn_bIsInFix(void *p_stEngineObject);
+ubiU8 fn_bIsInFix(void *p_stEngineObject);
 void GLI_vSetSendingACharacter(ubiU8 ucMode);
 void GLI_vDrawVisualSetDynamicShadow(void *p_stVisualSet);
 void GLI_vFogOn(void);

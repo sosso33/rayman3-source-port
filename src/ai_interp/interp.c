@@ -451,7 +451,7 @@ AI_tdfnEvalNode fn_p_fn_pGetKeyWordFunctionPtr(ubiU32 eKeyWordId);
 AI_tdfnMetaAction fn_p_fn_pGetMetaActionFunctionPtr(ubiU32 eMetaActionId);
 AI_tdfnMetaActionInit fn_p_fn_pGetMetaActionInitFunctionPtr(ubiU32 eMetaActionId);
 ubiU8 fn_ucGetDsgVar(ubiU8 ucDsgVar, ubiU8 ucIndex, AI_tdstMind *p_stMind, tdstGetSetParam *p_stParam);
-ubiS32 fn_ucGetFieldValue(ubiU32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
+ubiU8 fn_ucGetFieldValue(ubiU32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 ubiU8 fn_ucFindPlaceInActionTable(tdstIntelligence *p_stIntell);
 ubiU8 fn_ucIsRuleAndNodeInActionTable(tdstIntelligence *p_stIntell, ubiU8 ucRule, tdstNodeInterpret *p_stNode);
 void fn_vUnuseAllRulesFromSchedule(tdstIntelligence *p_stIntell);

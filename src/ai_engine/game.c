@@ -515,8 +515,8 @@ void HMU_fn_vInitTempFixMemory(ubiU32 ulSize);
 void HMU_fn_vInitBinaryMemory(ubiU32 ulSize);
 void GAM_fn_vSetEngineInFixMode(void);
 ubiU32 GLI_xGetViewportCamera(ubiS16 swDevice, ubiS16 swViewport, struct GLI_tdstCamera_ **p_hCamera);
-ubiU32 GLI_xSetCameraRatio(struct GLI_tdstCamera_ *hCamera, MTH_tdxReal xRatio);
-ubiU32 GLI_xAdjustCameraToViewport(ubiS16 swDevice, ubiS16 swViewport, struct GLI_tdstCamera_ *hCamera);
+MTH_tdxReal GLI_xSetCameraRatio(struct GLI_tdstCamera_ *hCamera, MTH_tdxReal xRatio);
+ubiS16 GLI_xAdjustCameraToViewport(ubiS16 swDevice, ubiS16 swViewport, struct GLI_tdstCamera_ *hCamera);
 
 /* 0x1a32f0 — premières initialisations de tous les modules et des mémoires du fixe
  * EN: first initializations of all the modules and of the fix memories */

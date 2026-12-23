@@ -433,7 +433,7 @@ tdstNodeInterpret *fn_p_stCode4LitCentreZDx(HIE_tdstSuperObject *hSO, tdstNodeIn
 
 extern void *AI_g_ulCollideRayResultA; /* matériau de collision touché par le rayon (supposé)
                                         * EN: collision material hit by the ray (assumed) */
-ubiU32 GMT_fn_hGetCollideMaterialIdentifier(void *hCollideMaterial);
+ubiU16 GMT_fn_hGetCollideMaterialIdentifier(void *hCollideMaterial);
 
 /* Range la valeur dans la variable de conception désignée par le nœud (précédé ou non de « perso. ») ; rend le nœud
  * qui suit la variable

@@ -396,7 +396,7 @@ void R3N_fn_vTraceField(const char *szOp, ubiS32 eField, ubiS32 lResult, HIE_tds
                                                * EN: vector and float (or component) */
 #define AI_C_ucAffectVectorVector 2           /* deux vecteurs | EN: two vectors */
 
-ubiU32 fn_ucGetTreeNbParam(tdstNodeInterpret *p_stNode);
+ubiU8 fn_ucGetTreeNbParam(tdstNodeInterpret *p_stNode);
 ubiU8 fn_ucSetFieldValue(ubiS32 eFieldId, HIE_tdstSuperObject *hSO, tdstGetSetParam *p_stParam);
 
 /* Réel d'une valeur (un entier est converti) | EN: Float of a value (an integer is converted) */

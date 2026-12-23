@@ -255,17 +255,17 @@ void *CAM_memcpy(void *p_vDst, void *p_vSrc, ubiS32 lSize);
  * EN: ---- Functions from other modules not yet rewritten ----
  * Those that return a byte are declared as returning a word: the original may leave the high-order bits
  * arbitrary, and the original caller discards them itself (extsb, clrlwi). The code converts them. */
-ubiU32 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
-ubiU32 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
+ubiU8 fn_ucGetFunctionUltraOperator(ubiS32 eFuncId);
+ubiU8 fn_ucGetProcedureUltraOperator(ubiS32 eProcedureId);
 void fn_vGetUltraOperatorPerso(ubiU8 ucOperator, HIE_tdstSuperObject *hSO, HIE_tdstSuperObject **p_hPerso);
 tdstNodeInterpret *fn_p_stEvalTree(HIE_tdstSuperObject *hSO, tdstNodeInterpret *p_stNode, tdstGetSetParam *p_stParam);
 DNM_stDynamics *fn_p_stDynamGetDynamics(tdstDynam *p_stDynam);
 DNM_tdstParsingDatas *fn_p_stDynamGetParsingDatas(tdstDynam *p_stDynam);
 DNM_tdstReport *fn_pstGetDNMReport(HIE_tdstSuperObject *hSO);
 HIE_tdstSuperObject *fn_h_SectInfoGetCurrentSector(void *p_stSectInfo);
-ubiS32 fn_cGetSectorCameraType(HIE_tdstSuperObject *hSector);
-ubiU32 fn_bIsInFix(tdstEngineObject *p_stObject);
-ubiU32 fn_bLevelHasTransitionMemory(void);
+char fn_cGetSectorCameraType(HIE_tdstSuperObject *hSector);
+ubiU8 fn_bIsInFix(tdstEngineObject *p_stObject);
+ubiU8 fn_bLevelHasTransitionMemory(void);
 ubiS32 fn_lGetTransitionBloc(void);
 void fn_vSectInfoInitForSingleCharacter(HIE_tdstSuperObject *hSO, MTH3D_tdstVector *p_stPos);
 void fn_vGetViewportCoordinates(MTH3D_tdstVector *p_stDst, MTH3D_tdstVector *p_stSrc,
@@ -275,9 +275,9 @@ void fn_vGetPersoSightAxisSystem(tdstCineinfo *p_stCineinfo, MTH3D_tdstVector *p
 void Erm_fn_ClearLastError(ubiU32 ulChannel);
 void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucModuleId, ubiU32 ulChannel, ubiU16 uwErrorId,
                               ubiS32 lDebugLevel, ubiU8 ucOpenInfoWindow, ubiU8 ucStopForDebug, char *szMessage);
-ubiS32 GLI_xCreateCamera(GLI_tdstCamera **p_hCamera, ubiS32 lMode);
+MTH_tdxReal GLI_xCreateCamera(GLI_tdstCamera **p_hCamera, ubiS32 lMode);
 MTH_tdxReal GLI_xSetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xAspect, MTH_tdxReal xRatio);
-ubiS32 GLI_xSetViewportCamera(ubiS16 swDevice, ubiS16 swViewport, GLI_tdstCamera *p_stCam);
+ubiS16 GLI_xSetViewportCamera(ubiS16 swDevice, ubiS16 swViewport, GLI_tdstCamera *p_stCam);
 void HMU_fn_vSetMemoriesInTransition1Mode(void);
 void HMU_fn_vSetMemoriesInTransition2Mode(void);
 void HMU_fn_vSetMemoriesInLevelMode(void);

@@ -113,6 +113,6 @@ static inline void R3_CopyWord(void *p_vDst, const void *p_vSrc)
 
 /* Copie mémoire avec recouvrement (BlockMoveData de la version Mac).
  * EN: Memory copy with overlap (BlockMoveData of the Mac version). */
-void *R3_MemMove(void *dst, const void *src, unsigned long n);
+void *R3_MemMove(void *dst, const void *src, R3_uintptr_t n);
 
 #endif

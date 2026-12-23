@@ -114,15 +114,15 @@ ubiU32 fn_ulStandardGameGetCustomBitsSO(HIE_tdstSuperObject *hSO);
 void MAT_fn_vCompose(MAT_tdstTransformation *p_stDst, MAT_tdstTransformation *p_stA,
                      MAT_tdstTransformation *p_stB);
 tdstState *fn_hIfExistTransitionalWithTargetState(tdstState *hCurrent, tdstState *hTarget);
-tdstState *fn_hIfExistProhibitedState(tdstState *hCurrent, tdstState *hTarget);
-ubiU32 fn_bIsInFix(void *p_stEngineObject);
+ubiU8 fn_hIfExistProhibitedState(tdstState *hCurrent, tdstState *hTarget);
+ubiU8 fn_bIsInFix(void *p_stEngineObject);
 ACP_tdxBool GAM_fn_bIsEngineInFixMode(void);
 void GAM_fn_vSetEngineInFixMode(void);
 void GAM_fn_vSetEngineInLevelMode(void);
 void fn_vAllocArrayOfElts3d(tdst3dData *h3dData, ubiU16 uwNbElts);
 void fn_vFreeArrayOfElts3d(tdst3dData *h3dData);
 void fn_vUpdateCurrentActivationForCharacter(HIE_tdstSuperObject *hSO);
-ubiS32 fn_scGetSpeedInState(tdstState *hState);
+ubiU8 fn_scGetSpeedInState(tdstState *hState);
 void fn_v3dDataSetFrameRate(tdst3dData *h3dData, ubiU8 ucFrameRate);
 void fn_vInitAllEvents(HIE_tdstSuperObject *hSO, ubiU16 uwFrame);
 void fn_vDesInitAllEvents(HIE_tdstSuperObject *hSO, tdstState *hState, ubiS32 iMode);

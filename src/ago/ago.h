@@ -428,7 +428,7 @@ void *AGO2_MEM_GetPointerFromHandle(ubiU32 ulHandle);
  * EN: ---- functions of other modules not yet rewritten ---- */
 void GLI_vSetGlobalAlpha(float xAlpha);
 void GLI_vPrepareDisplayingAGOs(GLD_tdstViewportAttributes *p_stVpt);
-ACP_tdxBool fn_bIsEngineInPause(void);
+ubiU8 fn_bIsEngineInPause(void);
 void TXT_vAffiche(GLD_tdstViewportAttributes *p_stVpt, float xParam);
 void GLI_vDraw2DSpriteWithPercent(GLD_tdstViewportAttributes *p_stVpt, float xX1, float xY1, float xX2, float xY2,
                                   AGO_tdstMaterial_ *p_stMaterial);

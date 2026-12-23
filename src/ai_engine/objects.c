@@ -92,7 +92,7 @@ void *DNM_p_stDynamicsCameraMechanics(void *p_stDynamics, HIE_tdstSuperObject *h
                                       void *p_vParam, MTH_tdxReal xParam);
 void *MEC_p_stDynamicsBaseMechanics(void *p_stDynamics, HIE_tdstSuperObject *hSO, void *p_stParsingDatas,
                                     void *p_vParam, MTH_tdxReal xParam);
-ubiU8 fn_bObjectTypeAnimationVelocity(ubiS32 lParam1, ubiS32 lParam2, MTH3D_tdstVector *p_stVelocity);
+ubiU8 fn_bObjectTypeAnimationVelocity(R3_intptr_t lParam1, R3_intptr_t lParam2, MTH3D_tdstVector *p_stVelocity);
 
 /* ---- Initialisations d'ensemble ---- | EN: ---- Overall initializations ---- */
 
@@ -612,7 +612,7 @@ ubiU8 fn_bObjectTypeAnimationLinkBis(R3_intptr_t lParam1, ubiS32 lUnused, ubiS32
 }
 
 /* 0x1b0f00 — composante X de la vitesse d'animation, en 16.16 | EN: X component of the animation speed, in 16.16 */
-ubiS32 fn_s32ObjectTypeAnimationVX(ubiS32 lParam)
+ubiS32 fn_s32ObjectTypeAnimationVX(R3_intptr_t lParam)
 {
     MTH3D_tdstVector stVelocity;
 
@@ -622,7 +622,7 @@ ubiS32 fn_s32ObjectTypeAnimationVX(ubiS32 lParam)
 }
 
 /* 0x1b0e70 */
-ubiS32 fn_s32ObjectTypeAnimationVY(ubiS32 lParam)
+ubiS32 fn_s32ObjectTypeAnimationVY(R3_intptr_t lParam)
 {
     MTH3D_tdstVector stVelocity;
 
@@ -632,7 +632,7 @@ ubiS32 fn_s32ObjectTypeAnimationVY(ubiS32 lParam)
 }
 
 /* 0x1b0de0 */
-ubiS32 fn_s32ObjectTypeAnimationVZ(ubiS32 lParam)
+ubiS32 fn_s32ObjectTypeAnimationVZ(R3_intptr_t lParam)
 {
     MTH3D_tdstVector stVelocity;
 

@@ -1247,7 +1247,7 @@ void fn_vComputeNewVerticesForNode(GLI_tdstModifier *p_stNode);
 void GLI_fn_vDrawShadowVolumePrimitive(MTH4D_tdstMatrix *p_stMatrix, MTH3D_tdstVector *d_stVertices,
     ubiU32 ulNbVertices, void *d_stTriangles, ubiU32 ulNbTriangles);
 void GLI_DRV_xSendElementTIToClip_TRIANGLES(void *p_stElement);
-ubiU32 fn_bLevelHasTransitionMemory(void);
+ubiU8 fn_bLevelHasTransitionMemory(void);
 void GAM_fn_vSetEngineInTransitionMode(void);
 void GAM_fn_vSetEngineInLevelMode(void);
 void GLI_fn_vFindAndFlagLightReflectionObject(GEO_tdstGeometricObject *p_stObj);
@@ -1275,8 +1275,8 @@ void GLI_fn_vDisplayShadowVolumeWithStencil_SetDrawing(GLD_tdstViewportAttribute
 void GLI_fn_vDisableStencil(GLD_tdstViewportAttributes *p_stVpt);
 void GLI_vDraw2DRectangleWithColor(float fX1, float fX2, float fY1, float fY2, GLI_tdstMaterial *p_stMat,
     ubiU32 ulColor);
-ubiU32 fn_bLevelHadTransitionMemory(void);
-ubiU32 fn_bIsEngineInPause(void);
+ubiU8 fn_bLevelHadTransitionMemory(void);
+ubiU8 fn_bIsEngineInPause(void);
 MTH_tdxReal MAT_fn_xGetXScale(MAT_tdstTransformation *p_stT);
 void MAT_fn_vApplyOnVertex(MTH3D_tdstVector *p_stDst, MAT_tdstTransformation *p_stT, MTH3D_tdstVector *p_stSrc);
 void GLI_vDrawIndexedSprite(GLD_tdstViewportAttributes *p_stVpt, GEO_tdstGeometricObject *p_stObj,
@@ -1320,7 +1320,7 @@ static inline void GLI_M_vCopyBySize(void *p_vDst, const void *p_vSrc, ubiS32 lS
         *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
         break;
     default:
-        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        R3_MemMove(p_vDst, p_vSrc, (R3_uintptr_t)lSize);
         break;
     }
 }

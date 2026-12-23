@@ -12,7 +12,7 @@ void fn_vPushAllocModeAccordingToObject(void *p_vObject);
 void GAM_fn_vPopAllocMode(void);
 void fn_vInitAllSubEvents(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim);
 void fn_vDesInitAllSubEvents(HIE_tdstSuperObject *hSO, tdstSubAnimInUse *p_stSubAnim);
-ubiS32 fn_scGetSpeedInState(void *h_State); /* rend un char : déclaré int, tronqué par l'appelant (l'original n'étend
+ubiU8 fn_scGetSpeedInState(void *h_State); /* rend un char : déclaré int, tronqué par l'appelant (l'original n'étend
                                               * pas forcément le registre)
                                               * EN: returns a char: declared int, truncated by the caller (the
                                               * original does not necessarily extend the

@@ -3,7 +3,7 @@
 *[Version française](README.fr.md)*
 
 A **source port** of *Rayman 3: Hoodlum Havoc* (Ubisoft, 2003), built on a **functional decompilation** of the game
-engine: readable C, checked function by function against the original Mac executable, then ported to modern systems. It runs on macOS (Apple Silicon) and PS Vita.
+engine: readable C, checked function by function against the original Mac executable, then ported to modern systems. It runs on macOS (Apple Silicon) and PS Vita; a Windows build is experimental.
 
 > **This is not a static recompilation.** No machine code is translated automatically and nothing is emulated: the game
 > is rewritten in C with named functions, typed structures and comments, and compiled like any other program. It is not a
@@ -25,6 +25,7 @@ engine: readable C, checked function by function against the original Mac execut
 | Checked against the original | about 2,950 functions give bit-identical results on the test bench |
 | macOS (arm64) | playable: 3D, sound, music, movies, saves, 60 fps |
 | PS Vita | playable: native GXM renderer, hardware-decoded movies |
+| Windows (x64) | experimental: cross-compiled, runs under Wine (CrossOver); movies skipped, not tried on a real PC |
 | Not tested yet | bosses, bonus levels, photo album, and the worlds after the first few have not been played through |
 
 The sources describe what is proven and what is only assumed: see [`docs/`](docs/) (in French).
@@ -60,6 +61,19 @@ and built by the script.
 3. The shader compiler `libshacccg.suprx`, extracted from your console, must be in `ur0:data/`.
 4. Movies must be converted: `tools/video/convert_films.sh`. The `vita` profile of `tools/pack/r3pack.py` prepares a
    complete data folder ([`docs/pack_vita.md`](docs/pack_vita.md)).
+
+## Windows (experimental)
+
+Cross-compiled from macOS with `brew install mingw-w64 cmake ninja` in addition to the macOS dependencies. The script
+downloads SDL3 and builds zlib, libpng and libjpeg-turbo the first time.
+
+```sh
+./build.sh windows             # -> build/windows/r3.exe and SDL3.dll
+```
+
+Copy both files into the folder of a PC installation (or set `R3_DATA_DIR`), and run `r3.exe`. It needs Windows 10 1903
+or later, a Vulkan driver, and a processor with FMA (2013 or later). Settings and saves are in `%APPDATA%\Rayman3`.
+Movies are skipped unless you build with a Windows FFmpeg (header of `tools/native/build_windows.sh`).
 
 ## Settings
 

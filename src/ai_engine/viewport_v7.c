@@ -40,13 +40,13 @@
 typedef struct GLI_tdstCamera_ GLI_tdstCamera;
 void Erm_fn_v_UpdateLastError(ubiU16 uwModuleId, ubiU8 ucModuleId, ubiU32 ulChannel, ubiU16 uwErrorId,
                               ubiS32 lUnknown, ubiU8 ucA, ubiU8 ucB, char *szMessage);
-ubiS32 GLI_xCreateCamera(GLI_tdstCamera **p_hCamera, ubiS32 lMode);
+MTH_tdxReal GLI_xCreateCamera(GLI_tdstCamera **p_hCamera, ubiS32 lMode);
 MTH_tdxReal GLI_xSetCameraAspectAndRatio(GLI_tdstCamera *p_stCam, MTH_tdxReal xAspect, MTH_tdxReal xRatio);
 MTH_tdxReal GLI_xSetCameraNearFar(GLI_tdstCamera *p_stCam, MTH_tdxReal xNear, MTH_tdxReal xFar);
 double GLI_xGetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_stMatrix);
 double GLI_xSetCameraMatrix(GLI_tdstCamera *p_stCam, MAT_tdstTransformation *p_stMatrix);
 ubiS16 GLI_xAdjustCameraToViewport(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
-ubiS32 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
+ubiS16 GLI_xSetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera *p_stCam);
 void GLI_fn_vSetCameraMirrorMode(GLI_tdstCamera *p_stCam, ubiU8 ucMirrored);
 void GLI_xGetViewportCamera(ubiS16 hDev, ubiS16 hVpt, GLI_tdstCamera **p_p_stCam);
 ACP_tdxBool GLD_bCreateViewport(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt, ubiS16 *p_hVp);

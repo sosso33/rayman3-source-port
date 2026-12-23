@@ -73,7 +73,7 @@ static void fn_vCopyBySize(void *p_vDst, const void *p_vSrc, ubiS32 lSize)
         *(unsigned long long *)p_vDst = *(const unsigned long long *)p_vSrc;
         break;
     default:
-        R3_MemMove(p_vDst, p_vSrc, (unsigned long)lSize);
+        R3_MemMove(p_vDst, p_vSrc, (R3_uintptr_t)lSize);
         break;
     }
 }
