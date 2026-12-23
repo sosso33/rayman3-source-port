@@ -1,10 +1,11 @@
-# Plan : améliorations simples, restauré et mode remaster (2026-12-13, revu le 2026-12-14)
+# Plan : améliorations simples, restauré et mode remaster (2026-12-13, revu le 2026-12-14, états mis à jour le 2026-12-23)
 
 **But.** Prévoir, sans rien activer par défaut, les options qui viendront une fois le jeu de base stable, sur le
 modèle d'OMK : le jeu exact par défaut, puis des **améliorations simples** (désactivées par défaut), puis un
 **mode remaster** à packs. Ce plan dit ce qu'on peut reprendre des autres versions, ce qu'on peut ajouter, et dans
-quel ordre. État au 14 décembre : écran large, résolution libre et vidéos PC faits ; étalonnage Xbox
-« restauré » fait ; chargement d'un niveau HD prouvé par un prototype ; le reste est à faire (§6).
+quel ordre. État au 23 décembre : écran large, résolution libre, vidéos PC, Xbox et HD faits ; textures remplaçantes
+des packs faites ; « restauré » : étalonnage, glow, reflets flous, contours des cages et gouttes sur l'objectif faits ;
+jeu de niveaux HD converti, expérimental. Le reste est à faire (§6).
 
 **Règles qui ne changent pas.**
 - Rien d'Ubisoft dans le dépôt : ni textures, ni sons, ni vidéos, ni nuanceurs HD, ni code des mods tiers. Les
@@ -145,11 +146,11 @@ reprennent ceux de 2003), le `Default.xex` HD (`shaders_hd.md` §3.5 et §6).
 | Élément | État | Ce qu'il faut |
 |---|---|---|
 | **Étalonnage de l'éclairage précalculé** : retouche TSL fixe (L' = 0,85 L + 10/255, S' = 1,4 S) puis courbes R, G, B du `.spc` du niveau | **fait** (`XboxGrading`, `XboxDataDir`, `port/glue/r3_xbox_grading.c`), vérifié sur mount_4x | comparer à une capture de la vraie Xbox ; reproduire la conversion Xbox des objets (composantes au carré) si l'écart se voit |
-| **Glow / AutoGlow** sur les textures listées dans les `.spc` (drapeau 0x8000), réglages `[Glow]` du niveau | à faire | chaîne de passes (§5.2) ; confirmer dans le code Xbox le rôle des deux réels (intensité et seuil supposés) |
-| **Miroirs flous** (`Mirrors`) | à faire | les miroirs du Mac existent (`hie.c`) : ajouter le flou et la teinte ; retrouver les réglages dans le code Xbox |
-| **Distorsion d'eau et de chaleur** (`effect1`, `texbem`) | à faire | le Mac a des matériaux eau et chaleur (`WAT_bIsWaterMaterial`, `HEA_bIsHeatMaterial`) : point d'accroche |
-| Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | à étudier | trouver dans `Default.xbe` qui les déclenche |
-| **Textures Xbox plus fines** : 177 textures (personnages surtout) en 256 au lieu de 128 sur PC/Mac | à faire | import par le crochet de textures (§4.1) : DXT décodé une fois, mipmaps calculées (`xbox_2003.md` §3) |
+| **Glow / AutoGlow** sur les textures listées dans les `.spc` (drapeau 0x8000), réglages `[Glow]` du niveau | **fait** (`XboxGlow`, `port/render/common/r3_fx.c` ; `xbox_rendu.md` §3) | comparer à une capture de la vraie Xbox |
+| **Miroirs flous** (`Mirrors`) | **fait** pour le flou (`XboxMirrorBlur` ; `xbox_rendu.md` §5) | constantes de correction de couleur de la Xbox à relever (neutres pour l'instant) |
+| **`effect1`, `texbem`** | **fait** (`XboxLensDrops`) : ce sont des gouttes sur l'objectif, pas une distorsion d'eau (`xbox_rendu.md` §4.2) | rien pour l'eau `waterfx`, que le moteur Mac fait déjà ; chaleur `_heatfx` : aucun niveau ne l'emploie |
+| Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | **en partie** (`XboxScreenFx`) : contours à la libération des cages ; gris, noir et blanc et négatif écrits, pas encore déclenchés par le jeu | liste des codes de script de la Xbox (`xbox_rendu.md` §4.3 et §7) |
+| **Textures Xbox plus fines** : 177 textures (personnages surtout) en 256 au lieu de 128 sur PC/Mac | **fait** par les packs (profil `restaure` de `r3pack.py`, `packs.md`) | — |
 
 ### 4.4 Contenu HD (dernier, facultatif)
 
@@ -295,14 +296,14 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
 | Étape | Contenu | État | Pourquoi à ce rang |
 |---|---|---|---|
 | A | §5.1, §5.3 + anisotrope, `SkipLogos`, `UIFilter` | à faire | coûts minimes, posent les crochets |
-| B | Import du pack Better Rayman 3 HD + écrans de chargement | à faire | gain visuel le plus grand pour le moins de code |
+| B | Import du pack Better Rayman 3 HD + écrans de chargement | **fait** pour les textures (`r3pack.py`) ; écrans copiés dans le pack mais pas encore lus | gain visuel le plus grand pour le moins de code |
 | C | MSAA + alpha-to-coverage, `RenderScale` | à faire | qualité d'image générale |
 | D | Manette SDL3 complète (axes, zone morte, vibrations, invites) | à faire | confort, attendu par les joueurs |
 | E | **Restauré, première part** : étalonnage Xbox | **fait** | sans passe de rendu, données déjà là |
 | F | Brouillard par pixel ; éclairage précalculé en flottant ; étalonnage réglable en direct (§4.6) | à faire | prolongent l'uber-shader et l'étalonnage |
-| G | Chaîne de passes (§5.2), puis SMAA, gamma/couleur, particules douces | à faire | une fois la chaîne en place, chaque effet est court |
-| H | Glow (liste `.spc`, puis bloom guidé par les données), miroirs flous, distorsion d'eau | à faire | demandent la chaîne de passes |
-| I | Vidéos HD, sons HD | à faire | outils d'import déjà décrits |
+| G | Chaîne de passes (§5.2), puis SMAA, gamma/couleur, particules douces | passes d'effets **faites** (`r3_fx.c`) ; le reste à faire | une fois la chaîne en place, chaque effet est court |
+| H | Glow (liste `.spc`, puis bloom guidé par les données), miroirs flous, gouttes sur l'objectif | **fait**, sauf le bloom guidé par les données | demandent la chaîne de passes |
+| I | Vidéos HD, sons HD | vidéos **faites** (`films/` du pack, `FilmsDir`) ; sons à faire | outils d'import déjà décrits |
 | J | Ombres à cascades ; lumières ponctuelles vraies ; reflets plus nets | à faire | les plus lourds |
 | K | Études : cadence par interpolation, interpolation lointaine, distance d'affichage, HUD ancré, champ de vision, « Mirror mode » | à étudier | demandent de lire le moteur |
 | L | Jeu de niveaux HD complet (§4.5, suite) ; contenu HD (§4.4) ; réverbération par secteur | facultatif | prototype fait ; décision à prendre sur le gain |
@@ -318,7 +319,8 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
   (rebinarisés en décembre 2003) et les 1 052 entrées Mac en plus.
 - Les tailles en points des bitmaps 2D et des polices dépendent-elles de la taille de l'image chargée ?
 - Étalonnage Xbox : juste ou non par rapport à une capture de la vraie Xbox (neige violacée avec la retouche seule) ?
-- Rôle exact des deux réels `[Glow]` et des effets plein écran de la Xbox : à lire dans `Default.xbe`.
+- ~~Rôle exact des deux réels `[Glow]`~~ : lu dans `Default.xbe` (`xbox_rendu.md` §3). Effets plein écran : il reste la
+  liste des codes de script (`xbox_rendu.md` §7).
 - « Mirror mode » du menu de débogage HD : monde inversé ou affichage des miroirs ?
 - Jeu de niveaux HD complet : le gain (géométrie et collision plus riches de quelques niveaux, corrections de
   2012) justifie-t-il le chargeur et les fonctions d'IA à écrire ?

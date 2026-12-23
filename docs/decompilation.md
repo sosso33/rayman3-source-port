@@ -643,4 +643,5 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
 - Bilans suivants : dans « Bancs » ci-dessus, par vague. Dernière suite complète (vagues 17 et 18, 2026-12-10) :
   2 929 identiques, 3 en échec, tous expliqués. Depuis, les vagues 21 et 22 et les corrections du portage natif
   ont été vérifiées fonction par fonction (`tools/difftest2.py`), sans nouvelle suite complète. L'état du portage
-  natif (jouable de bout en bout, rendu Vulkan, son SDL3, vidéos) est dans `docs/portage_natif.md`.
+  natif (rendu Vulkan, son SDL3, vidéos ; premiers mondes joués, mais boss, niveaux bonus et mondes après Wood_11 pas
+  encore essayés) est dans `docs/portage_natif.md`.

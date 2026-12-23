@@ -48,8 +48,9 @@ Sortie (dossier de données pour R3_DATA_DIR) :
                           restauré/remaster/vita les .spc de la Xbox (<niveau>/<niveau>.spc, lus quand XboxDataDir est vide)
   drivers/, Videos/       copiés du Mac
   films/                  films choisis (lus en premier par le portage : port/video/common/r3_movie.c)
-  remplacements/tex32/    textures remplaçantes (GF, mipmaps, zones transparentes remplies) — lues par le crochet de
-  remplacements/vignette/ textures du portage (plan §5.3, à écrire) ; sans lui, le jeu garde les archives
+  remplacements/tex32/    textures remplaçantes (GF, mipmaps, zones transparentes remplies) — lues par le portage
+                          (TexturePack, port/glue/r3_texpack.c)
+  remplacements/vignette/ écrans de chargement (--ecrans=br3hd) ; pas encore lus : le jeu garde ceux du Mac
   reglages_pack.ini       sauf en fidèle : effets Xbox (et TexturesAlpha32 en vita) activés, sans écraser les choix
                           de l'utilisateur (lu quand son Rayman3Port.ini ne donne pas la clé ; port/win32_config.c)
   pack.json               provenance de chaque élément, options, avertissements
@@ -110,8 +111,9 @@ Output (data folder for R3_DATA_DIR):
                           is empty)
   drivers/, Videos/       copied from the Mac
   films/                  chosen movies (read first by the port: port/video/common/r3_movie.c)
-  remplacements/tex32/    replacement textures (GF, mipmaps, transparent areas filled) — read by the texture
-  remplacements/vignette/ hook of the port (plan §5.3, to be written); without it, the game keeps the archives
+  remplacements/tex32/    replacement textures (GF, mipmaps, transparent areas filled) — read by the port
+                          (TexturePack, port/glue/r3_texpack.c)
+  remplacements/vignette/ loading screens (--ecrans=br3hd); not read yet: the game keeps those of the Mac
   reglages_pack.ini       except in fidele: Xbox effects (and TexturesAlpha32 in vita) enabled, without
                           overriding the user's choices (read when their Rayman3Port.ini does not give the
                           key; port/win32_config.c)

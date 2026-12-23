@@ -77,9 +77,10 @@ redessiné en étoile dans la HD, livret, balle de Razoff ou langue du chef des 
 Rayman 3 HD. Ces dessins nouveaux pourraient faire l'objet d'une option à part ; par défaut on garde le dessin
 d'origine.
 
-Le portage ne les lit pas encore : il faut le crochet de textures du plan (§5.3), qui cherchera d'abord
-`remplacements/<archive>/<chemin>` avant l'archive `.cnt`, en gardant les dimensions d'origine dans les structures
-du jeu.
+Le portage lit `remplacements/tex32` : à l'envoi d'une texture au pilote, l'image du pack la remplace si elle est plus
+grande et de même proportion ; le jeu garde les dimensions d'origine dans ses structures (`TexturePack`, 1 par défaut ;
+`portage_natif.md`, « Textures remplaçantes des packs »). `remplacements/vignette` (écrans de chargement,
+`--ecrans=br3hd`) n'est pas encore lu : le jeu garde les écrans du Mac.
 
 ## Films
 
@@ -111,5 +112,6 @@ Reste à faire avant un jeu HD présentable :
 2. **ombre des personnages** : la HD n'a pas les listes d'arêtes des volumes d'ombre ; les calculer à la conversion
    (ajout de données dans la zone et de pointeurs au `.ptr`) ;
 3. **succès** : procédures HD 877 et 878 (et 97, fonction 451) vides ; à relier plus tard à des succès du portage ;
-4. **textures** : les remplacements ne sont lus qu'avec le crochet de textures (plan §5.3) ;
+4. **textures** : les remplacements de `tex32` sont lus par le portage ; à vérifier pour les 64 textures propres à la HD,
+   que les archives du Mac n'ont pas ;
 5. **sons** : banques du Mac ; à vérifier que la HD n'appelle pas d'événements absents.

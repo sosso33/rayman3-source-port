@@ -97,6 +97,8 @@ static const r3_tdstSetting r3_a_stSettings[] = {
     {"LanguageCode", "00", "langue des textes (00 anglais, 01 français...)"},
     {"PCVideosDir", "", "dossier des films .bik de la version PC, préférés aux films du Mac (vide : aucun ;\r\n"
                         "; avec une installation PC, son dossier « videos » est trouvé sans ce réglage)"},
+    {"FilmsDir", "", "dossier de films HD ou convertis (.mp4, .bik, .xmv), préférés à ceux du PC et du Mac (vide : le\r\n"
+                     "; dossier « films » des données, s'il existe)"},
     {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là"},
     {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ; avec\r\n"
                          "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)"},

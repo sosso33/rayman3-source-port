@@ -214,7 +214,7 @@ d'emplacements :
   Réglages du portage (`\Preferences\Rayman3Port.ini` du dossier de l'utilisateur, section `[Rayman3]`,
   `port/win32_config.c`) : créé au premier lancement avec toutes les clés à leur valeur par défaut et commentées
   (Width, Height, BitDepth, VideoOption0, FullScreen, MaxFPS, ShowFPS, AdaptiveSync, FrameRateLimit, LanguageCode, PCVideosDir,
-  VideoSource, XboxGrading, XboxDataDir) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
+  FilmsDir, VideoSource, les effets Xbox, TexturesAlpha32, TexturePack) ; un fichier existant n'est jamais touché par le portage. `--set Clé=Valeur` (ou `--set=Clé=Valeur`,
   répétable) remplace une valeur pour ce lancement seulement, sans écrire le fichier ; si le jeu écrit la clé pendant
   la partie (menu des options, plein écran), son écriture l'emporte. Une clé inconnue est signalée et appliquée ;
   une option mal formée arrête le lancement (code 2) avant toute création de fichier.
