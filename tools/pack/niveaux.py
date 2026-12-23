@@ -45,6 +45,8 @@ Standalone usage:
 SOURCE and OUTPUT: GAMEDATABIN folders. Ubisoft data: OUTPUT is a folder of the user, never the repo.
 """
 import json, os, struct, subprocess, sys, tempfile, hashlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from langue import tr  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -85,7 +87,7 @@ def ordre_fichier(lvl, ptr=None):
     if ptr is not None and len(ptr) >= 4:
         ok = [e for e in '><' if len(ptr) == 4 + 8 * struct.unpack(e + 'I', ptr[:4])[0] + 16 * struct.unpack(e + 'I', lvl[:4])[0]]
         if len(ok) == 1: return ok[0]
-        if not ok: raise ValueError('.lvl et .ptr incohérents dans les deux ordres')
+        if not ok: raise ValueError(tr('.lvl et .ptr incohérents dans les deux ordres', '.lvl and .ptr inconsistent in both byte orders'))
     a, = struct.unpack('>I', lvl[:4]); b, = struct.unpack('<I', lvl[:4])
     return '>' if a <= b else '<'
 
@@ -173,14 +175,15 @@ def changer_chemin(Z, ids, snd, vers):
     cut = PATH0 + PATH_PC
     if vers == 'pc':
         reste = L.area[cut:PATH0 + PATH_MAC]
-        if any(reste): raise ValueError(f'{L.rel} : chemin de plus de 259 caractères, impossible en variante PC')
+        if any(reste): raise ValueError(tr(f'{L.rel} : chemin de plus de 259 caractères, impossible en variante PC',
+                                      f'{L.rel}: path longer than 259 characters, impossible in the PC variant'))
         remap = lambda o: o if o < cut else (o - DELTA if o >= cut + DELTA else None)
     else:
         remap = lambda o: o if o < cut else o + DELTA
 
     def rm(o):
         r = remap(o)
-        if r is None: raise ValueError(f'{L.rel} : mot dans le chemin retiré ({o:#x})')
+        if r is None: raise ValueError(tr(f'{L.rel} : mot dans le chemin retiré ({o:#x})', f'{L.rel}: word in the removed path ({o:#x})'))
         return r
     # valeurs : mots relogés qui visent la zone niveau (dans toutes les zones), décalages bruts des sons
     # EN: values: relocated words pointing into the level area (in all areas), raw sound offsets

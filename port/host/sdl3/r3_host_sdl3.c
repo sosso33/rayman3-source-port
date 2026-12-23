@@ -186,7 +186,7 @@ static void r3h_vScriptLoad(void)
         return;
     szText = SDL_LoadFile(szPath, NULL);
     if (szText == NULL) {
-        SDL_Log("[script] %s illisible", szPath);
+        SDL_Log("[script] cannot read %s", szPath);
         return;
     }
     for (szLine = SDL_strtok_r(szText, "\n", &szSave); szLine; szLine = SDL_strtok_r(NULL, "\n", &szSave)) {
@@ -224,7 +224,7 @@ static void r3h_vScriptLoad(void)
                 uint8_t ucDik = (*p == ' ') ? r3h_a_ucDikOfSdl[SDL_SCANCODE_SPACE] : r3h_ucScriptKey(sz);
                 int bUpper = SDL_isupper((unsigned char)*p);
                 if (ucDik == 0) {
-                    SDL_Log("[script] ligne %d : caractère « %c » sans touche", lLine, *p);
+                    SDL_Log("[script] line %d: character \"%c\" has no key", lLine, *p);
                     continue;
                 }
                 if (bUpper)
@@ -241,7 +241,7 @@ static void r3h_vScriptLoad(void)
             SDL_sscanf(szArg, "%63s %lf", szKey, &dHold);
             ucDik = r3h_ucScriptKey(szKey);
             if (ucDik == 0) {
-                SDL_Log("[script] ligne %d : touche « %s » inconnue", lLine, szKey);
+                SDL_Log("[script] line %d: unknown key \"%s\"", lLine, szKey);
                 continue;
             }
             if (SDL_strcasecmp(szCmd, "down") == 0)
@@ -254,7 +254,7 @@ static void r3h_vScriptLoad(void)
                 r3h_vScriptAdd(dTime, bFrames, 1, ucDik);
                 r3h_vScriptAdd(dTime + dHold, bFrames, 0, ucDik);
             } else
-                SDL_Log("[script] ligne %d : commande « %s » inconnue", lLine, szCmd);
+                SDL_Log("[script] line %d: unknown command \"%s\"", lLine, szCmd);
         }
     }
     SDL_free(szText);
@@ -271,7 +271,7 @@ static void r3h_vScriptLoad(void)
             r3h_a_stScript[j] = t;
         }
 l_NoSort:
-    SDL_Log("[script] %s : %d événements", szPath, r3h_lScriptCount);
+    SDL_Log("[script] %s: %d events", szPath, r3h_lScriptCount);
 }
 
 /* Applique dans l'ordre les événements échus ; une touche ne change qu'une fois par appel (le jeu voit chaque
@@ -302,7 +302,7 @@ static void r3h_vScriptStep(void)
             a256_ucTouched[p->ucDik] = 1;
             r3h_a256_ucScriptKeys[p->ucDik] = p->eKind ? 0x80 : 0;
         }
-        SDL_Log("[script] %.2f s, image %llu : %s 0x%02X", dNow, (unsigned long long)r3h_ullFrames,
+        SDL_Log("[script] %.2f s, frame %llu: %s 0x%02X", dNow, (unsigned long long)r3h_ullFrames,
                 p->eKind == 2 ? "quit" : p->eKind == 3 ? "focus out" : p->eKind == 4 ? "focus in"
                 : p->eKind ? "down" : "up", p->ucDik);
         r3h_lScriptNext++;
@@ -549,6 +549,14 @@ void R3HOST_WindowRaise(void)
         SDL_RaiseWindow(r3h_p_stWindow);
 }
 
+void R3HOST_SystemLanguage(char *szOut, unsigned uSize)
+{
+    int n = 0;
+    SDL_Locale **p_p_stLocales = SDL_GetPreferredLocales(&n);
+    SDL_strlcpy(szOut, p_p_stLocales != NULL && n > 0 ? p_p_stLocales[0]->language : "", uSize);
+    SDL_free(p_p_stLocales);
+}
+
 void R3HOST_ShowError(const char *szTitle, const char *szText)
 {
     const char *szDriver = SDL_GetCurrentVideoDriver();
@@ -625,7 +633,7 @@ void R3HOST_PumpEvents(void)
     while (SDL_PollEvent(&e)) {
         if (iTrace && (e.type == SDL_EVENT_QUIT || (e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST)
                        || e.type == SDL_EVENT_DID_ENTER_BACKGROUND || e.type == SDL_EVENT_WILL_ENTER_FOREGROUND))
-            SDL_Log("[événement] 0x%x", (unsigned)e.type);
+            SDL_Log("[event] 0x%x", (unsigned)e.type);
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

@@ -96,8 +96,8 @@ static void r3ct_vComport(const char *szKind, HIE_tdstSuperObject *hSO, AI_tdstM
     if (p_stScript && p_stComport && p_stScript->d_stComport)
         lIndex = (long)(p_stComport - p_stScript->d_stComport);
     R3N_fn_bMacOffsetOf(p_stMind->p_stAIModel, &iZone, &ulOff);
-    printf("[cam] t%u %s %s modele=z%d:0x%x %s %ld\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, szKind,
-           r3ct_szName(hSO), iZone, (unsigned)ulOff, bReflex ? "reflexe" : "regle", lIndex);
+    printf("[cam] t%u %s %s model=z%d:0x%x %s %ld\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, szKind,
+           r3ct_szName(hSO), iZone, (unsigned)ulOff, bReflex ? "reflex" : "rule", lIndex);
 }
 
 /* R3_TRACE_DSG=perso:i,j,… : variables de conception i, j… du perso (8 octets bruts, ordre de l'hôte), à chaque
@@ -188,9 +188,9 @@ void R3GLUE_vTraceCamera(void)
             tdstComport *p_stC = p_stMind->p_stIntelligence ? p_stMind->p_stIntelligence->p_stCurrentComport : NULL;
             tdstComport *p_stR = p_stMind->p_stReflex ? p_stMind->p_stReflex->p_stCurrentComport : NULL;
             if (p_stC != r3ct_g_a_st[i].p_stComport)
-                r3ct_vComport("comport", hChild, p_stMind, 0, p_stC);
+                r3ct_vComport("behavior", hChild, p_stMind, 0, p_stC);
             if (p_stR != r3ct_g_a_st[i].p_stReflex)
-                r3ct_vComport("comport", hChild, p_stMind, 1, p_stR);
+                r3ct_vComport("behavior", hChild, p_stMind, 1, p_stR);
             r3ct_g_a_st[i].p_stComport = p_stC;
             r3ct_vTraceDsg(hChild, p_stMind);
             r3ct_g_a_st[i].p_stReflex = p_stR;
@@ -201,7 +201,7 @@ void R3GLUE_vTraceCamera(void)
             ubiU16 uwWork = p_stCI->hWork ? p_stCI->hWork->uwIAFlags : 0;
             if (uwCur != r3ct_g_a_st[i].uwCur || uwWork != r3ct_g_a_st[i].uwWork || p_stCI->ucVolIAFlags != r3ct_g_a_st[i].ucVol
                 || p_stCI->eState != r3ct_g_a_st[i].eState)
-                printf("[cam] t%u drapeaux %s cur=%04x work=%04x vol=%02x etat=%d\n",
+                printf("[cam] t%u flags %s cur=%04x work=%04x vol=%02x state=%d\n",
                        (unsigned)GAM_g_stEngineStructure.ulTrameNumber, r3ct_szName(hChild), uwCur, uwWork,
                        p_stCI->ucVolIAFlags, (int)p_stCI->eState);
             r3ct_g_a_st[i].uwCur = uwCur;
@@ -230,7 +230,7 @@ void R3GLUE_vTraceCamera(void)
                 HIE_tdstSuperObject *hMain = GAM_g_stEngineStructure.a_hMainPlayer[0];
                 MTH3D_tdstVector *q = hMain && hMain->hGlobalMatrix
                                           ? (MTH3D_tdstVector *)&((MAT_tdstTransformation *)hMain->hGlobalMatrix)->stTransformMatrix.stCol_3 : NULL;
-                printf("[cam] t%u pos %s (%.2f %.2f %.2f) cible=%s joueur (%.2f %.2f %.2f)\n",
+                printf("[cam] t%u pos %s (%.2f %.2f %.2f) target=%s player (%.2f %.2f %.2f)\n",
                        (unsigned)GAM_g_stEngineStructure.ulTrameNumber, r3ct_szName(hChild), p->xX, p->xY, p->xZ,
                        hTgt ? r3ct_szName(hTgt) : "-", q ? q->xX : 0.f, q ? q->xY : 0.f, q ? q->xZ : 0.f);
             }

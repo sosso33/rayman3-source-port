@@ -104,14 +104,14 @@ cat $T/run.log
 
 ```
 arrêté après 40 s
-[vulkan] Apple M3 (API 1.1.357), hors écran
-[chargeur] données gros-boutistes (Mac) (ordre des octets détecté sur fix)
+[vulkan] Apple M3 (API 1.1.357), offscreen
+[loader] big-endian (Mac) data (byte order detected on fix)
 level checksum doesn't match with fix checksum !!!
 ```
 
 `run.sh` règle tout ce qu'un lancement sans surveillance demande :
 
-* `SDL_VIDEO_DRIVER=dummy` : pas de fenêtre. Vulkan rend alors **hors écran** (« hors écran » dans la
+* `SDL_VIDEO_DRIVER=dummy` : pas de fenêtre. Vulkan rend alors **hors écran** (« offscreen » dans la
   première ligne) : les images existent, on peut les capturer (leçon 8), personne ne les voit ;
 * `SDL_AUDIO_DRIVER=dummy` : aucun son sur les haut-parleurs, même avec le dorsal SDL3 ;
 * `R3_DATA_DIR` : les données Mac de `/Volumes/r3env` ;
@@ -122,8 +122,8 @@ level checksum doesn't match with fix checksum !!!
 
 Les trois lignes du jeu :
 
-* `[vulkan] … hors écran` : le dorsal de rendu a trouvé un périphérique Vulkan (ici par MoltenVK) ;
-* `[chargeur] données gros-boutistes (Mac)` : le **chargeur natif** (`port/loader/`) a reconnu l'ordre des
+* `[vulkan] … offscreen` : le dorsal de rendu a trouvé un périphérique Vulkan (ici par MoltenVK) ;
+* `[loader] big-endian (Mac) data` : le **chargeur natif** (`port/loader/`) a reconnu l'ordre des
   octets du fichier `fix.lvl`. Les niveaux Mac sont des images mémoire 32 bits gros-boutistes ; le chargeur
   les traduit en structures arm64 à la lecture ;
 * `level checksum doesn't match with fix checksum !!!` : **ce n'est pas une erreur du portage.** C'est le jeu
@@ -154,7 +154,7 @@ de les donner sans les laisser traîner dans ton shell.
 Le premier relevé du dorsal ressemble à ceci :
 
 ```
-[vulkan] image 600 : 780.6 images/s, dorsal 0.03 ms/image (dessins 0.00, présentation 0.03), GPU 0.13 ms/image, 1.0 passes/image (1.0 effacées au chargement), 598 dessins, 1 pipelines (9 ms, au plus 9.3), 20 envois de texture
+[vulkan] frame 600: 780.6 fps, backend 0.03 ms/frame (draws 0.00, present 0.03), GPU 0.13 ms/frame, 1.0 passes/frame (1.0 cleared on load), 598 draws, 1 pipelines (9 ms, at most 9.3), 20 texture uploads
 ```
 
 Un dessin par image, une seule pipeline, des centaines d'images par seconde : ce n'est pas le jeu, c'est le
@@ -162,11 +162,11 @@ Un dessin par image, une seule pipeline, des centaines d'images par seconde : ce
 milliers de primitives par image et plafonne à 60 images par seconde. Plus bas dans le même journal :
 
 ```
-[d3d] ==== relevé à l'image 60 ====
+[d3d] ==== dump at frame 60 ====
 ```
 
-Deux compteurs d'images différents : `[vulkan] image N` compte **tout** ce que le dorsal présente, films
-compris ; `[d3d] image N` ne compte que les images du **jeu** (les `Present` de Direct3D). Les captures de la
+Deux compteurs d'images différents : `[vulkan] frame N` compte **tout** ce que le dorsal présente, films
+compris ; `[d3d] frame N` ne compte que les images du **jeu** (les `Present` de Direct3D). Les captures de la
 leçon 8 suivent le second. Garde cette distinction en tête : c'est le premier piège du cours.
 
 À partir de la leçon 4, on ajoutera souvent `R3_NO_VIDEO=1` : les films sont tenus pour joués, comme si

@@ -1474,7 +1474,7 @@ static ubiS32 r3snd_lPlay(r3snd_tdstType *p_stType, r3snd_tdstActor *p_stActor, 
             if (p_stOld->p_stEvent == p_stEvent && !p_stOld->bPaused && r3snd_bInstanceAlive(p_stOld)
                 && ullNow - p_stOld->ullStartUs < 2000000u) {
                 if (r3snd_bTrace())
-                    printf("[son] thème %08x redemandé %.2f s après son départ : instance %d gardée\n", p_stEvent->ulId,
+                    printf("[sound] theme %08x requested again %.2f s after its start: instance %d kept\n", p_stEvent->ulId,
                            (double)(ullNow - p_stOld->ullStartUs) / 1e6, (int)p_stOld->lHandle);
                 return p_stOld->lHandle;
             }
@@ -1541,12 +1541,12 @@ ubiS32 SND_fn_s32SendRequestSound(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS3
     if (r3snd_bTrace()) {
         r3snd_tdstEvent *p_stEvent = r3snd_p_stEventFromRef((uintptr_t)hEvent);
 
-        printf("[son] requête évt %08x (genre %d%s) type %d objet %08x canal %08x -> %d\n",
+        printf("[sound] request evt %08x (kind %d%s) type %d object %08x channel %08x -> %d\n",
                p_stEvent != NULL ? p_stEvent->ulId : 0xFFFFFFFFu, p_stEvent != NULL ? (int)p_stEvent->stData.lType : -9,
-               p_stEvent != NULL && p_stEvent->stInfo.bIsTheme ? ", thème" : "", (int)lType, (unsigned)lObject,
+               p_stEvent != NULL && p_stEvent->stInfo.bIsTheme ? ", theme" : "", (int)lType, (unsigned)lObject,
                (unsigned)lVoice, (int)lResult);
         if (p_stEvent == NULL && hEvent != NULL)
-            printf("[son]   référence inconnue %016llx\n", (unsigned long long)(uintptr_t)hEvent);
+            printf("[sound]   unknown reference %016llx\n", (unsigned long long)(uintptr_t)hEvent);
     }
     return lResult;
 }
@@ -1593,7 +1593,7 @@ static ubiS32 r3snd_lSendRequest(R3_intptr_t lObject, R3_intptr_t lVoice, ubiS32
                                                                         (ubiS32)p_stEvent->stData.xSemaphore, 1);
         if (p_stSem != NULL && r3snd_bSemaphoreFull(p_stSem)) {
             if (r3snd_bTrace())
-                printf("[son] requête évt %08x refusée : sémaphore d'événement %d plein (poignée %d)\n",
+                printf("[sound] request evt %08x refused: event semaphore %d full (handle %d)\n",
                        p_stEvent->ulId, (int)p_stSem->lId,
                        p_stSem->p_stFirst != NULL ? (int)p_stSem->p_stFirst->lHandle : -1);
             break;
@@ -1637,7 +1637,7 @@ ubiS32 SND_fn_s32SendRequestSemaphoreSound(ubiS32 lSemaphore, R3_intptr_t lObjec
     } else if (r3snd_bTrace()) {
         r3snd_tdstEvent *p_stEvent = r3snd_p_stEventFromRef((uintptr_t)hEvent);
 
-        printf("[son] requête évt %08x refusée : sémaphore %d plein\n",
+        printf("[sound] request evt %08x refused: semaphore %d full\n",
                p_stEvent != NULL ? p_stEvent->ulId : 0xFFFFFFFFu, (int)lSemaphore);
     }
     r3snd_vLeave();
@@ -1826,9 +1826,9 @@ static void r3snd_vMusicMarkerChanged(const char *szMarker)
     }
     r3snd_vFillMusicMarkerSlot(&a_stSlots[lNb - 1], szMarker);
     if (r3snd_bTraceMarkers()) {
-        printf("[son] marqueur « %s » :", szMarker);
+        printf("[sound] marker \"%s\":", szMarker);
         for (i = 0; i < lNb; i++)
-            printf(" %d « %.32s »[%d]=« %s »", (int)i + 1, a_stSlots[i].szName, (int)a_stSlots[i].lSize,
+            printf(" %d \"%.32s\"[%d]=\"%s\"", (int)i + 1, a_stSlots[i].szName, (int)a_stSlots[i].lSize,
                    a_stSlots[i].szMarker != NULL ? a_stSlots[i].szMarker : "(nul)");
         printf("\n");
     }
@@ -1844,7 +1844,7 @@ static void r3snd_vPollMarkers(void)
         if (stMarker.lKind == R3SND_MARKER_PHONEME) {
             SND_g_cLastMarker = (ubiS8)stMarker.lValue;
             if (r3snd_bTraceMarkers())
-                printf("[son] phonème « %c » (voix %08x)\n", (char)stMarker.lValue, (unsigned)stMarker.hVoice);
+                printf("[sound] phoneme \"%c\" (voice %08x)\n", (char)stMarker.lValue, (unsigned)stMarker.hVoice);
         } else if (stMarker.lKind == R3SND_MARKER_MUSIC) {
             stMarker.szLabel[sizeof stMarker.szLabel - 1] = '\0';
             r3snd_vMusicMarkerChanged(stMarker.szLabel);

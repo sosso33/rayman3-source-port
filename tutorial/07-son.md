@@ -45,17 +45,17 @@ grep -m3 '^\[son' $T/l07.log
 
 ```
 628
-[son sdl3] 3D évt 0016000e drapeaux 0x1d audible 1 micros 1 distance 138.5 atténuation 1.0..16.0 plancher 0.00 -> gains 0.00 0.00 (objet -1.6 68.5 -10.4, micro 26.5 191.6 46.3)
-[son] requête évt 0016000e (genre 0) type 0 objet 50cefdd0 canal ffffffff -> 2
-[son] requête évt ffffffff (genre -9) type 0 objet 50cefdd0 canal ffffffff -> -2
+[sound sdl3] 3D evt 0016000e flags 0x1d audible 1 mics 1 distance 138.5 rolloff 1.0..16.0 floor 0.00 -> gains 0.00 0.00 (object -1.6 68.5 -10.4, mic 26.5 191.6 46.3)
+[sound] request evt 0016000e (kind 0) type 0 object 50cefdd0 channel ffffffff -> 2
+[sound] request evt ffffffff (kind -9) type 0 object 50cefdd0 channel ffffffff -> -2
 ```
 
 628 requêtes en 40 s d'écran-titre. Les deux premières :
 
-* la ligne `[son sdl3] 3D` vient du **dorsal** : l'événement `0016000e` est un son positionné (drapeaux
+* la ligne `[sound sdl3] 3D` vient du **dorsal** : l'événement `0016000e` est un son positionné (drapeaux
   `0x1d`), à 138,5 m du micro, alors que son atténuation finit à 16 m : gains 0, inaudible. Le son 3D est actif
   par défaut (`R3_SOUND_3D=0` pour des sons plats) ;
-* la ligne `[son] requête` vient de la **colle** (`r3snd_lSendRequest`) : événement, objet sonore (un pointeur
+* la ligne `[sound] request` vient de la **colle** (`r3snd_lSendRequest`) : événement, objet sonore (un pointeur
   de super-objet du jeu), résultat. `-> 2` est la poignée du son ; `-> -2`, un refus, ici pour l'identifiant
   `ffffffff`, l'événement « aucun ».
 
@@ -66,9 +66,9 @@ grep '^\[son sdl3\] .*thème' $T/l07.log | head -3
 ```
 
 ```
-[son sdl3] thème 005b0000 : parties enchaînées par le programme
-[son sdl3] 1.95 s : thème 005b0000, partie 3 préparée
-[son sdl3] 9.18 s : thème 005b0000, partie 4 préparée
+[sound sdl3] theme 005b0000: parts chained by the program
+[sound sdl3] 1.95 s: theme 005b0000, part 3 prepared
+[sound sdl3] 9.18 s: theme 005b0000, part 4 prepared
 ```
 
 Un thème n'est pas un fichier : c'est un **programme** (dans `drivers/themeprog.hxc`) qui choisit la partie

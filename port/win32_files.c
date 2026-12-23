@@ -38,7 +38,7 @@ static void r3_vTraceOpen(const char *szWhat, const char *szGame, const char *sz
     if (iTrace < 0)
         iTrace = getenv("R3_TRACE_FILES") != NULL;
     if (iTrace)
-        fprintf(stderr, "[fichier] %s %s « %s » → « %s »\n", szWhat, bOk ? "ok " : "ÉCHEC", szGame, szHost);
+        fprintf(stderr, "[file] %s %s \"%s\" -> \"%s\"\n", szWhat, bOk ? "ok " : "FAILED", szGame, szHost);
 }
 
 /* Crée les dossiers qui mènent à szHost s'il est dans le dossier de l'utilisateur (jamais dans les données). Le jeu

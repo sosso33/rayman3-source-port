@@ -78,7 +78,7 @@ void R3_ByteSwapApplyTemplate(void *p_vData, const int32_t *p_lTemplate, int32_t
     if (r3_bHostIsBigEndian()) {
         /* À faire pour un hôte gros-boutiste : interpréter le gabarit (format : tools/templates.py).
          * EN: To do for a big-endian host: interpret the template (format: tools/templates.py). */
-        fprintf(stderr, "R3_ByteSwapApplyTemplate : non écrit pour un hôte gros-boutiste\n");
+        fprintf(stderr, "R3_ByteSwapApplyTemplate: not written for a big-endian host\n");
         abort();
     }
 }

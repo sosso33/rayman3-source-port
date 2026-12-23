@@ -119,7 +119,7 @@ static void r3od_vDumpSO(HIE_tdstSuperObject *hSO, int iDepth, int bHide, const 
         {
             float sx, sy;
             if (p_stG != NULL && R3D_bDebugProject(x, y, z, &sx, &sy))
-                printf(" ecran=(%.0f %.0f)", sx, sy);
+                printf(" screen=(%.0f %.0f)", sx, sy);
         }
         if (hSO->ulTypeOfLinkedObject == HIE_C_ulActor && hSO->hLinkedObject != NULL) {
             tdstEngineObject *e = (tdstEngineObject *)hSO->hLinkedObject;
@@ -144,7 +144,7 @@ static void r3od_vDumpSO(HIE_tdstSuperObject *hSO, int iDepth, int bHide, const 
                     size_t k = strcspn(c, ",");
                     if (k && strncmp(szP, c, k) == 0) {
                         hSO->lDrawModeMask = 0;
-                        printf(" CACHE");
+                        printf(" HIDDEN");
                     }
                     c += k;
                     if (*c == ',')
@@ -165,10 +165,10 @@ void R3OBJ_vDump(ubiU32 ulFrame)
     const char *s = getenv("R3_OBJ_DUMP");
     if (s == NULL || *s == 0 || *s == '0' || GAM_g_hDynamicWorld == NULL)
         return;
-    printf("[obj] ==== image %u\n", (unsigned)ulFrame);
+    printf("[obj] ==== frame %u\n", (unsigned)ulFrame);
     r3od_vDumpSO(GAM_g_hDynamicWorld->hFirstElement, 0, 0, getenv("R3_OBJ_HIDE"));
     if (GAM_g_hInactiveDynamicWorld != NULL) {
-        printf("[obj] ---- monde dynamique inactif\n");
+        printf("[obj] ---- dynamic world inactive\n");
         r3od_vDumpSO(GAM_g_hInactiveDynamicWorld->hFirstElement, 0, 1, NULL);
     }
 }

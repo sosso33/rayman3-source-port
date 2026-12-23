@@ -92,7 +92,8 @@ Movies are skipped unless you build with a Windows FFmpeg (header of `tools/nati
 
 ## Settings
 
-`./run.sh --help` lists every option (in French). Settings are in `Rayman3Port.ini`, created on first launch in
+`./run.sh --help` lists every option. Help and player messages are in English, or in French on a French
+system (`R3_LANG=en` or `R3_LANG=fr` forces the choice); logs are in English. Settings are in `Rayman3Port.ini`, created on first launch in
 `~/Library/Application Support/Rayman3/Preferences/`; saves are in the same `Rayman3` folder. For a single run:
 
 ```sh
@@ -142,6 +143,7 @@ and a specific environment that cannot be distributed: see [`docs/decompilation.
   `#ifdef R3_NATIVE` or in `port/`.
 - The comment before each function starts with its address in the original (`/* 0x7fa00 : …`): tools rely on it.
 - Write comments in French and English, with the English part after `EN:`.
+- Player-facing messages go through `R3_TR("français", "English")` (`port/r3_lang.h`); logs and traces are in English only.
 - Never commit game data, original code or disassembly.
 
 ## Legal

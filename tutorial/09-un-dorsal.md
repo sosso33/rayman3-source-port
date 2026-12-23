@@ -54,7 +54,7 @@ mkdir port/render/journal
 cp port/render/null/r3_render_null.c port/render/journal/r3_render_journal.c
 ```
 
-Dans la copie, change la première ligne (le commentaire), l'étiquette `[rendu null]` en `[rendu journal]`, et
+Dans la copie, change la première ligne (le commentaire), l'étiquette `[render null]` en `[render journal]`, et
 remplace `R3REN_Present` par :
 
 ```c
@@ -93,21 +93,21 @@ Un seul objet de rendu, le tien : `build.sh` n'a compilé ni `vulkan` ni `null`.
 
 ```
 terminé
-2026-12-12 01:10:08.643 r3[50823:3967578] [script] /tmp/r3tuto/quit.txt : 1 événements
-[chargeur] données gros-boutistes (Mac) (ordre des octets détecté sur fix)
+2026-12-12 01:10:08.643 r3[50823:3967578] [script] /tmp/r3tuto/quit.txt: 1 events
+[loader] big-endian (Mac) data (byte order detected on fix)
 level checksum doesn't match with fix checksum !!!
 [journal] image 300 : 124679 dessins sur les 300 dernières images
 [journal] image 600 : 144256 dessins sur les 300 dernières images
 [journal] image 900 : 122992 dessins sur les 300 dernières images
 [journal] image 1200 : 113143 dessins sur les 300 dernières images
 [journal] image 1500 : 96144 dessins sur les 300 dernières images
-2026-12-12 01:10:38.659 r3[50823:3967578] [script] 30.02 s, image 1750 : quit 0x00
-[rendu journal] 1747 images, 687879 dessins, 57056198 primitives, 3468 effacements, 2578 envois de texture
+2026-12-12 01:10:38.659 r3[50823:3967578] [script] 30.02 s, frame 1750: quit 0x00
+[render journal] 1747 frames, 687879 draws, 57056198 primitives, 3468 clears, 2578 texture uploads
 ```
 
 * plus de ligne `[vulkan]` : aucun périphérique graphique n'a été ouvert ;
 * trois à cinq cents dessins par image sur l'écran-titre, qui varient avec ce que la caméra voit ;
-* le bilan `[rendu journal]` n'apparaît que grâce au `quit` : `run.sh` tue le jeu sinon, et `R3REN_Shutdown`
+* le bilan `[render journal]` n'apparaît que grâce au `quit` : `run.sh` tue le jeu sinon, et `R3REN_Shutdown`
   n'est jamais appelé.
 
 Le jeu entier tourne sans GPU : chargement, IA, son, menus. C'est ce qui permet de chercher un défaut de

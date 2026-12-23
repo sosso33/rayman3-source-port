@@ -72,16 +72,16 @@ seulement. Tout le reste (script, journaux, listes) vit dans `$T`.
 ```
 [proc] 661
 [proc] 174
-[script] 15.01 s, image 843 : down 0x01
+[script] 15.01 s, frame 843: down 0x01
 [proc] 718
 [proc] 719
 [proc] 871
-[script] 15.10 s, image 849 : up 0x01
-[script] 20.01 s, image 1143 : down 0xD0
-[script] 20.11 s, image 1149 : up 0xD0
-[script] 22.01 s, image 1263 : down 0x1C
-[script] 22.11 s, image 1269 : up 0x1C
-[script] 40.00 s, image 2343 : quit 0x00
+[script] 15.10 s, frame 849: up 0x01
+[script] 20.01 s, frame 1143: down 0xD0
+[script] 20.11 s, frame 1149: up 0xD0
+[script] 22.01 s, frame 1263: down 0x1C
+[script] 22.11 s, frame 1269: up 0x1C
+[script] 40.00 s, frame 2343: quit 0x00
 ```
 
 (horodatages des lignes `[script]` ôtés). Trois procédures apparaissent **pendant** l'appui sur Échap, aucune

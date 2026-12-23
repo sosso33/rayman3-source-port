@@ -149,8 +149,8 @@ static void r3xg_vLoadLevel(const char *szLevel)
                                      : (unsigned char)(int)(255.0 * pow((double)i / 255.0, 1.0 / (double)a3_xGamma[c]));
     snprintf(r3xg_szLevel, sizeof r3xg_szLevel, "%s", szLevel);
     if (r3xg_bTrace)
-        fprintf(stderr, "[xbox_grading] niveau %s : %s, gamma %.3g %.3g %.3g\n", szLevel,
-                bFound ? szPath : "pas de .spc (retouche TSL seule)", a3_xGamma[0], a3_xGamma[1], a3_xGamma[2]);
+        fprintf(stderr, "[xbox_grading] level %s: %s, gamma %.3g %.3g %.3g\n", szLevel,
+                bFound ? szPath : "no .spc (HSL adjustment only)", a3_xGamma[0], a3_xGamma[1], a3_xGamma[2]);
 }
 
 /* Composante d'une couleur TSL (m1, m2, teinte en degrés) | EN: Component of an HSL color (m1, m2, hue in degrees) */
@@ -235,7 +235,7 @@ void R3N_fn_vXboxGradeRLI(ubiU32 *d_ulColors, ubiU32 ulNb)
         r3xg_ulCalls++;
         r3xg_ulColors += ulNb;
         if ((r3xg_ulCalls & (r3xg_ulCalls - 1)) == 0)
-            fprintf(stderr, "[xbox_grading] %lu éléments, %lu couleurs retouchées\n", r3xg_ulCalls, r3xg_ulColors);
+            fprintf(stderr, "[xbox_grading] %lu elements, %lu colors adjusted\n", r3xg_ulCalls, r3xg_ulColors);
     }
     for (i = 0; i < ulNb; i++) {
         ubiU32 ul = d_ulColors[i];
@@ -303,8 +303,8 @@ static void r3xg_vLoadGlow(const char *szLevel)
     snprintf(r3xg_szGlowLevel, sizeof r3xg_szGlowLevel, "%s", szLevel);
     r3xg_ulGlowGen++;
     if (r3xg_bTrace || getenv("R3_XBOX_GLOW_TRACE"))
-        fprintf(stderr, "[xbox_glow] niveau %s : %s, intensité %.3g ± %.3g, %d textures\n", szLevel,
-                p_stFile ? szPath : "pas de .spc (défauts)", r3xg_xGlowA, r3xg_xGlowB, r3xg_lNbGlowTex);
+        fprintf(stderr, "[xbox_glow] level %s: %s, intensity %.3g ± %.3g, %d textures\n", szLevel,
+                p_stFile ? szPath : "no .spc (defaults)", r3xg_xGlowA, r3xg_xGlowB, r3xg_lNbGlowTex);
 }
 
 /* 1 si le glow est réglé ; *p_xA, *p_xB : intensité et amplitude du niveau en cours (relu s'il a changé)

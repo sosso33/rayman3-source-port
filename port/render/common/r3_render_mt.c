@@ -94,7 +94,7 @@ static void *r3rm_p_vAlloc(size_t ulSize)
             ulCap *= 2;
         p_ucNew = realloc(a->p, ulCap);
         if (p_ucNew == NULL) {
-            fprintf(stderr, "[rendu mt] tampon de commandes de %u Ko refusé\n", (unsigned)(ulCap >> 10));
+            fprintf(stderr, "[render mt] %u KB command buffer refused\n", (unsigned)(ulCap >> 10));
             abort();
         }
         a->p = p_ucNew;
@@ -237,7 +237,7 @@ static void r3rm_vWaitIdle(void)
     while (r3rm_iPending >= 0) {
         R3SYS_CondWaitMs(r3rm_p_stCond, r3rm_p_stLock, 100);
         if (++iWaits == 20)
-            fprintf(stderr, "[rendu mt] attente du fil de rendu depuis 2 s (commande %u)\n", (unsigned)r3rm_ulBusyTag);
+            fprintf(stderr, "[render mt] waiting for the render thread for 2 s (command %u)\n", (unsigned)r3rm_ulBusyTag);
     }
     R3SYS_MutexUnlock(r3rm_p_stLock);
 }
@@ -253,7 +253,7 @@ static void r3rm_vHandOff(void)
     while (r3rm_iPending >= 0) {
         R3SYS_CondWaitMs(r3rm_p_stCond, r3rm_p_stLock, 100);
         if (++iWaits == 20)
-            fprintf(stderr, "[rendu mt] le fil de rendu n'a pas fini son image depuis 2 s (commande %u)\n",
+            fprintf(stderr, "[render mt] the render thread has not finished its frame for 2 s (command %u)\n",
                     (unsigned)r3rm_ulBusyTag);
     }
     r3rm_iPending = r3rm_iRec;
@@ -279,7 +279,7 @@ void R3RENMT_vSetEnabled(int bEnabled)
         return;
     R3REN_Finish();
     r3rm_bEnabled = bEnabled;
-    fprintf(stderr, "[rendu mt] fil de rendu %s\n", bEnabled ? "actif" : "arrêté (appels directs)");
+    fprintf(stderr, "[render mt] render thread %s\n", bEnabled ? "active" : "stopped (direct calls)");
 }
 
 /* Cœurs fixés : jeu sur le cœur 0 et fil de rendu sur le 1 (bPin), ou laissés au système. Banc Wood_10 sur la
@@ -295,7 +295,7 @@ void R3RENMT_vSetPinning(int bPin)
         return;
     r3rm_iPinWanted = bPin;
     R3SYS_ThreadSetCurrentCore(bPin ? 0 : -1);
-    fprintf(stderr, "[rendu mt] cœurs %s\n", bPin ? "fixés (jeu 0, rendu 1)" : "laissés au système");
+    fprintf(stderr, "[render mt] cores %s\n", bPin ? "pinned (game 0, render 1)" : "left to the system");
 }
 
 /* ---- Interface ---- */
@@ -323,7 +323,7 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
          * R3_RENDER_MT=0: direct calls */
         R3RENMT_vSetEnabled(s == NULL || s[0] != '0');
     } else
-        fprintf(stderr, "[rendu mt] fil de rendu non créé : appels directs\n");
+        fprintf(stderr, "[render mt] render thread not created: direct calls\n");
     return 1;
 }
 

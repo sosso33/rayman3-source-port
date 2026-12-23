@@ -499,7 +499,7 @@ static void r3s_vDumpStack(const char *szWhy)
 {
     void *a64_p[64];
     int n = backtrace(a64_p, 64);
-    fprintf(stderr, "[fin] %s, pile :\n", szWhy);
+    fprintf(stderr, "[exit] %s, stack:\n", szWhy);
     fflush(stderr);
     backtrace_symbols_fd(a64_p, n, 2);
 }
@@ -535,7 +535,7 @@ static void r3s_vOnSignal(int iSig, siginfo_t *p_stInfo, void *p_vContext)
 #else
     (void)p_vContext;
 #endif
-    snprintf(sz, sizeof sz, "signal %d, adresse %p, pc 0x%llx, lr 0x%llx, fp 0x%llx", iSig,
+    snprintf(sz, sizeof sz, "signal %d, address %p, pc 0x%llx, lr 0x%llx, fp 0x%llx", iSig,
              p_stInfo ? p_stInfo->si_addr : NULL, ullPc, ullLr, ullFp);
     r3s_vDumpStack(sz);
     signal(iSig, SIG_DFL);

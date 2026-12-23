@@ -41,6 +41,7 @@
 #include <string.h>
 #include <strings.h>
 
+#include "r3_lang.h"
 #include "r3_path.h"
 #include "sys/r3_sys.h"
 
@@ -62,7 +63,7 @@ static r3_tdstOverride r3_a_stOverrides[R3_C_lMaxOverrides];
 /* Réglages du portage et leur valeur par défaut, dans l'ordre du fichier créé
  * EN: Port settings and their default values, in the order of the created file */
 typedef struct r3_tdstSetting {
-    const char *szKey, *szDefault, *szComment;
+    const char *szKey, *szDefault, *szCommentFr, *szCommentEn;
 } r3_tdstSetting;
 /* PS Vita : l'écran (960 × 544) et les textures 16 bits (budget mémoire, docs/portage_natif.md)
  * EN: PS Vita: the screen (960 × 544) and 16-bit textures (memory budget, docs/portage_natif.md) */
@@ -81,39 +82,70 @@ typedef struct r3_tdstSetting {
 #endif
 static const r3_tdstSetting r3_a_stSettings[] = {
     {"Width", R3_C_szDefaultWidth, "résolution en points et profondeur des couleurs (16 ou 32 : textures tex16 ou tex32) ;\r\n"
-                      "; aussi réglables dans le menu des options du jeu"},
-    {"Height", R3_C_szDefaultHeight, NULL},
-    {"BitDepth", R3_C_szDefaultDepth, NULL},
-    {"VideoOption0", "0", "option d'affichage rangée par le menu du jeu (rôle inconnu)"},
-    {"FullScreen", R3_C_szDefaultFullScreen, "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu"},
-    {"MaxFPS", "60", "limite du portage, images par seconde (0 : aucune ; le jeu garde FrameRateLimit, ci-dessous)"},
-    {"ShowFPS", "0", "compteur d'images par seconde dans le titre de la fenêtre (1)"},
+                      "; aussi réglables dans le menu des options du jeu",
+     "resolution in pixels and color depth (16 or 32: tex16 or tex32 textures);\r\n"
+     "; also set in the options menu of the game"},
+    {"Height", R3_C_szDefaultHeight, NULL, NULL},
+    {"BitDepth", R3_C_szDefaultDepth, NULL, NULL},
+    {"VideoOption0", "0", "option d'affichage rangée par le menu du jeu (rôle inconnu)",
+     "display option stored by the game menu (role unknown)"},
+    {"FullScreen", R3_C_szDefaultFullScreen, "plein écran (1) ou fenêtre (0) ; aussi Option+Entrée ou Cmd+Ctrl+F en jeu",
+     "full screen (1) or window (0); also Option+Enter or Cmd+Ctrl+F in game"},
+    {"MaxFPS", "60", "limite du portage, images par seconde (0 : aucune ; le jeu garde FrameRateLimit, ci-dessous)",
+     "limit of the port, frames per second (0: none; the game keeps FrameRateLimit, below)"},
+    {"ShowFPS", "0", "compteur d'images par seconde dans le titre de la fenêtre (1)",
+     "frame rate counter in the window title (1)"},
     {"Stretch2D", "0", "2D (compteurs, menus, textes) étirée sur écran large comme à l'origine (1) ; 0 : gardée en\r\n"
-                       "; 4:3 au centre (la 3D, elle, voit plus large dans tous les cas)"},
+                       "; 4:3 au centre (la 3D, elle, voit plus large dans tous les cas)",
+     "2D (counters, menus, texts) stretched on wide screens as in the original (1); 0: kept in 4:3\r\n"
+     "; at the center (3D always shows a wider view)"},
     {"AdaptiveSync", "0", "synchronisation adaptative du jeu d'origine (1) : après une image lente, bride à 36 images/s\r\n"
-                          "; pendant ~1,6 s ; 0 : cadence tenue par MaxFPS et la synchronisation verticale"},
+                          "; pendant ~1,6 s ; 0 : cadence tenue par MaxFPS et la synchronisation verticale",
+     "adaptive sync of the original game (1): after a slow frame, holds 36 fps for about 1.6 s;\r\n"
+     "; 0: rate kept by MaxFPS and vertical sync"},
     {"FrameRateLimit", "60", "limiteur de cadence du jeu lui-même (0 : aucun ; avec MaxFPS=0 : sans limite, pour des\r\n"
-                              "; mesures seulement)"},
-    {"LanguageCode", "00", "langue des textes (00 anglais, 01 français...)"},
+                              "; mesures seulement)",
+     "frame limiter of the game itself (0: none; with MaxFPS=0: no limit, for measurements only)"},
+    {"LanguageCode", "00", "langue des textes (00 anglais, 01 français...)",
+     "language of the game texts (00 English, 01 French...)"},
     {"PCVideosDir", "", "dossier des films .bik de la version PC, préférés aux films du Mac (vide : aucun ;\r\n"
-                        "; avec une installation PC, son dossier « videos » est trouvé sans ce réglage)"},
+                        "; avec une installation PC, son dossier « videos » est trouvé sans ce réglage)",
+     "folder of the .bik movies of the PC version, preferred to the Mac movies (empty: none;\r\n"
+     "; with a PC installation, its \"videos\" folder is found without this setting)"},
     {"FilmsDir", "", "dossier de films HD ou convertis (.mp4, .bik, .xmv), préférés à ceux du PC et du Mac (vide : le\r\n"
-                     "; dossier « films » des données, s'il existe)"},
-    {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là"},
+                     "; dossier « films » des données, s'il existe)",
+     "folder of HD or converted movies (.mp4, .bik, .xmv), preferred to those of the PC and Mac (empty: the\r\n"
+     "; \"films\" folder of the data, if it exists)"},
+    {"VideoSource", "", "« mac » : garder les films du Mac même si des .bik sont là",
+     "\"mac\": keep the Mac movies even if .bik files are there"},
     {"XboxGrading", "0", "« restauré » : étalonnage de l'éclairage précalculé de la version Xbox de 2003 (1) ; avec\r\n"
-                         "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)"},
+                         "; XboxDataDir, teinte propre à chaque niveau (fichiers .spc de la Xbox)",
+     "\"restored\": grading of the precomputed lighting of the 2003 Xbox version (1); with XboxDataDir,\r\n"
+     "; a tint for each level (.spc files of the Xbox)"},
     {"XboxGlow", "0", "« restauré » : halo des objets lumineux de la version Xbox de 2003 (1) ; avec XboxDataDir\r\n"
-                      "; (textures et réglages lus dans le .spc de chaque niveau)"},
+                      "; (textures et réglages lus dans le .spc de chaque niveau)",
+     "\"restored\": halo of bright objects of the 2003 Xbox version (1); with XboxDataDir\r\n"
+     "; (textures and settings read from the .spc of each level)"},
     {"XboxScreenFx", "0", "« restauré » : effets d'écran lancés par les scripts de la version Xbox (contours à la\r\n"
-                          "; libération des cages…) (1)"},
-    {"XboxLensDrops", "0", "« restauré » : gouttes d'eau sur l'objectif sous la pluie, comme sur la version Xbox (1)"},
+                          "; libération des cages…) (1)",
+     "\"restored\": screen effects started by the scripts of the Xbox version (outlines when cages are\r\n"
+     "; freed...) (1)"},
+    {"XboxLensDrops", "0", "« restauré » : gouttes d'eau sur l'objectif sous la pluie, effet coupé de la version Xbox (1)",
+     "\"restored\": water drops on the lens in the rain, an effect cut from the Xbox version (1)"},
     {"XboxMirrorBlur", "0", "« restauré » : reflets des miroirs et de l'eau rendus à part puis recopiés légèrement flous,\r\n"
-                            "; comme sur la version Xbox de 2003 (1)"},
+                            "; comme sur la version Xbox de 2003 (1)",
+     "\"restored\": reflections in mirrors and water drawn apart then copied back slightly blurred,\r\n"
+     "; as on the 2003 Xbox version (1)"},
     {"XboxDataDir", "", "dossier d'une extraction de la version Xbox (celui qui contient gamedatabin) : lu, jamais copié ;\r\n"
-                        "; vide : les .spc rangés dans les données du jeu par un pack"},
+                        "; vide : les .spc rangés dans les données du jeu par un pack",
+     "folder of an extracted Xbox version (the one that contains gamedatabin): read, never copied;\r\n"
+     "; empty: the .spc files placed in the game data by a pack"},
     {"TexturesAlpha32", R3_C_szDefaultAlpha32, "en 16 bits : textures à dégradé de transparence (brumes, fumées, ombres)\r\n"
-                       "; lues dans tex32.cnt (1), l'alpha 4 bits de tex16 marquant leurs bords ; 0 : comme à l'origine"},
-    {"TexturePack", "1", "textures remplaçantes d'un pack (dossier « remplacements » des données) : 1 si présentes"},
+                       "; lues dans tex32.cnt (1), l'alpha 4 bits de tex16 marquant leurs bords ; 0 : comme à l'origine",
+     "in 16-bit color: textures with a transparency gradient (mists, smoke, shadows) read in tex32.cnt (1),\r\n"
+     "; since the 4-bit alpha of tex16 shows their edges; 0: as in the original"},
+    {"TexturePack", "1", "textures remplaçantes d'un pack (dossier « remplacements » des données) : 1 si présentes",
+     "replacement textures of a pack (\"remplacements\" folder of the data): 1 if present"},
 };
 
 static int r3_bIsPortIni(const char *szFileName)
@@ -152,8 +184,9 @@ int R3_bIniOverride(const char *szSpec)
     r3_a_stOverrides[iFree].bUsed = 1;
     for (size_t i = 0; i < sizeof r3_a_stSettings / sizeof r3_a_stSettings[0]; i++)
         bKnown |= strcasecmp(r3_a_stSettings[i].szKey, r3_a_stOverrides[iFree].szKey) == 0;
-    fprintf(stderr, "[réglages] %s=%s pour ce lancement%s\n", r3_a_stOverrides[iFree].szKey,
-            r3_a_stOverrides[iFree].szValue, bKnown ? "" : " (clé inconnue du portage : appliquée telle quelle)");
+    fprintf(stderr, R3_TR("[réglages] %s=%s pour ce lancement%s\n", "[settings] %s=%s for this launch%s\n"), r3_a_stOverrides[iFree].szKey,
+            r3_a_stOverrides[iFree].szValue, bKnown ? "" : R3_TR(" (clé inconnue du portage : appliquée telle quelle)",
+                                                                     " (key unknown to the port: applied as is)"));
     return 1;
 }
 
@@ -243,7 +276,7 @@ static int r3_bPackFind(const char *szSection, const char *szKey, const char *sz
             n = R3SYS_FileRead(f, s_szPack, R3_C_ulMaxIni);
             s_szPack[n] = '\0';
             R3SYS_FileClose(f);
-            fprintf(stderr, "[réglages] réglages du pack : %s\n", szHost);
+            fprintf(stderr, "[settings] pack settings: %s\n", szHost);
         }
     }
     return s_szPack != NULL && r3_bIniFind(s_szPack, R3_C_szPortSection, szKey, szValue, ulSize);
@@ -409,16 +442,23 @@ void R3_vIniCreateDefaults(void)
         char *szOut = malloc(ulCap);
         R3SYS_File *f;
         n += (size_t)snprintf(szOut + n, ulCap - n,
-                              "; Rayman 3, portage natif : réglages, créés au premier lancement avec les valeurs par "
-                              "défaut.\r\n; Le jeu y écrit aussi (menu des options, plein écran). Une valeur peut "
-                              "être remplacée pour un\r\n; seul lancement : r3 --set Clé=Valeur (r3 --help).\r\n"
-                              "[%s]\r\n", R3_C_szPortSection);
+                              "%s[%s]\r\n",
+                              R3_TR("; Rayman 3 (rayman3-source-port) : réglages, créés au premier lancement avec les "
+                                    "valeurs par défaut.\r\n; Le jeu y écrit aussi (menu des options, plein écran). "
+                                    "Une valeur peut être remplacée pour un\r\n; seul lancement : r3 --set "
+                                    "Clé=Valeur (r3 --help).\r\n",
+                                    "; Rayman 3 (rayman3-source-port): settings, created on first launch with the "
+                                    "default values.\r\n; The game also writes here (options menu, full screen). "
+                                    "A value can be overridden for a\r\n; single launch: r3 --set Key=Value "
+                                    "(r3 --help).\r\n"),
+                              R3_C_szPortSection);
         for (size_t i = 0; i < sizeof r3_a_stSettings / sizeof r3_a_stSettings[0]; i++) {
             char szPack[512];
             int bPack = r3_bPackFind(R3_C_szPortSection, r3_a_stSettings[i].szKey, R3_C_szPortIniPath, szPack,
                                      sizeof szPack);
-            if (r3_a_stSettings[i].szComment != NULL)
-                n += (size_t)snprintf(szOut + n, ulCap - n, "; %s\r\n", r3_a_stSettings[i].szComment);
+            const char *szComment = R3_TR(r3_a_stSettings[i].szCommentFr, r3_a_stSettings[i].szCommentEn);
+            if (szComment != NULL)
+                n += (size_t)snprintf(szOut + n, ulCap - n, "; %s\r\n", szComment);
             n += (size_t)snprintf(szOut + n, ulCap - n, "%s=%s\r\n", r3_a_stSettings[i].szKey,
                                   bPack ? szPack : r3_a_stSettings[i].szDefault);
         }
@@ -426,7 +466,7 @@ void R3_vIniCreateDefaults(void)
         if (f != NULL) {
             R3SYS_FileWrite(f, szOut, n);
             R3SYS_FileClose(f);
-            fprintf(stderr, "[réglages] %s créé avec les valeurs par défaut\n", szHost);
+            fprintf(stderr, "[settings] %s created with the default values\n", szHost);
         }
         free(szOut);
     }

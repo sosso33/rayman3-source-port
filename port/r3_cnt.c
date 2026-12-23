@@ -270,7 +270,7 @@ R3SYS_File *R3_p_stOpenSplitConcatFile(const char *szHost)
     a3_stParts[1] = (R3SYS_FilePart){a2_szPart[0], NULL, 0, a2_stArchive[0].llSize};
     a3_stParts[2] = (R3SYS_FilePart){a2_szPart[1], NULL, 0, a2_stArchive[1].llSize};
     f = R3SYS_FileOpenParts(a3_stParts, 3);
-    fprintf(stderr, "[données PC] %s : %u + %u fichiers fusionnés en %u (%u chemins)\n", szHost,
+    fprintf(stderr, "[PC data] %s: %u + %u files merged into %u (%u paths)\n", szHost,
             a2_stArchive[0].ulNbEntries, a2_stArchive[1].ulNbEntries, ulNbMerged, ulNbPaths);
 fin:
     free(stOut.p_ucData);

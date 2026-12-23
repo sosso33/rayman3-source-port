@@ -80,7 +80,7 @@ static void *r3g_p_vMemBlock(SceKernelMemBlockType eType, uint32_t ulSize, int i
     ulSize = eType == SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW ? R3G_ALIGN(ulSize, 256u << 10) : R3G_ALIGN(ulSize, 4u << 10);
     *p_uid = sceKernelAllocMemBlock("r3gpu", eType, ulSize, NULL);
     if (*p_uid < 0) {
-        fprintf(stderr, "[gxm] bloc de %u Ko (type 0x%08x) refusé : 0x%08x\n", (unsigned)(ulSize >> 10), (unsigned)eType,
+        fprintf(stderr, "[gxm] %u KB block (type 0x%08x) refused: 0x%08x\n", (unsigned)(ulSize >> 10), (unsigned)eType,
                 (unsigned)*p_uid);
         return NULL;
     }
@@ -418,7 +418,7 @@ static int r3g_lCheck(int lErr, const char *szWhat)
         g.ulGxmErrors++;
         if (ulLogged < 32) {
             ulLogged++;
-            fprintf(stderr, "[gxm] %s : échec 0x%08x (image %llu)\n", szWhat, (unsigned)lErr, (unsigned long long)g.ullFrame);
+            fprintf(stderr, "[gxm] %s: failed 0x%08x (frame %llu)\n", szWhat, (unsigned)lErr, (unsigned long long)g.ullFrame);
         }
     }
     return lErr;
@@ -718,7 +718,7 @@ void R3REN_CopyBackbuffer(R3REN_Texture hDst)
     sceGxmColorSurfaceInit(&stColor, SCE_GXM_COLOR_FORMAT_A8R8G8B8, SCE_GXM_COLOR_SURFACE_LINEAR,
                            SCE_GXM_COLOR_SURFACE_SCALE_NONE, SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT, t->ulWidth, t->ulHeight,
                            t->a16_ulStride[0] / 4, t->p_ucData);
-    if (r3g_lCheck(sceGxmBeginScene(g.p_stContext, 0, p_stRt, NULL, NULL, NULL, &stColor, NULL), "scène de copie") < 0)
+    if (r3g_lCheck(sceGxmBeginScene(g.p_stContext, 0, p_stRt, NULL, NULL, NULL, &stColor, NULL), "copy scene") < 0)
         return;
     g.ulScenes++;
     g.stApplied.bValid = 0;
@@ -753,7 +753,7 @@ void R3REN_CopyBackbuffer(R3REN_Texture hDst)
         p[12] = x1;   p[13] = y1;   p[14] = u1;   p[15] = v1;
         sceGxmSetVertexStream(g.p_stContext, 0, p);
         r3g_lCheck(sceGxmDraw(g.p_stContext, SCE_GXM_PRIMITIVE_TRIANGLE_STRIP, SCE_GXM_INDEX_FORMAT_U16,
-                              r3g_p_ucBlock(&g.stSeqIndex), 4), "copie de l'image");
+                              r3g_p_ucBlock(&g.stSeqIndex), 4), "frame copy");
     }
     sceGxmEndScene(g.p_stContext, NULL, NULL);
 }
@@ -887,7 +887,7 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
     }
     t->ucLevels = (uint8_t)ulLevels;
     if (!r3g_bAlloc(&t->stData, ulTotal, 256, 1)) {
-        fprintf(stderr, "[gxm] mémoire du GPU épuisée : texture %ux%u refusée\n", ulWidth, ulHeight);
+        fprintf(stderr, "[gxm] out of GPU memory: texture %ux%u refused\n", ulWidth, ulHeight);
         return 0;
     }
     t->p_ucData = r3g_p_ucBlock(&t->stData);
@@ -911,7 +911,7 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
         if (t->p_stRt == NULL ||
             (!t->bSharedDepth && !r3g_bDepthSurface(&t->stDepth, &t->stDepthData, ulWidth, ulHeight))) {
             r3g_vFreeLater(&t->stData);
-            fprintf(stderr, "[gxm] cible %ux%u impossible\n", ulWidth, ulHeight);
+            fprintf(stderr, "[gxm] cannot create target %ux%u\n", ulWidth, ulHeight);
             return 0;
         }
     }
@@ -1174,7 +1174,7 @@ static int r3g_bRegister(const char *szSource, size_t n, int bFragment, SceGxmSh
     if (sceGxmProgramCheck(p_vData) < 0 || sceGxmShaderPatcherRegisterProgram(g.p_stPatcher, p_vData, p_id) < 0) {
         free(p_vData);   /* programme invalide : un fichier du cache abîmé ; supprimé pour être refait
                           * EN: invalid program: a damaged cache file; deleted to be rebuilt */
-        fprintf(stderr, "[gxm] programme rejeté par libgxm\n");
+        fprintf(stderr, "[gxm] program rejected by libgxm\n");
         return 0;
     }
     *p_p_stProgram = sceGxmShaderPatcherGetProgramFromId(*p_id);   /* p_vData reste à libgxm
@@ -1457,7 +1457,7 @@ static void r3g_vSetU(void *p_vBuf, const SceGxmProgramParameter *p, const float
         u->p = p;
         u->lWord = lWord >= 0 && memcmp((uint32_t *)p_vBuf + lWord, a_f, n * sizeof(float)) == 0 ? lWord : -1;
         if (u->lWord < 0)
-            fprintf(stderr, "[gxm] uniforme %s : écriture par la bibliothèque (indice %d)\n",
+            fprintf(stderr, "[gxm] uniform %s: written by the library (index %d)\n",
                     sceGxmProgramParameterGetName(p), (int)lWord);
     }
 }
@@ -1468,7 +1468,7 @@ static void r3g_vVertexUniforms(const r3g_tdstVs *v, const R3G_VsKey *k)
     void *p_vBuf;
     float a4_f[4], a20_fMat[20];
     uint32_t a4_ulVp[4];
-    if (r3g_lCheck(sceGxmReserveVertexDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de sommets") < 0)
+    if (r3g_lCheck(sceGxmReserveVertexDefaultUniformBuffer(g.p_stContext, &p_vBuf), "vertex uniforms") < 0)
         return;
     r3g_vViewportRect(a4_ulVp);
     a4_f[0] = (float)a4_ulVp[0];
@@ -1585,7 +1585,7 @@ static void r3g_vFragmentUniforms(const r3g_tdstFs *f)
     float a4_f[4];
     if (f->pTF == NULL && f->pFogC == NULL && f->pFogP == NULL && f->pClip == NULL)
         return;
-    if (r3g_lCheck(sceGxmReserveFragmentDefaultUniformBuffer(g.p_stContext, &p_vBuf), "uniformes de points") < 0)
+    if (r3g_lCheck(sceGxmReserveFragmentDefaultUniformBuffer(g.p_stContext, &p_vBuf), "fragment uniforms") < 0)
         return;
     r3g_vColor(a4_f, s->ulTextureFactor);
     r3g_vSetU(p_vBuf, f->pTF, a4_f, 4);
@@ -1785,7 +1785,7 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
             g.ullCopiedBytes += ulBytes;
             p = w;
         }
-        r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "flux de sommets");
+        r3g_lCheck(sceGxmSetVertexStream(g.p_stContext, i, p - (size_t)d->ulFirstVertex * ulStride), "vertex stream");
     }
     if (!g.bInScene) {                         /* un anneau a débordé : nouvelle scène, flux à reposer
                                                 * EN: a ring overflowed: new scene, streams to set again */
@@ -1844,7 +1844,7 @@ static void r3g_vSubmitDraw(const R3REN_Draw *d)
         if (fk.ucTexOut & (1 << i))
             r3g_vBindTexture(i);
     R3G_TICK(R3G_T_TEXTURES);
-    r3g_lCheck(sceGxmDraw(g.p_stContext, r3g_ePrim(d->ePrimitive), SCE_GXM_INDEX_FORMAT_U16, p_uwIdx, ulNbIdx), "dessin");
+    r3g_lCheck(sceGxmDraw(g.p_stContext, r3g_ePrim(d->ePrimitive), SCE_GXM_INDEX_FORMAT_U16, p_uwIdx, ulNbIdx), "draw");
     R3G_TICK(R3G_T_DESSIN);
     g.stStats.ullDraws++;
     g.stStats.ullPrimitives += d->ulPrimitiveCount;
@@ -1936,9 +1936,9 @@ static void r3g_vStatsTick(void)
     t = (double)R3SYS_TimeMonotonicUs() / 1e6;
     R3G_vCompileStats(&ulCompiled, &ulCached, &dMs);
     if (g.dLastStatTime > 0.0)
-        fprintf(stderr, "[gxm] image %llu : %.1f images/s, %.1f scènes/image, %llu dessins, %llu programmes ; "
-                        "nuanceurs %u compilés (%.0f ms), %u du cache ; anneaux au plus haut sommets %u Ko, index %u Ko, "
-                        "%u débordements, %u échecs de libgxm ; sommets et index par image : %.0f Ko copiés, %.0f Ko du cache ; mémoire vidéo %.1f / %.1f Mo, principale %.1f / %.1f Mo\n",
+        fprintf(stderr, "[gxm] frame %llu: %.1f fps, %.1f scenes/frame, %llu draws, %llu programs; "
+                        "shaders %u compiled (%.0f ms), %u from the cache; highest rings vertices %u KB, indices %u KB, "
+                        "%u overflows, %u libgxm failures; vertices and indices per frame: %.0f KB copied, %.0f KB from the cache; video memory %.1f / %.1f MB, main %.1f / %.1f MB\n",
                 (unsigned long long)g.stStats.ullFrames,
                 (double)(g.stStats.ullFrames - g.ullLastStatFrames) / (t - g.dLastStatTime),
                 (double)g.ulScenes / (double)(g.stStats.ullFrames - g.ullLastStatFrames),
@@ -1954,8 +1954,8 @@ static void r3g_vStatsTick(void)
     g.ullCopiedBytes = g.ullCachedBytes = 0;
     if (r3g_iTiming > 0 && r3g_ulTimedDraws > 0) {
         double n = (double)r3g_ulTimedDraws;
-        fprintf(stderr, "[gxm] µs par dessin (%u mesurés) : clés %.1f, nuanceurs %.1f, programmes %.1f, sommets %.1f, "
-                        "index %.1f, état %.1f, uniformes sommets %.1f, points %.1f, textures %.1f, dessin %.1f\n",
+        fprintf(stderr, "[gxm] us per draw (%u measured): keys %.1f, shaders %.1f, programs %.1f, vertices %.1f, "
+                        "indices %.1f, state %.1f, vertex uniforms %.1f, fragment %.1f, textures %.1f, draw %.1f\n",
                 (unsigned)r3g_ulTimedDraws, r3g_a_ullTime[0] / n, r3g_a_ullTime[1] / n, r3g_a_ullTime[2] / n,
                 r3g_a_ullTime[3] / n, r3g_a_ullTime[4] / n, r3g_a_ullTime[5] / n, r3g_a_ullTime[6] / n,
                 r3g_a_ullTime[7] / n, r3g_a_ullTime[8] / n, r3g_a_ullTime[9] / n);
@@ -2063,7 +2063,7 @@ static int r3g_bInitContext(void)
 
         stFree.size = sizeof stFree;
         sceKernelGetFreeMemorySize(&stFree);
-        fprintf(stderr, "[gxm] sceGxmInitialize a échoué (0x%08x) ; libre : principale %d Ko, cdram %d Ko, phycont %d Ko\n",
+        fprintf(stderr, "[gxm] sceGxmInitialize failed (0x%08x); free: main %d KB, cdram %d KB, phycont %d KB\n",
                 (unsigned)lErr, stFree.size_user >> 10, stFree.size_cdram >> 10, stFree.size_phycont >> 10);
         return 0;
     }
@@ -2088,7 +2088,7 @@ static int r3g_bInitContext(void)
     stCtx.fragmentUsseRingBufferMemSize = SCE_GXM_DEFAULT_FRAGMENT_USSE_RING_BUFFER_SIZE;
     stCtx.fragmentUsseRingBufferOffset = ulUsseOffset;
     if (sceGxmCreateContext(&stCtx, &g.p_stContext) < 0) {
-        fprintf(stderr, "[gxm] sceGxmCreateContext a échoué\n");
+        fprintf(stderr, "[gxm] sceGxmCreateContext failed\n");
         return 0;
     }
     return 1;
@@ -2167,7 +2167,7 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     g.bCullSwap = getenv("R3_GXM_CULL_SWAP") != NULL;
     g.bStatsOn = getenv("R3_RENDER_STATS") != NULL;
     if (ulWidth != R3G_C_lDisplayW || ulHeight != R3G_C_lDisplayH)
-        fprintf(stderr, "[gxm] tampon arrière %ux%u : l'écran est de 960x544, l'image est posée en haut à gauche\n",
+        fprintf(stderr, "[gxm] back buffer %ux%u: the screen is 960x544, the picture is placed at the top left\n",
                 ulWidth, ulHeight);
     g.ulWidth = ulWidth < R3G_C_lDisplayW ? ulWidth : R3G_C_lDisplayW;
     g.ulHeight = ulHeight < R3G_C_lDisplayH ? ulHeight : R3G_C_lDisplayH;
@@ -2176,7 +2176,7 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
     if (!r3g_bPoolInit(&g.a_stPool[R3G_POOL_CDRAM], SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, R3G_C_ulCdramPool) ||
         !r3g_bPoolInit(&g.a_stPool[R3G_POOL_MAIN], SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE,
                        R3G_C_ulMainPool + R3G_C_lBuffers * (R3G_C_ulVertexSeg + R3G_C_ulIndexSeg) + (256u << 10))) {
-        fprintf(stderr, "[gxm] mémoire du GPU insuffisante\n");
+        fprintf(stderr, "[gxm] not enough GPU memory\n");
         return 0;
     }
     /* anneaux (mémoire principale) et index 0, 1, 2… pour les dessins sans index
@@ -2209,13 +2209,13 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
         g.p_ulNotify[i] = 0;
     g.bReady = 1;
     if (!r3g_bInitClear())
-        fprintf(stderr, "[gxm] nuanceurs d'effacement indisponibles : les effacements seront sautés\n");
+        fprintf(stderr, "[gxm] clear shaders unavailable: clears will be skipped\n");
     {
         static const uint32_t ulWhite = 0xFFFFFFFFu;
         g.hWhite = R3REN_TextureCreate(1, 1, 1, 0);
         R3REN_TextureUpdate(g.hWhite, 0, 0, 0, 1, 1, &ulWhite, 4);
     }
-    fprintf(stderr, "[gxm] prêt : %ux%u, mémoire vidéo %u Mo, principale %u Mo\n", g.ulWidth, g.ulHeight,
+    fprintf(stderr, "[gxm] ready: %ux%u, video memory %u MB, main %u MB\n", g.ulWidth, g.ulHeight,
             R3G_C_ulCdramPool >> 20, g.a_stPool[1].ulSize >> 20);
     return 1;
 }

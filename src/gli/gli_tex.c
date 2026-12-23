@@ -411,7 +411,7 @@ static void GLI_fn_vAlpha32(GLI_tdstTexture *p_stTexture, IDirect3DTexture8 **p_
             memcpy(p_cTex, "tex32", 5);
             p_stBig32 = FIL_fn_vOpenConcatFile(szPath);
         }
-        fprintf(stderr, "[tex] TexturesAlpha32 : %s\n", p_stBig32 ? szPath : "tex32.cnt introuvable");
+        fprintf(stderr, "[tex] TexturesAlpha32: %s\n", p_stBig32 ? szPath : "tex32.cnt not found");
     }
     if (p_stBig32 == NULL)
         return;
@@ -502,7 +502,7 @@ static void GLI_fn_vReplaceFromPack(GLI_tdstTexture *p_stTexture, IDirect3DTextu
     if (stPicture.ulWidth * (ubiU32)p_stTexture->lRealHeight != stPicture.ulHeight * (ubiU32)p_stTexture->lRealWidth
         || stPicture.ulWidth < (ubiU32)p_stTexture->lRealWidth) {
         R3TEX_vCount(p_stTexture->a128_cFileName, p_stTexture->lRealWidth, p_stTexture->lRealHeight,
-                     stPicture.ulWidth, stPicture.ulHeight, 0, "taille");
+                     stPicture.ulWidth, stPicture.ulHeight, 0, "size");
         FIL_fn_vFreePicture(&stPicture);
         return;
     }

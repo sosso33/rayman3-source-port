@@ -34,7 +34,7 @@ static void R3N_fn_vPrintMissingAGO3(void)
 {
     int i;
     for (i = 0; i < R3N_g_lNbMissing; i++)
-        printf("[ago3] bilan : %s.%s sautée %lu fois\n", R3N_g_a_stMissing[i].szName,
+        printf("[ago3] summary: %s.%s skipped %lu times\n", R3N_g_a_stMissing[i].szName,
                R3N_g_a_szSlotNames[R3N_g_a_stMissing[i].lSlot], R3N_g_a_stMissing[i].ulCalls);
     fflush(stdout);
 }
@@ -68,7 +68,7 @@ void R3N_fn_vMissingAGO3Method(const void *p_vVTable, int lSlot, int lPart)
         snprintf(R3N_g_a_stMissing[i].szName, sizeof(R3N_g_a_stMissing[i].szName), "%p", p_vVTable);
     if (lSlot < 0 || lSlot > 5)
         lSlot = 0;
-    printf("[ago3] méthode non écrite : %s.%s (emplacement %d)\n", R3N_g_a_stMissing[i].szName,
+    printf("[ago3] method not written: %s.%s (slot %d)\n", R3N_g_a_stMissing[i].szName,
            R3N_g_a_szSlotNames[lSlot], lPart);
     fflush(stdout);
 }

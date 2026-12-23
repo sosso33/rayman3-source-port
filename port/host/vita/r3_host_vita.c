@@ -42,10 +42,12 @@
 
 #include <reent.h>
 
+#include <psp2/apputil.h>
 #include <psp2/ctrl.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
+#include <psp2/system_param.h>
 
 /* tas : pointe mesurée à 113-124 Mo en 64 bits pendant les chargements (docs/portage_natif.md) ; la mémoire étendue
  * (ATTRIBUTE2=12 dans param.sfo, build_vita.sh) laisse la place au tampon de paramètres de GXM et aux réserves du
@@ -133,7 +135,7 @@ static void r3hv_vLogThread(void *p_vUnused)
             __real__write_r(__getreent(), r3hv_iLogFd, a_cOut, n);
         if (ulDropped > 0) {
             char szMsg[80];
-            int l = snprintf(szMsg, sizeof szMsg, "[vita] journal : %u octets perdus (tampon plein)\n", (unsigned)ulDropped);
+            int l = snprintf(szMsg, sizeof szMsg, "[vita] log: %u bytes lost (buffer full)\n", (unsigned)ulDropped);
             __real__write_r(__getreent(), r3hv_iLogFd, szMsg, (size_t)l);
         }
         if (bStop && n == 0)
@@ -187,7 +189,7 @@ int R3HOST_Init(void)
 
         stFree.size = sizeof stFree;
         if (sceKernelGetFreeMemorySize(&stFree) >= 0)
-            fprintf(stderr, "[vita] mémoire libre au départ : principale %d Ko, cdram %d Ko, phycont %d Ko (tas %d Mo)\n",
+            fprintf(stderr, "[vita] free memory at start: main %d KB, cdram %d KB, phycont %d KB (heap %d MB)\n",
                     stFree.size_user >> 10, stFree.size_cdram >> 10, stFree.size_phycont >> 10,
                     _newlib_heap_size_user >> 20);
     }
@@ -220,7 +222,7 @@ int R3HOST_Init(void)
     scePowerSetGpuClockFrequency(222);
     scePowerSetGpuXbarClockFrequency(166);
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
-    printf("[vita] hôte prêt : journal %s\n", szLog);
+    printf("[vita] host ready: log %s\n", szLog);
     return 1;
 }
 
@@ -232,7 +234,7 @@ int R3HOST_WindowCreate(const char *szTitle, int iWidth, int iHeight, int bFullS
     (void)szTitle;
     (void)bFullScreen;
     if (iWidth != R3HV_C_lWidth || iHeight != R3HV_C_lHeight)
-        printf("[vita] résolution demandée %dx%d : l'écran est de 960x544 (réglages Width, Height)\n", iWidth, iHeight);
+        printf("[vita] requested resolution %dx%d: the screen is 960x544 (Width, Height settings)\n", iWidth, iHeight);
     return 1;
 }
 void R3HOST_WindowSetTitle(const char *szTitle) { (void)szTitle; }
@@ -253,9 +255,22 @@ static char r3hv_cWindow;
 void *R3HOST_WindowNative(void) { return &r3hv_cWindow; }
 void R3HOST_WindowRaise(void) {}
 void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight) { R3HOST_WindowGetSize(p_iWidth, p_iHeight); }
+void R3HOST_SystemLanguage(char *szOut, unsigned uSize)
+{
+    int iLang = -1;
+    SceAppUtilInitParam stInit;
+    SceAppUtilBootParam stBoot;
+    memset(&stInit, 0, sizeof stInit);
+    memset(&stBoot, 0, sizeof stBoot);
+    sceAppUtilInit(&stInit, &stBoot);          /* déjà fait : erreur sans effet | EN: already done: harmless error */
+    if (sceAppUtilSystemParamGetInt(SCE_SYSTEM_PARAM_ID_LANG, &iLang) < 0)
+        iLang = -1;
+    snprintf(szOut, uSize, "%s", iLang == SCE_SYSTEM_PARAM_LANG_FRENCH ? "fr" : iLang < 0 ? "" : "en");
+}
+
 void R3HOST_ShowError(const char *szTitle, const char *szText)
 {
-    printf("[erreur] %s : %s\n", szTitle ? szTitle : "", szText ? szText : "");
+    printf("[error] %s: %s\n", szTitle ? szTitle : "", szText ? szText : "");
     fflush(stdout);
 }
 

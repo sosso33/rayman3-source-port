@@ -322,7 +322,7 @@ char *MNC_fn_pcLoadAreaWithAllocator(char *szName, ubiU32 ulArea, MNC_tdfnAlloca
     GAM_fn_vLeaveTransitionCriticalSection();
     MNC_g_a_pvAreaEnd[ulArea] = NULL;
     if (ulArea > MNC_C_ulTransition2Area) {
-        printf("[mnc] zone %u (%s) : non gérée par le chargeur natif\n", (unsigned)ulArea, szName);
+        printf("[mnc] zone %u (%s): not handled by the native loader\n", (unsigned)ulArea, szName);
         return NULL;
     }
     if (ulZone == 1 && MNC_g_bNativeLevelReady) {   /* traduite avec la transition

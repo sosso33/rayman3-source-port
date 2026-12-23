@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "host/r3_host.h"
+#include "r3_lang.h"
 #include "r3_path.h"
 
 void R3GLUE_vSyncHostState(void);     /* port/glue/r3_glue.c (côté jeu) | EN: port/glue/r3_glue.c (game side) */
@@ -142,8 +143,11 @@ void R3_vFatalMissingDataFile(const char *szGameFile)
     if (!R3_bHostPath(szGameFile, szHost, sizeof szHost))
         snprintf(szHost, sizeof szHost, "?");
     snprintf(szText, sizeof szText,
-             "Fichier de données introuvable :\n%s\n(%s)\n\nLe jeu ne peut pas continuer. Vérifiez le dossier des "
-             "données (R3_DATA_DIR) ; un nom de niveau vide vient en général d'une sauvegarde absente ou illisible.",
+             R3_TR("Fichier de données introuvable :\n%s\n(%s)\n\nLe jeu ne peut pas continuer. Vérifiez le dossier "
+                   "des données (R3_DATA_DIR) ; un nom de niveau vide vient en général d'une sauvegarde absente ou "
+                   "illisible.",
+                   "Data file not found:\n%s\n(%s)\n\nThe game cannot continue. Check the data folder (R3_DATA_DIR); "
+                   "an empty level name usually comes from a missing or unreadable save."),
              szGameFile, szHost);
     fprintf(stderr, "[Rayman 3] %s\n", szText);
     R3HOST_ShowError("Rayman 3", szText);

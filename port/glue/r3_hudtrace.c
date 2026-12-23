@@ -114,7 +114,7 @@ static void r3ht_vDebugBit(void)
             p_stObj->h_StandardGame->ulCustomBits |= 1u << (iBit - 1);
         else if (iBit > 32 && iBit <= 64)
             p_stObj->h_StandardGame->ulAICustomBits |= 1u << (iBit - 33);
-        printf("[hud] t%u bit %d de %s mis à 1\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, iBit,
+        printf("[hud] t%u bit %d of %s set to 1\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, iBit,
                a_szPerso[i]);
         i++;
         return;
@@ -141,7 +141,7 @@ static void r3ht_vTrace(void)
     if (memcmp(a_l, a_lNow, sizeof(a_l)) == 0)
         return;
     memcpy(a_l, a_lNow, sizeof(a_l));
-    printf("[hud] t%u scope=%d taille=%d rapport=%d score=%d rangee1=%d\n",
+    printf("[hud] t%u scope=%d size=%d ratio=%d score=%d row1=%d\n",
            (unsigned)GAM_g_stEngineStructure.ulTrameNumber, a_lNow[0], a_lNow[1], a_lNow[2], a_lNow[3], a_lNow[4]);
 }
 
@@ -183,7 +183,7 @@ static void r3ht_vTeleport(void)
         if (p_stDyn == NULL)
             continue;
         MEC_vInitTranslation(p_stDyn, hChild, &a_stPos[i]);
-        printf("[hud] t%u %s téléporté en (%.2f %.2f %.2f)\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber,
+        printf("[hud] t%u %s teleported to (%.2f %.2f %.2f)\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber,
                szPerso, a_stPos[i].xX, a_stPos[i].xY, a_stPos[i].xZ);
         i++;
         return;
@@ -209,7 +209,7 @@ static void r3ht_vWhere(void)
         const char *f = strstr(szList, szN);
         if (m == NULL || k == 0 || f == NULL || (f != szList && f[-1] != ',') || (f[k] != 0 && f[k] != ','))
             continue;
-        printf("[hud] t%u où %s (%.2f %.2f %.2f)\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, szN,
+        printf("[hud] t%u where %s (%.2f %.2f %.2f)\n", (unsigned)GAM_g_stEngineStructure.ulTrameNumber, szN,
                m->stTransformMatrix.stCol_3.xX, m->stTransformMatrix.stCol_3.xY, m->stTransformMatrix.stCol_3.xZ);
     }
 }
@@ -229,7 +229,7 @@ void R3GLUE_vDebugHud(void)
         bNoFn = 1;
         if (sz && *sz) {
             AI_g_a_stFunctionTable[atoi(sz)].p_fnFunction = NULL;
-            printf("[hud] fonction d'IA %d vidée\n", atoi(sz));
+            printf("[hud] AI function %d emptied\n", atoi(sz));
         }
     }
     r3ht_vTeleport();

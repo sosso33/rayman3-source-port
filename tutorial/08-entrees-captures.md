@@ -57,20 +57,20 @@ cat $T/l08.log
 
 ```
 terminé
-2026-12-12 01:06:51.359 r3[47078:3956264] [script] /tmp/r3tuto/menu.txt : 7 événements
-[vulkan] Apple M3 (API 1.1.357), hors écran
-[chargeur] données gros-boutistes (Mac) (ordre des octets détecté sur fix)
+2026-12-12 01:06:51.359 r3[47078:3956264] [script] /tmp/r3tuto/menu.txt: 7 events
+[vulkan] Apple M3 (API 1.1.357), offscreen
+[loader] big-endian (Mac) data (byte order detected on fix)
 level checksum doesn't match with fix checksum !!!
-[d3d] image 600 capturée : /tmp/r3tuto/cap8/image_00600.png
-2026-12-12 01:07:06.385 r3[47078:3956264] [script] 15.03 s, image 655 : down 0x01
-2026-12-12 01:07:06.468 r3[47078:3956264] [script] 15.11 s, image 658 : up 0x01
-2026-12-12 01:07:11.363 r3[47078:3956264] [script] 20.00 s, image 947 : down 0xD0
-2026-12-12 01:07:11.464 r3[47078:3956264] [script] 20.11 s, image 953 : up 0xD0
-2026-12-12 01:07:14.365 r3[47078:3956264] [script] 23.01 s, image 1127 : down 0xC8
-2026-12-12 01:07:14.465 r3[47078:3956264] [script] 23.11 s, image 1133 : up 0xC8
-[d3d] image 1200 capturée : /tmp/r3tuto/cap8/image_01200.png
-[d3d] image 1800 capturée : /tmp/r3tuto/cap8/image_01800.png
-2026-12-12 01:07:36.365 r3[47078:3956264] [script] 45.01 s, image 2241 : quit 0x00
+[d3d] frame 600 captured: /tmp/r3tuto/cap8/image_00600.png
+2026-12-12 01:07:06.385 r3[47078:3956264] [script] 15.03 s, frame 655: down 0x01
+2026-12-12 01:07:06.468 r3[47078:3956264] [script] 15.11 s, frame 658: up 0x01
+2026-12-12 01:07:11.363 r3[47078:3956264] [script] 20.00 s, frame 947: down 0xD0
+2026-12-12 01:07:11.464 r3[47078:3956264] [script] 20.11 s, frame 953: up 0xD0
+2026-12-12 01:07:14.365 r3[47078:3956264] [script] 23.01 s, frame 1127: down 0xC8
+2026-12-12 01:07:14.465 r3[47078:3956264] [script] 23.11 s, frame 1133: up 0xC8
+[d3d] frame 1200 captured: /tmp/r3tuto/cap8/image_01200.png
+[d3d] frame 1800 captured: /tmp/r3tuto/cap8/image_01800.png
+2026-12-12 01:07:36.365 r3[47078:3956264] [script] 45.01 s, frame 2241: quit 0x00
 ```
 
 À lire, dans l'ordre :
@@ -123,13 +123,13 @@ deux crans à Album.
 Corrige le script (un seul `+5 press Down`, puis `+2 press Return`) et relance :
 
 ```
-[script] 15.01 s, image 743 : down 0x01
-[script] 15.11 s, image 749 : up 0x01
-[script] 20.01 s, image 992 : down 0xD0
-[script] 20.12 s, image 996 : up 0xD0
-[script] 22.01 s, image 1082 : down 0x1C
-[script] 22.11 s, image 1088 : up 0x1C
-[d3d] image 1800 capturée : /tmp/r3tuto/cap8c/image_01800.png
+[script] 15.01 s, frame 743: down 0x01
+[script] 15.11 s, frame 749: up 0x01
+[script] 20.01 s, frame 992: down 0xD0
+[script] 20.12 s, frame 996: up 0xD0
+[script] 22.01 s, frame 1082: down 0x1C
+[script] 22.11 s, frame 1088: up 0x1C
+[d3d] frame 1800 captured: /tmp/r3tuto/cap8c/image_01800.png
 ```
 
 (horodatages ôtés). L'image 1800 montre la page **Options** : Keyboard / Gamepad, Audio, Save Options, Video.

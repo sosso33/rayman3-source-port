@@ -58,8 +58,8 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
 void R3SND_Shutdown(void)
 {
     if (getenv("R3_SOUND_STATS"))
-        fprintf(stderr, "[son null] %llu voix jouées, %llu refusées, %llu arrêtées, %llu mises à jour, "
-                        "%llu banques\n",
+        fprintf(stderr, "[sound null] %llu voices played, %llu refused, %llu stopped, %llu updates, "
+                        "%llu banks\n",
                 (unsigned long long)r3sn_stStats.ullPlays, (unsigned long long)r3sn_stStats.ullRefused,
                 (unsigned long long)r3sn_stStats.ullStops, (unsigned long long)r3sn_stStats.ullUpdates,
                 (unsigned long long)r3sn_stStats.ullBanks);

@@ -20,7 +20,7 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
 void R3REN_Shutdown(void)
 {
     if (getenv("R3_RENDER_STATS"))
-        fprintf(stderr, "[rendu null] %llu images, %llu dessins, %llu primitives, %llu effacements, %llu envois de texture\n",
+        fprintf(stderr, "[render null] %llu frames, %llu draws, %llu primitives, %llu clears, %llu texture uploads\n",
                 (unsigned long long)r3r_stStats.ullFrames, (unsigned long long)r3r_stStats.ullDraws,
                 (unsigned long long)r3r_stStats.ullPrimitives, (unsigned long long)r3r_stStats.ullClears,
                 (unsigned long long)r3r_stStats.ullTextureUploads);

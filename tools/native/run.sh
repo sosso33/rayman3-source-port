@@ -25,4 +25,4 @@ sleep 1
 PID=$(cat "$PF"); rm -f "$PF"
 i=0
 while [ $i -lt "$S" ] && kill -0 "$PID" 2>/dev/null; do sleep 1; i=$((i + 1)); done
-if kill -0 "$PID" 2>/dev/null; then kill -9 "$PID" 2>/dev/null; echo "arrêté après $S s"; else wait; echo "terminé"; fi
+if kill -0 "$PID" 2>/dev/null; then kill -9 "$PID" 2>/dev/null; echo "stopped after $S s"; else wait; echo "done"; fi

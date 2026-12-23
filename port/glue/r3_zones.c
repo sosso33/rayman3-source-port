@@ -89,9 +89,9 @@ static void r3n_vPrintStats(const char *szName, const r3l_zone *z)
     if (z == NULL || !r3n_bVerbose())
         return;
     st = r3l_zone_stats(z);
-    printf("[chargeur] %s : %u octets, %u pointeurs, %u externes, arène %lu, %u unités, %u répertoire, "
-           "%u orphelins, %u événements sonores (%u dans le vrac), %u rejets, %.0f ms ; pointeurs 0xcdcdcdcd %u, "
-           "non relogés %u, relogés dans un scalaire %u, réécrits en place %u\n",
+    printf("[loader] %s: %u bytes, %u pointers, %u external, arena %lu, %u units, %u directory, "
+           "%u orphans, %u sound events (%u in raw data), %u rejects, %.0f ms; 0xcdcdcdcd pointers %u, "
+           "not relocated %u, relocated in a scalar %u, rewritten in place %u\n",
            szName, st->file_size, st->pointers, st->externals, (unsigned long)st->arena_size, st->units,
            st->dir_pointers, st->orphans, st->sound_events, st->sound_vrac, st->walk_rejects,
            st->ms_walk + st->ms_units + st->ms_translate + st->ms_bulk, st->cdcd, st->unreloc, st->reloc_in_scalar,
@@ -113,17 +113,17 @@ char *R3N_fn_pcLoadFixArea(const void *p_vLvl, ubiU32 ulLvlSize, const void *p_v
         r3n_g_pWorld = r3l_world_new(r3n_g_bBigEndian ? R3L_FILE_BIG_ENDIAN : R3L_FILE_LITTLE_ENDIAN, 0);
         if (r3n_g_pWorld == NULL)
             return NULL;
-        printf("[chargeur] données %s (ordre des octets détecté sur fix)\n",
-               r3n_g_bBigEndian ? "gros-boutistes (Mac)" : "petit-boutistes (PC)");
+        printf("[loader] %s data (byte order detected on fix)\n",
+               r3n_g_bBigEndian ? "big-endian (Mac)" : "little-endian (PC)");
     }
     f.lvl = p_vLvl; f.lvl_size = ulLvlSize; f.ptr = p_vPtr; f.ptr_size = ulPtrSize;
     szErr[0] = 0;
     if (r3l_load_fix(r3n_g_pWorld, &f, szErr, sizeof szErr) != 0) {
-        printf("[chargeur] fixe : échec (%s)\n", szErr);
+        printf("[loader] fix: failed (%s)\n", szErr);
         return NULL;
     }
     r3n_g_a_ulChecksum[R3L_ZONE_FIX] = r3n_ulChecksum((const uint8_t *)p_vLvl + 4, ulLvlSize - 4, r3n_g_bBigEndian);
-    r3n_vPrintStats("fixe", r3l_zone_get(r3n_g_pWorld, R3L_ZONE_FIX));
+    r3n_vPrintStats("fix", r3l_zone_get(r3n_g_pWorld, R3L_ZONE_FIX));
     p_cBuf = (char *)r3l_zone_buffer(r3l_zone_get(r3n_g_pWorld, R3L_ZONE_FIX), &n);
     *p_ulSize = (ubiU32)n;
     *p_ulChecksum = r3n_g_a_ulChecksum[R3L_ZONE_FIX];
@@ -144,18 +144,18 @@ ubiU8 R3N_fn_bLoadLevelAreas(const void *p_vLvl, ubiU32 ulLvlSize, const void *p
     szErr[0] = 0;
     if (r3l_load_level(r3n_g_pWorld, &lv, (p_vTrLvl != NULL && ulTrLvlSize > 4) ? &tr : NULL, szErr,
                        sizeof szErr) != 0) {
-        printf("[chargeur] niveau : échec (%s)\n", szErr);
+        printf("[loader] level: failed (%s)\n", szErr);
         return 0;
     }
     bad = r3l_apply_externals(r3n_g_pWorld);
     if (bad != 0)
-        printf("[chargeur] niveau : %d pointeur(s) externe(s) écrit(s) sur 4 octets (vrac)\n", bad);
+        printf("[loader] level: %d external pointer(s) written on 4 bytes (raw data)\n", bad);
     r3n_g_a_ulChecksum[R3L_ZONE_LEVEL] =
         r3n_ulChecksum((const uint8_t *)p_vLvl + 4, ulLvlSize - 4, r3n_g_bBigEndian);
     if (p_vTrLvl != NULL && ulTrLvlSize > 4)
         r3n_g_a_ulChecksum[R3L_ZONE_TRANSIT] =
             r3n_ulChecksum((const uint8_t *)p_vTrLvl + 4, ulTrLvlSize - 4, r3n_g_bBigEndian);
-    r3n_vPrintStats("niveau", r3l_zone_get(r3n_g_pWorld, R3L_ZONE_LEVEL));
+    r3n_vPrintStats("level", r3l_zone_get(r3n_g_pWorld, R3L_ZONE_LEVEL));
     r3n_vPrintStats("transition", r3l_zone_get(r3n_g_pWorld, R3L_ZONE_TRANSIT));
     return 1;
 }
@@ -224,7 +224,7 @@ void *R3N_fn_pvReadPointerAt(const char *p_cCursor)
     uint32_t off;
     r3l_zone *z = r3n_pFindZone(p_cCursor, &off);
     if (z == NULL) {
-        printf("[chargeur] lecture d'un pointeur hors des zones (%p)\n", (const void *)p_cCursor);
+        printf("[loader] pointer read outside the zones (%p)\n", (const void *)p_cCursor);
         return NULL;
     }
     return r3l_read_pointer(z, off);
@@ -260,41 +260,41 @@ void R3N_fn_vDumpTables(ubiU32 ulArea)
 {
     if (ulArea == 0) {
         const FON_tdstGeneral *g = &FON_g_stGeneral;
-        printf("[textes] %u langues, table %p, divers %p, langue courante %u\n", (unsigned)g->uwNbLanguages,
+        printf("[textes] %u languages, table %p, misc %p, current language %u\n", (unsigned)g->uwNbLanguages,
                (void *)g->d_stLanguages, (void *)g->p_stMiscTexts, (unsigned)GAM_g_stEngineStructure.ucCurrentLanguage);
         {   /* objets du fixe (PLD_g_stLevelObjectList : fn_bIsInFix)
              * EN: objects of the fix (PLD_g_stLevelObjectList: fn_bIsInFix) */
             extern struct { ubiU32 ulNumber; void *a_hObject[20]; } PLD_g_stLevelObjectList;
-            printf("[fixe] %u objets :", (unsigned)PLD_g_stLevelObjectList.ulNumber);
+            printf("[fix] %u objects:", (unsigned)PLD_g_stLevelObjectList.ulNumber);
             for (unsigned i = 0; i < PLD_g_stLevelObjectList.ulNumber && i < 20; i++) {
                 void **p = PLD_g_stLevelObjectList.a_hObject[i];
                 ubiS32 *p_l = p ? (ubiS32 *)p[1] : NULL;   /* h_StandardGame (+4 en 32 bits, +8 en 64)
                                                             * EN: h_StandardGame (+4 in 32-bit, +8 in 64) */
                 p_l = p ? *(ubiS32 **)((char *)p + sizeof(void *)) : NULL;
-                printf(" %p(perso %d)", (void *)p, p_l ? (int)p_l[2] : -9);
+                printf(" %p(actor %d)", (void *)p, p_l ? (int)p_l[2] : -9);
             }
             printf("\n");
         }
         for (unsigned i = 0; g->d_stLanguages != NULL && i < g->uwNbLanguages && i < 3; i++) {
             const FON_tdstLanguageTexts *l = &g->d_stLanguages[i];
-            printf("[textes]   langue %u : %u textes, texte 0 « %.30s »\n", i, (unsigned)l->uwNbTexts,
+            printf("[texts]   language %u: %u texts, text 0 \"%.30s\"\n", i, (unsigned)l->uwNbTexts,
                    l->d_szTexts && l->d_szTexts[0] ? l->d_szTexts[0] : "");
         }
         return;
     }
-    static const char *const a3_szList[3] = {"familles", "modèles", "personnages"};
+    static const char *const a3_szList[3] = {"families", "models", "characters"};
     const R3N_tdstTypeList *a3 = (const R3N_tdstTypeList *)GAM_g_stObjectTypes;
     for (int k = 0; k < 3; k++) {
         const R3N_tdstTypeElement *e = a3[k].hFirst;
         int n = 0;
-        printf("[types] %s : %d annoncés, premier %p", a3_szList[k], (int)a3[k].lNumber, (const void *)e);
+        printf("[types] %s: %d announced, first %p", a3_szList[k], (int)a3[k].lNumber, (const void *)e);
         while (e != NULL && n < 5000) {
             if (n < 3)
-                printf(" « %.24s »/%u", e->szName ? e->szName : "?", (unsigned)e->ucPermanentId);
+                printf(" \"%.24s\"/%u", e->szName ? e->szName : "?", (unsigned)e->ucPermanentId);
             e = e->hNext;
             n++;
         }
-        printf(" ; %d parcourus\n", n);
+        printf("; %d walked\n", n);
     }
 }
 
@@ -326,8 +326,8 @@ void R3N_fn_vResolveSoundEvents(ubiU32 ulArea)
     if (getenv("R3_DUMP_TABLES") != NULL)
         R3N_fn_vDumpTables(ulArea);
     if (r3n_bVerbose() || nVrac != 0)
-        printf("[chargeur] événements sonores (%s) : %lu, %lu sans bloc, %lu non posés (champ de 4 octets)\n",
-               ulArea == 0 ? "fixe" : "niveau", (unsigned long)n, (unsigned long)nNull, (unsigned long)nVrac);
+        printf("[loader] sound events (%s): %lu, %lu without a block, %lu not set (4-byte field)\n",
+               ulArea == 0 ? "fix" : "level", (unsigned long)n, (unsigned long)nNull, (unsigned long)nVrac);
 }
 
 /* Contrôles après le chargement du fixe (R3_LOADER_CHECK=1) : quelques valeurs lues au curseur
@@ -337,7 +337,7 @@ void R3N_fn_vCheckFix(void)
     r3l_zone *z = r3l_zone_get(r3n_g_pWorld, R3L_ZONE_FIX);
     size_t n;
     const uint8_t *b = r3l_zone_buffer(z, &n);
-    printf("[contrôle] fixe : classe %u, date « %.20s », tampon %p (%lu octets)\n", r3n_ulWord(b + 0x0c, 0) == 2 ? 2u :
+    printf("[check] fix: class %u, date \"%.20s\", buffer %p (%lu bytes)\n", r3n_ulWord(b + 0x0c, 0) == 2 ? 2u :
            (unsigned)r3n_ulWord(b + 0x0c, 1), (const char *)b + 0x10, (const void *)b, (unsigned long)n);
 }
 
@@ -352,17 +352,17 @@ void R3N_fn_vCheckFixReads(void)
         if (GLI_g_a_p_stTextures[i] != NULL)
             nTex++;
         else if (GLI_g_a_ulTextureChannel[i] != 0 && nNull++ < 8)
-            printf("[contrôle] texture %d nulle, canal %u\n", i, (unsigned)GLI_g_a_ulTextureChannel[i]);
+            printf("[check] texture %d null, channel %u\n", i, (unsigned)GLI_g_a_ulTextureChannel[i]);
     }
-    printf("[contrôle] textures du fixe : %d non nulles\n", nTex);
+    printf("[check] fix textures: %d non-null\n", nTex);
     for (i = 0; i < 6; i++) {
         const uint8_t *t = GLI_g_a_p_stTextures[i];
         uint32_t off = 0;
         r3l_zone *z = t ? r3n_pFindZone((const char *)t, &off) : NULL;
-        printf("[contrôle] texture %d : %p (%s), canal %u", i, (const void *)t, z ? "tampon" : "arène/autre",
+        printf("[check] texture %d: %p (%s), channel %u", i, (const void *)t, z ? "buffer" : "arena/other",
                (unsigned)GLI_g_a_ulTextureChannel[i]);
         if (t)
-            printf(", format %08x dispo %u spec %p nom « %.40s »", ((const GLI_tdstTexture *)t)->ulLoadedTextureFormat,
+            printf(", format %08x avail %u spec %p name \"%.40s\"", ((const GLI_tdstTexture *)t)->ulLoadedTextureFormat,
                    ((const GLI_tdstTexture *)t)->bIsAvailable, ((const GLI_tdstTexture *)t)->p_stSpecParam,
                    ((const GLI_tdstTexture *)t)->a128_cFileName);
         printf("\n");
@@ -381,7 +381,7 @@ void *R3N_fn_pvMissingAIEntry(const char *szKind, ubiS32 lId)
             return NULL;
         a_ulSeen[k][lId >> 5] |= 1u << (lId & 31);
     }
-    printf("[ia] %s %d : non écrite (table nulle), arguments sautés\n", szKind, (int)lId);
+    printf("[ai] %s %d: not written (null table entry), arguments skipped\n", szKind, (int)lId);
     return NULL;
 }
 

@@ -115,7 +115,7 @@ static void r3d_vStatDump(ubiU32 ulFrame)
         return;
     memcpy(a_stCopy, r3d_a_stStat, sizeof a_stCopy);
     qsort(a_stCopy, R3D_C_lStatSize, sizeof a_stCopy[0], r3d_iStatCmp);
-    fprintf(stderr, "[d3d] ==== relevé à l'image %u ====\n", (unsigned)ulFrame);
+    fprintf(stderr, "[d3d] ==== dump at frame %u ====\n", (unsigned)ulFrame);
     for (int i = 0; i < R3D_C_lStatSize && a_stCopy[i].szTag; i++)
         fprintf(stderr, "[d3d] %-14s %10u %10u 0x%08x  x%u\n", a_stCopy[i].szTag, (unsigned)a_stCopy[i].a,
                 (unsigned)a_stCopy[i].b, (unsigned)a_stCopy[i].c, (unsigned)a_stCopy[i].ulCount);
@@ -200,8 +200,8 @@ static ubiU8 *r3d_p_ucSurfBits(r3d_tdstSurface *s, int bNeedOld)
         s->p_ucBits = calloc(1, (R3_size_t)s->ulPitch * s->ulHeight);
         if (bNeedOld && s->bEvicted && !bWarned) {
             bWarned = 1;
-            fprintf(stderr, "[d3d] texture %ux%u relue après libération de sa copie : contenu perdu "
-                            "(R3_D3D_KEEPTEX=1 pour garder les copies)\n", (unsigned)s->ulWidth, (unsigned)s->ulHeight);
+            fprintf(stderr, "[d3d] texture %ux%u read back after its copy was freed: contents lost "
+                            "(R3_D3D_KEEPTEX=1 keeps the copies)\n", (unsigned)s->ulWidth, (unsigned)s->ulHeight);
         }
         s->bEvicted = 0;
     }
@@ -1021,14 +1021,14 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         static ubiU32 ulLastFrame, ulNeg, ulAll;
         if (ulLastFrame != d->ulFrame + 1) {
             if (ulLastFrame)
-                printf("[probe] image %u : %u dessins dont %u vus en miroir\n", (unsigned)ulLastFrame, (unsigned)ulAll, (unsigned)ulNeg);
+                printf("[probe] frame %u: %u draws, %u of them mirrored\n", (unsigned)ulLastFrame, (unsigned)ulAll, (unsigned)ulNeg);
             ulLastFrame = d->ulFrame + 1;
             ulNeg = ulAll = 0;
         }
         ulAll++;
         ulNeg += fDet < 0.0f;
         if (fDet >= 0.0f && R3D_ENV("R3_PROBE_MIRROR")[0] == '2')
-            printf("[probe] reflet image %u proche=%g W.t=(%.1f %.1f %.1f) prim=%u nb=%u tex=%p cull=%u zf=%u zen=%u blend=%u stencil=%u clip=%u\n", (unsigned)d->ulFrame + 1,
+            printf("[probe] reflection frame %u near=%g W.t=(%.1f %.1f %.1f) prim=%u n=%u tex=%p cull=%u zf=%u zen=%u blend=%u stencil=%u clip=%u\n", (unsigned)d->ulFrame + 1,
                    -P[14] / P[10], W[12], W[13], W[14],
                    (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, d->a8_p_vTexture[0], (unsigned)d->a256_ulRenderState[22],
                    (unsigned)d->a256_ulRenderState[23], (unsigned)d->a256_ulRenderState[7], (unsigned)d->a256_ulRenderState[27],
@@ -1039,7 +1039,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
             const R3REN_Attrib *pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
             const float *v0 = st->a2_pvStream[pa->ucStream] ? (const float *)((const ubiU8 *)st->a2_pvStream[pa->ucStream] + (R3_size_t)st->ulFirstVertex * l->a2_uwStride[pa->ucStream] + pa->uwOffset) : NULL;
             const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0];
-            printf("[probe] miroir-objet image %u prim=%u nb=%u fvf=%x tex=%p fmt=%u W.t=(%.2f %.2f %.2f) v0=(%.2f %.2f %.2f) zen=%u zw=%u zf=%u "
+            printf("[probe] mirror-object frame %u prim=%u n=%u fvf=%x tex=%p fmt=%u W.t=(%.2f %.2f %.2f) v0=(%.2f %.2f %.2f) zen=%u zw=%u zf=%u "
                    "blend=%u/%u/%u at=%u/%u/%u cull=%u op=%u/%u/%u aop=%u/%u/%u light=%u fog=%u tf=%x stencil=%u\n",
                    (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
                    d->a8_p_vTexture[0], d->a8_p_vTexture[0] ? (unsigned)((r3d_tdstTexture *)d->a8_p_vTexture[0])->eFormat : 0u,
@@ -1073,8 +1073,8 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         }
         if (bNear) {
             const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
-            printf("[probe] monde image %u prim=%u nb=%u prem=%u fvf=%x tex=%p tex1=%p W.t=(%.3f %.3f %.3f) zen=%u zw=%u zf=%u zbias=%u "
-                   "blend=%u/%u/%u at=%u/%u cull=%u etage0=%u/%u/%u tci=%x etage1=%u tci1=%x light=%u\n",
+            printf("[probe] world frame %u prim=%u n=%u first=%u fvf=%x tex=%p tex1=%p W.t=(%.3f %.3f %.3f) zen=%u zw=%u zf=%u zbias=%u "
+                   "blend=%u/%u/%u at=%u/%u cull=%u stage0=%u/%u/%u tci=%x stage1=%u tci1=%x light=%u\n",
                    (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)st->ulFirstVertex,
                    (unsigned)d->ulVertexShader, d->a8_p_vTexture[0], d->a8_p_vTexture[1], W[12], W[13], W[14],
                    (unsigned)rs[7], (unsigned)rs[14], (unsigned)rs[23], (unsigned)rs[47], (unsigned)rs[27],
@@ -1084,7 +1084,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
             {
                 const float *P = d->a512_16_fTransform[3];
                 float n = -P[14] / P[10], f = P[14] / (1.0f - P[10]);
-                printf("[probe]   proj P10=%g P14=%g P11=%g P15=%g proche=%g loin=%g\n", P[10], P[14], P[11], P[15], n, f);
+                printf("[probe]   proj P10=%g P14=%g P11=%g P15=%g near=%g loin=%g\n", P[10], P[14], P[11], P[15], n, f);
             }
             fflush(stdout);
         }
@@ -1140,7 +1140,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                     b0 = 1.0f - b1 - b2;
                     if (b0 < 0.0f || b1 < 0.0f || b2 < 0.0f) continue;
                     z = b0 * sz[0] + b1 * sz[1] + b2 * sz[2];
-                    printf("[probe] pixel image %u prim=%u tri=%u idx=(%u %u %u) z=%.9f w=(%.3f %.3f %.3f) tex=%p tex1=%p zf=%u zw=%u blend=%u/%u/%u at=%u cull=%u W.t=(%.2f %.2f %.2f) aire=%.1f\n",
+                    printf("[probe] pixel frame %u prim=%u tri=%u idx=(%u %u %u) z=%.9f w=(%.3f %.3f %.3f) tex=%p tex1=%p zf=%u zw=%u blend=%u/%u/%u at=%u cull=%u W.t=(%.2f %.2f %.2f) area=%.1f\n",
                            (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)t, (unsigned)a3[0], (unsigned)a3[1], (unsigned)a3[2], z,
                            sw[0], sw[1], sw[2], d->a8_p_vTexture[0], d->a8_p_vTexture[1], (unsigned)d->a256_ulRenderState[23],
                            (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[27], (unsigned)d->a256_ulRenderState[19],
@@ -1156,7 +1156,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
         && d->a256_ulRenderState[15] == 0 && d->a8_32_ulTSS[0][1] != 1) {
         /* texture à alpha dessinée sans mélange ni test alpha (carrés opaques possibles)
          * EN: texture with alpha drawn without blending or alpha test (opaque squares possible) */
-        printf("[probe] alpha image %u prim=%u nb=%u fvf=%x pretr=%u tex=%p W.t=(%.2f %.2f %.2f) op=%u/%u/%u aop=%u/%u/%u\n",
+        printf("[probe] alpha frame %u prim=%u n=%u fvf=%x pretr=%u tex=%p W.t=(%.2f %.2f %.2f) op=%u/%u/%u aop=%u/%u/%u\n",
                (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
                l ? (unsigned)l->bPreTransformed : 9u, d->a8_p_vTexture[0], W[12], W[13], W[14], (unsigned)d->a8_32_ulTSS[0][1],
                (unsigned)d->a8_32_ulTSS[0][2], (unsigned)d->a8_32_ulTSS[0][3], (unsigned)d->a8_32_ulTSS[0][4],
@@ -1195,7 +1195,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
     }
     if (fBest <= fR * fR) {
         const float *v = (const float *)((const ubiU8 *)st->a2_pvStream[a->ucStream] + (R3_size_t)n * l->a2_uwStride[a->ucStream] + a->uwOffset);
-        printf("[probe] image %u dessin prim=%u n=%u fvf/vs=%x pretr=%u tex=%p so=%p W.t=(%.2f %.2f %.2f) v=(%.2f %.2f %.2f) "
+        printf("[probe] frame %u draw prim=%u n=%u fvf/vs=%x pretr=%u tex=%p so=%p W.t=(%.2f %.2f %.2f) v=(%.2f %.2f %.2f) "
                "zen=%u zw=%u blend=%u/%u/%u dist=%.1f\n",
                (unsigned)d->ulFrame + 1, (unsigned)st->ePrimitive, (unsigned)st->ulVertexCount, (unsigned)d->ulVertexShader,
                (unsigned)l->bPreTransformed, d->a8_p_vTexture[0], R3OBJ_g_pvCurrentSO, W[12], W[13], W[14], v[0], v[1], v[2],
@@ -1217,7 +1217,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                    (unsigned)rs[139], (unsigned)rs[28], (unsigned)rs[34], (unsigned)rs[23], (unsigned)rs[15],
                    (unsigned)rs[25], (unsigned)rs[24], (unsigned)ulCol, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[12],
                    m[13], m[14]);
-            printf("[probe]   etage0 op=%u/%u/%u a=%u/%u/%u tci=%x fmt=%u | etage1 op=%u/%u/%u a=%u tci=%x fmt=%u tex1=%p\n",
+            printf("[probe]   stage0 op=%u/%u/%u a=%u/%u/%u tci=%x fmt=%u | stage1 op=%u/%u/%u a=%u tci=%x fmt=%u tex1=%p\n",
                    (unsigned)t0[1], (unsigned)t0[2], (unsigned)t0[3], (unsigned)t0[4], (unsigned)t0[5], (unsigned)t0[6],
                    (unsigned)t0[11], t0x ? (unsigned)t0x->eFormat : 0u, (unsigned)t1[1], (unsigned)t1[2], (unsigned)t1[3],
                    (unsigned)t1[4], (unsigned)t1[11], t1x ? (unsigned)t1x->eFormat : 0u, (void *)t1x);
@@ -1226,7 +1226,7 @@ static void r3d_vProbe(r3d_tdstDevice *d, const R3REN_Draw *st)
                 if (!d->a32_bLightOn[k])
                     continue;
                 printf("[probe]   lumiere %d type=%u diff=(%.2f %.2f %.2f) amb=(%.2f %.2f %.2f) pos=(%.1f %.1f %.1f) "
-                       "dir=(%.2f %.2f %.2f) portee=%.1f att=(%.3f %.3f %.3f)\n",
+                       "dir=(%.2f %.2f %.2f) range=%.1f att=(%.3f %.3f %.3f)\n",
                        k, *(const ubiU32 *)L, L[1], L[2], L[3], L[9], L[10], L[11], L[13], L[14], L[15], L[16], L[17], L[18],
                        L[19], L[21], L[22], L[23]);
             }
@@ -1256,17 +1256,17 @@ static void r3d_vTrace2D(r3d_tdstDevice *d, const R3REN_Draw *st)
         return;
     if (l == NULL || !l->bPreTransformed)
         return;
-    printf("[2d] texture %s, facteur %08x, couleur 2D %d\n", t && t->szName ? t->szName : "-",
+    printf("[2d] texture %s, factor %08x, 2D color %d\n", t && t->szName ? t->szName : "-",
            (unsigned)d->a256_ulRenderState[60], r3d_bInFix2D);
     pa = &l->a_stAttrib[R3REN_ATTR_POSITION];
     pt = &l->a_stAttrib[R3REN_ATTR_TEXCOORD0];
     pc = &l->a_stAttrib[R3REN_ATTR_DIFFUSE];
-    printf("[2d] filtres=%u/%u/%u z=%u/%u/%u at=%u/%u/%u blend=%u/%u/%u cull=%u\n", (unsigned)d->a8_32_ulTSS[0][16],
+    printf("[2d] filters=%u/%u/%u z=%u/%u/%u at=%u/%u/%u blend=%u/%u/%u cull=%u\n", (unsigned)d->a8_32_ulTSS[0][16],
            (unsigned)d->a8_32_ulTSS[0][17], (unsigned)d->a8_32_ulTSS[0][18], (unsigned)d->a256_ulRenderState[7],
            (unsigned)d->a256_ulRenderState[14], (unsigned)d->a256_ulRenderState[23], (unsigned)d->a256_ulRenderState[15],
            (unsigned)d->a256_ulRenderState[25], (unsigned)d->a256_ulRenderState[24], (unsigned)d->a256_ulRenderState[27],
            (unsigned)d->a256_ulRenderState[19], (unsigned)d->a256_ulRenderState[20], (unsigned)d->a256_ulRenderState[22]);
-    printf("[2d] prim=%u n=%u sommets=%u+%u idx=%u tex=%ux%u fmt=%u niveaux=%u\n", (unsigned)st->ePrimitive, (unsigned)st->ulPrimitiveCount,
+    printf("[2d] prim=%u n=%u vertices=%u+%u idx=%u tex=%ux%u fmt=%u levels=%u\n", (unsigned)st->ePrimitive, (unsigned)st->ulPrimitiveCount,
            (unsigned)st->ulFirstVertex, (unsigned)st->ulVertexCount, (unsigned)st->ulIndexCount,
            t && t->a_p_stLevel[0] ? (unsigned)t->a_p_stLevel[0]->ulWidth : 0u,
            t && t->a_p_stLevel[0] ? (unsigned)t->a_p_stLevel[0]->ulHeight : 0u, t ? (unsigned)t->eFormat : 0u, t ? (unsigned)t->ulLevels : 0u);
@@ -1496,7 +1496,7 @@ void R3D_vMirrorBegin(void)
     r3d_tdstDevice *d = r3d_p_stDevice ? R3D_M_DEV(r3d_p_stDevice) : NULL;
     r3d_ulMirrorCalls++;
     if (d != NULL && R3D_ENV("R3_XBOX_MIRROR_TRACE") && (r3d_ulMirrorCalls & (r3d_ulMirrorCalls - 1)) == 0)
-        fprintf(stderr, "[xbox_mirror] image %u : %u reflets, %u recopiés\n", (unsigned)d->ulFrame,
+        fprintf(stderr, "[xbox_mirror] frame %u: %u reflections, %u copied back\n", (unsigned)d->ulFrame,
                 (unsigned)r3d_ulMirrorCalls, (unsigned)r3d_ulMirrorDone);
     if (d == NULL || r3d_bInMirror || !R3XG_bMirrorBlur())
         return;
@@ -1535,7 +1535,7 @@ void R3D_vXboxEffect(ubiU32 ulType, const float *p_stPos, const float *p_stVec, 
 {
     (void)p_stVec;
     if (R3D_ENV("R3_XBOX_SCREENFX_TRACE"))
-        fprintf(stderr, "[xbox_fx] effet %u : taille %g, position %g %g %g\n", (unsigned)ulType, xSize,
+        fprintf(stderr, "[xbox_fx] effect %u: size %g, position %g %g %g\n", (unsigned)ulType, xSize,
                 p_stPos ? p_stPos[0] : 0.0f, p_stPos ? p_stPos[1] : 0.0f, p_stPos ? p_stPos[2] : 0.0f);
     if (!R3XG_bScreenFx())
         return;
@@ -1587,7 +1587,7 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
         }
     }
     if (R3D_ENV("R3_XBOX_DROPS_TRACE") && (d->ulFrame % 300) == 0)
-        fprintf(stderr, "[xbox_drops] image %u : %u gouttes de pluie\n", (unsigned)d->ulFrame, (unsigned)ulRain);
+        fprintf(stderr, "[xbox_drops] frame %u: %u raindrops\n", (unsigned)d->ulFrame, (unsigned)ulRain);
     if (!bGlow && !bDrops)
         return;
     if (bDrops)
@@ -1601,7 +1601,7 @@ static void r3d_vGlowCompose(r3d_tdstDevice *d)
     }
     r3d_vGlowFlush(d);
     if (R3D_ENV("R3_XBOX_GLOW_TRACE") && (d->ulFrame % 300) == 0)
-        fprintf(stderr, "[xbox_glow] image %u : %u textures nommées, %u dessins à texture nommée, %u dessins sources\n",
+        fprintf(stderr, "[xbox_glow] frame %u: %u named textures, %u draws with a named texture, %u source draws\n",
                 (unsigned)d->ulFrame, (unsigned)r3d_ulTagged, (unsigned)r3d_ulDrawsNamed, (unsigned)r3d_ulGlowDraws);
     R3FX_vGlowCompose(xA, xB, fn_bIsEngineInPause() != 0);
     r3d_bLastStateValid = 0;
@@ -1674,11 +1674,11 @@ static void r3d_vSubmit(r3d_tdstDevice *d, ubiU32 ePrim, ubiU32 ulPrims, const v
     r3d_vDebugTakeView(d, st.p_stLayout);
     if (r3d_bStatsOn()) {
         const ubiU32 *rs = d->a256_ulRenderState, *t0 = d->a8_32_ulTSS[0], *t1 = d->a8_32_ulTSS[1];
-        r3d_vStat("ds:etat", d->ulVertexShader, rs[137] | rs[28] << 1 | rs[27] << 2 | rs[15] << 3 | rs[141] << 4 | rs[145] << 8 |
+        r3d_vStat("ds:state", d->ulVertexShader, rs[137] | rs[28] << 1 | rs[27] << 2 | rs[15] << 3 | rs[141] << 4 | rs[145] << 8 |
                   rs[147] << 12 | rs[148] << 16 | rs[146] << 20, rs[139]);
-        r3d_vStat("ds:etages", d->ulVertexShader, t0[1] | t0[2] << 8 | t0[3] << 16 | t1[1] << 24,
+        r3d_vStat("ds:stages", d->ulVertexShader, t0[1] | t0[2] << 8 | t0[3] << 16 | t1[1] << 24,
                   t0[4] | t0[5] << 8 | t0[6] << 16 | (d->a8_p_vTexture[0] != NULL) << 24 | (d->a8_p_vTexture[1] != NULL) << 25);
-        r3d_vStat("ds:etage1", d->ulVertexShader, t1[1] | t1[2] << 8 | t1[3] << 16, t1[4] | t1[5] << 8 | t1[6] << 16 | t1[11] << 24);
+        r3d_vStat("ds:stage1", d->ulVertexShader, t1[1] | t1[2] << 8 | t1[3] << 16, t1[4] | t1[5] << 8 | t1[6] << 16 | t1[11] << 24);
         r3d_vStat("ds:fog", d->ulVertexShader, rs[28] | rs[35] << 4 | rs[140] << 8, rs[34]);
         r3d_vStat("ds:fogse", (ubiU32)(r3d_fBits(rs[36])), (ubiU32)(r3d_fBits(rs[37])), d->ulVertexShader);
         r3d_vStat("ds:mat", d->ulVertexShader, *(const ubiU32 *)&d->a68_ucMaterial[0], *(const ubiU32 *)&d->a68_ucMaterial[48]);
@@ -1779,7 +1779,7 @@ static void r3d_vCapture(r3d_tdstDevice *d)
         if (p_ucPixels && R3REN_ReadBackbuffer(p_ucPixels, d->ulWidth * 4, d->ulWidth, d->ulHeight)) {
             snprintf(szPath, sizeof szPath, "%s/image_%05u.png", szDir ? szDir : ".", (unsigned)d->ulFrame);
             if (R3REN_WritePNG(szPath, p_ucPixels, d->ulWidth, d->ulHeight, d->ulWidth * 4))
-                fprintf(stderr, "[d3d] image %u capturée : %s\n", (unsigned)d->ulFrame, szPath);
+                fprintf(stderr, "[d3d] frame %u captured: %s\n", (unsigned)d->ulFrame, szPath);
         }
         free(p_ucPixels);
     }
@@ -1883,7 +1883,7 @@ static void r3d_vShowFrameRate(void)
     if (ullNow - ullStart >= 500000u) {
         char sz[64];
         double dSec = (double)(ullNow - ullStart) / 1e6;
-        snprintf(sz, sizeof sz, " — %.0f images/s (%.1f ms)", ulFrames / dSec, 1000.0 * dSec / ulFrames);
+        snprintf(sz, sizeof sz, " — %.0f fps (%.1f ms)", ulFrames / dSec, 1000.0 * dSec / ulFrames);
         R3HOST_WindowSetTitleSuffix(sz);
         ullStart = ullNow;
         ulFrames = 0;
@@ -1930,8 +1930,8 @@ static DX8_HRESULT r3d_lPresent(IDirect3DDevice8 *p, const void *a, const void *
         R3REN_Stats st;
         R3REN_GetStats(&st);
         if (ullLastEnd != 0 && (double)(ullT2 - ullLastEnd) / 1000.0 >= r3d_dSpikeMs())
-            fprintf(stderr, "[saccade] image %u : %.1f ms (jeu %.1f, présentation %.1f, attente %.1f) ; pipelines +%llu "
-                    "(%.1f ms) ; textures +%llu (%llu Ko)\n", (unsigned)d->ulFrame, (double)(ullT2 - ullLastEnd) / 1000.0,
+            fprintf(stderr, "[spike] frame %u: %.1f ms (game %.1f, present %.1f, wait %.1f); pipelines +%llu "
+                    "(%.1f ms) ; textures +%llu (%llu KB)\n", (unsigned)d->ulFrame, (double)(ullT2 - ullLastEnd) / 1000.0,
                     (double)(ullT0 - ullLastEnd) / 1000.0, (double)(ullT1 - ullT0) / 1000.0,
                     (double)(ullT2 - ullT1) / 1000.0, (unsigned long long)(st.ullPipelines - stLast.ullPipelines),
                     st.dPipelineMs - stLast.dPipelineMs,
@@ -2139,7 +2139,7 @@ static DX8_HRESULT r3d_lClear(IDirect3DDevice8 *p, ubiU32 n, const void *r, ubiU
     R3D_M_STAT("Clear");
     r3d_vStat("clear", f, n, c);
     if (R3D_ENV("R3_PROBE_MIRROR") != NULL && r3d_bCaptureFrame(d->ulFrame + 1))
-        printf("[probe] effacement image %u drapeaux=%x couleur=%08x z=%g rects=%u vp=(%u %u %u %u)\n", (unsigned)d->ulFrame + 1,
+        printf("[probe] clear frame %u flags=%x color=%08x z=%g rects=%u vp=(%u %u %u %u)\n", (unsigned)d->ulFrame + 1,
                (unsigned)f, (unsigned)c, z, (unsigned)n, (unsigned)d->stViewport.ulX, (unsigned)d->stViewport.ulY,
                (unsigned)d->stViewport.ulWidth, (unsigned)d->stViewport.ulHeight);
     if ((f & 1) && !r3d_bInMirror)
@@ -2841,7 +2841,7 @@ ubiS32 D3DXCreateTextureFromFileA(void *p_stDevice, const char *szFileName, void
 ubiS32 D3DXGetErrorStringA(ubiS32 hResult, char *szBuffer, ubiU32 ulSize)
 {
     if (szBuffer && ulSize)
-        snprintf(szBuffer, ulSize, "Erreur Direct3D 0x%08x", (unsigned)hResult);
+        snprintf(szBuffer, ulSize, "Direct3D error 0x%08x", (unsigned)hResult);
     return D3D_OK;
 }
 

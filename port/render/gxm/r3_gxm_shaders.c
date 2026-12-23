@@ -429,12 +429,12 @@ int R3G_bCompilerReady(void)
         if (uid >= 0) {
             r3g_iCompiler = 1;
             sceShaccCgSetDefaultAllocator(r3g_p_vAlloc, free);
-            fprintf(stderr, "[gxm] compilateur de nuanceurs : %s (%s)\n", a2_szPath[i], sceShaccCgGetVersionString());
+            fprintf(stderr, "[gxm] shader compiler: %s (%s)\n", a2_szPath[i], sceShaccCgGetVersionString());
         }
     }
     if (!r3g_iCompiler)
-        fprintf(stderr, "[gxm] libshacccg.suprx introuvable dans ur0:data : seuls les nuanceurs déjà en cache "
-                        "serviront (voir docs/portage_natif.md, « PS Vita »)\n");
+        fprintf(stderr, "[gxm] libshacccg.suprx not found in ur0:data: only the shaders already in the cache "
+                        "will be used (see README.md, \"PS Vita\")\n");
     return r3g_iCompiler;
 }
 
@@ -543,7 +543,7 @@ void *R3G_p_vCompile(const char *szSource, size_t ulLen, int bFragment)
         } else {
             static int lSaid;
             if (lSaid++ < 8) {
-                fprintf(stderr, "[gxm] échec de compilation du nuanceur %s :\n%.*s\n", r3g_stSource.fileName,
+                fprintf(stderr, "[gxm] shader %s failed to compile:\n%.*s\n", r3g_stSource.fileName,
                         (int)ulLen, szSource);
                 for (int i = 0; p_stOut != NULL && i < p_stOut->diagnosticCount; i++)
                     fprintf(stderr, "[gxm]   ligne %u : %s\n",

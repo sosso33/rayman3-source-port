@@ -536,27 +536,27 @@ static r3l_zone *zone_open(r3l_world *w, int id, const r3l_file *f, char *err, s
     vec_init(&z->dsglayouts, sizeof(r3l_dsglayout)); vec_init(&z->dsgunits, sizeof(r3l_dsgunit));
     vec_init(&z->inslots, 4);
     map_init(&z->inst, 1 << 16); map_init(&z->pw, 1 << 12); map_init(&z->un, 1 << 12); map_init(&z->dsgidx, 64);
-    if (!f->lvl || f->lvl_size < 4) { r3l_fail(z, "zone %d : .lvl absent ou trop court", id); return z; }
+    if (!f->lvl || f->lvl_size < 4) { r3l_fail(z, "zone %d: .lvl missing or too short", id); return z; }
     nbext = rdn(f->lvl, 4, 0, 4, z->be);
     z->n = (uint32_t)(f->lvl_size - 4);
     z->buf = malloc(z->n + 8);
-    if (!z->buf) { r3l_fail(z, "mémoire"); return z; }
+    if (!z->buf) { r3l_fail(z, "out of memory"); return z; }
     memcpy(z->buf, f->lvl + 4, z->n); memset(z->buf + z->n, 0, 8);
     z->pz = malloc(z->n / 4 + 2); z->claim = calloc(z->n / 4 + 2, 1);
     memset(z->pz, 0xff, z->n / 4 + 2);
     if (!f->ptr) {
-        if (z->n) r3l_fail(z, "zone %d : .ptr absent pour une zone non vide", id);
+        if (z->n) r3l_fail(z, "zone %d: .ptr missing for a non-empty zone", id);
         return z;
     }
     n = rdn(f->ptr, (uint32_t)f->ptr_size, 0, 4, z->be);
     if ((uint64_t)4 + 8ull * n + 16ull * nbext != f->ptr_size) {
-        r3l_fail(z, "zone %d : taille du .ptr incohérente (%u internes, %u externes, %zu octets)", id, n, nbext, f->ptr_size);
+        r3l_fail(z, "zone %d: inconsistent .ptr size (%u internal, %u external, %zu bytes)", id, n, nbext, f->ptr_size);
         return z;
     }
     for (i = 0; i < n; i++) {
         uint32_t t = rdn(f->ptr, (uint32_t)f->ptr_size, 4 + 8 * i, 4, z->be);
         uint32_t o = rdn(f->ptr, (uint32_t)f->ptr_size, 8 + 8 * i, 4, z->be);
-        if ((o & 3) || o + 4 > z->n || t >= R3L_NZONES) { r3l_fail(z, "zone %d : pointeur relogé invalide %#x (zone %u)", id, o, t); return z; }
+        if ((o & 3) || o + 4 > z->n || t >= R3L_NZONES) { r3l_fail(z, "zone %d: invalid relocated pointer %#x (zone %u)", id, o, t); return z; }
         if (z->pz[o / 4] == 0xff) z->npt++;
         z->pz[o / 4] = (uint8_t)t;
     }
@@ -1061,7 +1061,7 @@ static void dsg_add(r3l_zone *z, uint32_t buf, const r3l_view *zd, uint8_t zid, 
             need = r3l_b(z, buf + v->off32 + 4) * (r3l_w(z, buf + v->off32) == 8 ? 3u : 1u);
             if (need > words) {
                 z->st.dsg_nel_mismatch++;
-                if (getenv("R3L_DIAG")) fprintf(stderr, "dsg zone %d tampon %#x var %#x type %u : %u mots réservés, %u nécessaires\n",
+                if (getenv("R3L_DIAG")) fprintf(stderr, "dsg zone %d buffer %#x var %#x type %u: %u words reserved, %u needed\n",
                                                 z->id, buf, v->off32, v->tid, words, need);
             }
         }
@@ -1189,7 +1189,7 @@ static void walk_extras(r3l_zone *z)
 static int walk_alloc(r3l_zone *z)
 {
     z->sc = malloc(z->n + 1);
-    if (!z->sc) { r3l_fail(z, "mémoire"); return -1; }
+    if (!z->sc) { r3l_fail(z, "out of memory"); return -1; }
     memset(z->sc, 0xff, z->n + 1);
     return 0;
 }
@@ -1230,7 +1230,7 @@ static void sound_events(r3l_zone *z)
         d = r3l_w(z, m + r3l_fields[R3LF_PLD_tdstLevelMisc__d_ulSoundEventOffsets].o32);
     } else return;
     total = nl + nt;
-    if (total > (1u << 20)) { r3l_fail(z, "événements sonores : nombre invalide %u", total); return; }
+    if (total > (1u << 20)) { r3l_fail(z, "sound events: invalid count %u", total); return; }
     z->snd = calloc(total ? total : 1, sizeof *z->snd);
     for (i = 0; i < total; i++) {
         r3l_zone *Z = (z->id == R3L_ZONE_LEVEL && i < nt) ? z->w->z[R3L_ZONE_TRANSIT] : z;
@@ -1254,7 +1254,7 @@ static void bulk(r3l_zone *z)
         uint8_t *cov = calloc(z->n + 4, 1);
         if (cov == NULL) {                         /* mémoire épuisée (Vita : tas de 192 Mo)
                                                     * EN: out of memory (Vita: 192 MB heap) */
-            r3l_fail(z, "zone %d : mémoire insuffisante pour l'ordre des octets du vrac (%u octets)", z->id, z->n + 4);
+            r3l_fail(z, "zone %d: not enough memory for the byte order of the raw data (%u bytes)", z->id, z->n + 4);
             return;
         }
         for (off = 0; off < z->n; off++) {
@@ -1397,7 +1397,7 @@ int r3l_load_fix(r3l_world *w, const r3l_file *fix, char *err, size_t errsz)
     if (z->failed || walk_alloc(z)) { zone_free(z); return -1; }
     w->z[R3L_ZONE_FIX] = z;
     z->src = malloc(z->n + 8);
-    if (!z->src) { r3l_fail(z, "mémoire"); goto ko; }
+    if (!z->src) { r3l_fail(z, "out of memory"); goto ko; }
     memcpy(z->src, z->buf, z->n + 8);
     r3l_roots_fix(z);
     if (z->failed) goto ko;
@@ -1417,7 +1417,7 @@ ko:
 int r3l_load_level(r3l_world *w, const r3l_file *level, const r3l_file *transit, char *err, size_t errsz)
 {
     r3l_zone *lv, *tr_ = NULL, *fix = w->z[R3L_ZONE_FIX];
-    if (!fix) { if (err && errsz) snprintf(err, errsz, "fixe non chargé"); return -1; }
+    if (!fix) { if (err && errsz) snprintf(err, errsz, "fix not loaded"); return -1; }
     r3l_unload_level(w);
     lv = zone_open(w, R3L_ZONE_LEVEL, level, err, errsz);
     if (!lv) return -1;

@@ -2521,25 +2521,25 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
 #endif
     AGO2_vProcessAllParts();
 #ifdef R3_NATIVE
-    R3N_fn_vAgoMemCheck("après AGO2_vProcessAllParts");
+    R3N_fn_vAgoMemCheck("after AGO2_vProcessAllParts");
 #endif
     AGO_g_lIconTextureState = 0;
     AGO2_vDisplayAllParts(p_stVpt);
 #ifdef R3_NATIVE
-    R3N_fn_vAgoMemCheck("après AGO2_vDisplayAllParts");
+    R3N_fn_vAgoMemCheck("after AGO2_vDisplayAllParts");
 #endif
     AGO3_vBurryDiedParts();
 #ifdef R3_NATIVE
-    R3N_fn_vAgoMemCheck("après AGO3_vBurryDiedParts");
+    R3N_fn_vAgoMemCheck("after AGO3_vBurryDiedParts");
 #endif
     AGO3_vProcessAll();
 #ifdef R3_NATIVE
-    R3N_fn_vAgoMemCheck("après AGO3_vProcessAll");
+    R3N_fn_vAgoMemCheck("after AGO3_vProcessAll");
 #endif
     AGO_g_lIconTextureState = 0;
     AGO3_vDisplayAll(p_stVpt);
 #ifdef R3_NATIVE
-    R3N_fn_vAgoMemCheck("après AGO3_vDisplayAll");
+    R3N_fn_vAgoMemCheck("after AGO3_vDisplayAll");
 #endif
     GLI_v_DisplayTobies(p_stVpt);
     GLI_vEndWorldSprites();

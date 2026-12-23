@@ -98,7 +98,8 @@ Windows 10 1903 ou plus récent, un pilote Vulkan et un processeur avec FMA (dep
 
 ## Réglages
 
-`./run.sh --help` donne toutes les options. Les réglages sont dans `Rayman3Port.ini`, créé au premier lancement dans
+`./run.sh --help` donne toutes les options. L'aide et les messages pour le joueur sont en français si le système l'est, en
+anglais sinon (`R3_LANG=fr` ou `R3_LANG=en` impose le choix) ; les journaux sont en anglais. Les réglages sont dans `Rayman3Port.ini`, créé au premier lancement dans
 `~/Library/Application Support/Rayman3/Preferences/` ; les sauvegardes sont dans le même dossier `Rayman3`. Pour un seul
 lancement :
 
@@ -150,6 +151,8 @@ un environnement particulier qui ne peut pas être distribué : voir [`docs/deco
 - Le commentaire avant chaque fonction commence par son adresse dans l'original (`/* 0x7fa00 : …`) : les outils s'en
   servent.
 - Écrire les commentaires en français et en anglais, l'anglais après `EN:`.
+- Les messages pour le joueur passent par `R3_TR("français", "English")` (`port/r3_lang.h`) ; journaux et traces en anglais
+  seulement.
 - Ne jamais ajouter au dépôt de données du jeu, de code d'origine ni de désassemblage.
 
 ## Mentions légales

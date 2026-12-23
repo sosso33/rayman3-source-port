@@ -52,8 +52,8 @@ int R3TEX_bPackEnabled(void)
         }
         s = getenv("R3_TEXPACK_TRACE");
         r3tp_bTrace = s != NULL && s[0] == '1';
-        fprintf(stderr, "[pack] textures remplaçantes : %s\n",
-                r3tp_iEnabled ? "actives (remplacements/tex32)" : "aucune");
+        fprintf(stderr, "[pack] replacement textures: %s\n",
+                r3tp_iEnabled ? "on (remplacements/tex32)" : "none");
     }
     return r3tp_iEnabled;
 }
@@ -63,14 +63,14 @@ void R3TEX_vCount(const char *szName, uint32_t ulOldW, uint32_t ulOldH, uint32_t
 {
     if (szSkipped != NULL) {
         r3tp_ulSkipped++;
-        fprintf(stderr, "[pack] %s gardée (%s : %ux%u, pack %ux%u)\n", szName, szSkipped, (unsigned)ulOldW,
+        fprintf(stderr, "[pack] %s kept (%s: %ux%u, pack %ux%u)\n", szName, szSkipped, (unsigned)ulOldW,
                 (unsigned)ulOldH, (unsigned)ulNewW, (unsigned)ulNewH);
         return;
     }
     r3tp_ulReplaced++;
     r3tp_ullBytes += ulBytes;
     if (r3tp_bTrace)
-        fprintf(stderr, "[pack] %s : %ux%u -> %ux%u\n", szName, (unsigned)ulOldW, (unsigned)ulOldH, (unsigned)ulNewW,
+        fprintf(stderr, "[pack] %s: %ux%u -> %ux%u\n", szName, (unsigned)ulOldW, (unsigned)ulOldH, (unsigned)ulNewW,
                 (unsigned)ulNewH);
 }
 
@@ -109,7 +109,7 @@ void R3TEX_vCountAlpha32(const char *szName, uint32_t ulW, uint32_t ulH, uint32_
     r3tp_ulAlpha32++;
     r3tp_ullAlpha32Bytes += ulBytes;
     if (r3tp_bTrace)
-        fprintf(stderr, "[tex] %s : %ux%u lue en 32 bits (dégradé de transparence)\n", szName, (unsigned)ulW,
+        fprintf(stderr, "[tex] %s: %ux%u read in 32 bits (transparency gradient)\n", szName, (unsigned)ulW,
                 (unsigned)ulH);
 }
 
@@ -121,12 +121,12 @@ void R3TEX_vReport(void)
 
     if (r3tp_ulAlpha32 != ulLastAlpha32 && r3tp_ulAlpha32 != 0) {
         ulLastAlpha32 = r3tp_ulAlpha32;
-        fprintf(stderr, "[tex] %lu textures à dégradé de transparence lues en 32 bits (%.1f Mo d'images)\n",
+        fprintf(stderr, "[tex] %lu textures with a transparency gradient read in 32 bits (%.1f MB of images)\n",
                 r3tp_ulAlpha32, (double)r3tp_ullAlpha32Bytes / (1024.0 * 1024.0));
     }
     if (r3tp_iEnabled <= 0 || r3tp_ulReplaced == ulLast)
         return;
     ulLast = r3tp_ulReplaced;
-    fprintf(stderr, "[pack] %lu textures remplacées (%.1f Mo d'images), %lu gardées\n", r3tp_ulReplaced,
+    fprintf(stderr, "[pack] %lu textures replaced (%.1f MB of images), %lu kept\n", r3tp_ulReplaced,
             (double)r3tp_ullBytes / (1024.0 * 1024.0), r3tp_ulSkipped);
 }

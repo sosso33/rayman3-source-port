@@ -517,7 +517,7 @@ static void r3s_vDumpStack(const char *szWhy)
     void *a62_p[62];
     const char *p_cBase = (const char *)GetModuleHandleA(NULL);
     USHORT n = CaptureStackBackTrace(0, 62, a62_p, NULL);
-    fprintf(stderr, "[fin] %s, pile :\n", szWhy);
+    fprintf(stderr, "[exit] %s, stack:\n", szWhy);
     for (USHORT i = 0; i < n; i++)
         fprintf(stderr, "  %p (r3+0x%llx)\n", a62_p[i], (unsigned long long)((const char *)a62_p[i] - p_cBase));
     fflush(stderr);
@@ -529,7 +529,7 @@ static LONG WINAPI r3s_lOnException(EXCEPTION_POINTERS *p_stInfo)
 {
     char sz[160];
     const EXCEPTION_RECORD *r = p_stInfo->ExceptionRecord;
-    snprintf(sz, sizeof sz, "exception 0x%08lx, pc %p (r3+0x%llx), adresse 0x%llx", r->ExceptionCode, r->ExceptionAddress,
+    snprintf(sz, sizeof sz, "exception 0x%08lx, pc %p (r3+0x%llx), address 0x%llx", r->ExceptionCode, r->ExceptionAddress,
              (unsigned long long)((const char *)r->ExceptionAddress - (const char *)GetModuleHandleA(NULL)),
              r->NumberParameters > 1 ? (unsigned long long)r->ExceptionInformation[1] : 0ull);
     r3s_vDumpStack(sz);

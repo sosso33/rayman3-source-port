@@ -96,13 +96,13 @@ static void *r3avp_p_vAllocFrame(void *p_vArg, uint32_t ulAlign, uint32_t ulSize
     uid = sceKernelAllocMemBlock("r3film", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, ulBlock, &stOpt);
     if (uid < 0) {
         r3avp_ulFrameFails++;
-        fprintf(stderr, "[vidéo] bloc d'images de %u Ko (alignement %u Ko) refusé : 0x%08x\n", (unsigned)(ulBlock >> 10),
+        fprintf(stderr, "[video] %u KB frame block (%u KB alignment) refused: 0x%08x\n", (unsigned)(ulBlock >> 10),
                 (unsigned)(ulAlign >> 10), (unsigned)uid);
         return NULL;
     }
     sceKernelGetMemBlockBase(uid, &p);
     if (sceGxmMapMemory(p, ulBlock, SCE_GXM_MEMORY_ATTRIB_READ | SCE_GXM_MEMORY_ATTRIB_WRITE) < 0)
-        fprintf(stderr, "[vidéo] bloc d'images non déclaré à GXM\n");
+        fprintf(stderr, "[video] frame block not mapped for GXM\n");
     for (int i = 0; i < R3AVP_C_lMaxFrameBlocks; i++)
         if (r3avp_a_stFrames[i].p_vBase == NULL) {
             r3avp_a_stFrames[i].p_vBase = p;
@@ -135,7 +135,7 @@ static void r3avp_vEvent(void *p_vArg, int32_t lId, int32_t lSource, void *p_vDa
 {
     (void)p_vArg; (void)p_vData;
     if (getenv("R3_TRACE_VIDEO"))
-        fprintf(stderr, "[vidéo] SceAvPlayer : événement 0x%02x (source %d)\n", (unsigned)lId, (int)lSource);
+        fprintf(stderr, "[video] SceAvPlayer: event 0x%02x (source %d)\n", (unsigned)lId, (int)lSource);
 }
 
 /* ---- Conversion NV12 → B8G8R8A8 (BT.601, plage réduite) ----
@@ -176,7 +176,7 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
                                              * EN: one language per .ogg file; the .mp4 has only one track */
     if (!r3avp_bModule) {
         if (sceSysmoduleLoadModule(SCE_SYSMODULE_AVPLAYER) < 0) {
-            fprintf(stderr, "[vidéo] module SceAvPlayer non chargé\n");
+            fprintf(stderr, "[video] SceAvPlayer module not loaded\n");
             return NULL;
         }
         r3avp_bModule = 1;
@@ -199,7 +199,7 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
     /* la poignée est une adresse (souvent au-dessus de 0x80000000) : 0 seul signale l'échec
      * EN: the handle is an address (often above 0x80000000): only 0 signals failure */
     if (m->hPlayer == 0 || (iErr = sceAvPlayerAddSource(m->hPlayer, szVideoPath)) < 0) {
-        fprintf(stderr, "[vidéo] SceAvPlayer : %s non ouvert (init 0x%08x, source 0x%08x)\n", szVideoPath,
+        fprintf(stderr, "[video] SceAvPlayer: %s not opened (init 0x%08x, source 0x%08x)\n", szVideoPath,
                 (unsigned)m->hPlayer, (unsigned)iErr);
         if (m->hPlayer != 0)
             sceAvPlayerClose(m->hPlayer);
@@ -220,8 +220,8 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
         SceKernelFreeMemorySizeInfo stFree;
         stFree.size = sizeof stFree;
         sceKernelGetFreeMemorySize(&stFree);
-        fprintf(stderr, "[vidéo] SceAvPlayer : aucune image de %s en %u ms (actif %d, temps %llu ms) ; blocs d'images : "
-                        "%u demandés, %u refusés, %u Ko tenus ; libre : cdram %d Ko, principale %d Ko\n",
+        fprintf(stderr, "[video] SceAvPlayer: no frame from %s in %u ms (active %d, time %llu ms); frame blocks: "
+                        "%u requested, %u refused, %u KB held; free: cdram %d KB, main %d KB\n",
                 szVideoPath, (unsigned)(ulWaited / 1000), (int)sceAvPlayerIsActive(m->hPlayer),
                 (unsigned long long)sceAvPlayerCurrentTime(m->hPlayer), (unsigned)r3avp_ulFrameAllocs,
                 (unsigned)r3avp_ulFrameFails, (unsigned)(r3avp_ulFrameBytes >> 10), stFree.size_cdram >> 10,
@@ -230,8 +230,8 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
         return NULL;
     }
     if (getenv("R3_TRACE_VIDEO"))
-        fprintf(stderr, "[vidéo] SceAvPlayer : première image en %u ms, %ux%u, forme %.4f ; blocs d'images : %u demandés, "
-                        "%u Ko tenus\n", (unsigned)(ulWaited / 1000), (unsigned)m->stFirst.details.video.width,
+        fprintf(stderr, "[video] SceAvPlayer: first frame in %u ms, %ux%u, aspect %.4f; frame blocks: %u requested, "
+                        "%u KB held\n", (unsigned)(ulWaited / 1000), (unsigned)m->stFirst.details.video.width,
                 (unsigned)m->stFirst.details.video.height, (double)m->stFirst.details.video.aspectRatio,
                 (unsigned)r3avp_ulFrameAllocs, (unsigned)(r3avp_ulFrameBytes >> 10));
     m->stInfo.ulWidth = m->stFirst.details.video.width;
@@ -268,7 +268,7 @@ R3VID_Movie *R3VID_Open(const char *szVideoPath, const char *szAudioPath, int32_
             m->stInfo.ulChannels = stVi.channels >= 2 ? 2 : 1;
             m->stInfo.ulNbAudioTracks = 1;
         } else
-            fprintf(stderr, "[vidéo] %s : son illisible (stb_vorbis %d)\n", szAudioPath, iErr);
+            fprintf(stderr, "[video] %s: unreadable sound (stb_vorbis %d)\n", szAudioPath, iErr);
     } else {
         /* son du .mp4 : la première trame dit le format | EN: .mp4 sound: the first frame tells the format */
         SceAvPlayerFrameInfo stAudio;

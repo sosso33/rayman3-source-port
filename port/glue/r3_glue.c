@@ -26,6 +26,7 @@
 #include "../../src/vid/vid.h"
 #include "../../src/mmg/mmg.h"
 #include "../host/r3_host.h"
+#include "../r3_lang.h"
 #include "../sys/r3_sys.h"
 
 void *R3_hCreateSemaphore(ubiS32 lInitial, ubiS32 lMax);
@@ -69,7 +70,7 @@ static void r3glue_vDebugLevel(void)
     if (stricmp(GAM_g_stEngineStructure.szLevelName, szEnv) == 0)
         return;
     strcpy(szLevel, szEnv);
-    printf("[R3_LEVEL] %s -> %s (trame %u)\n", GAM_g_stEngineStructure.szLevelName, szLevel,
+    printf("[R3_LEVEL] %s -> %s (frame %u)\n", GAM_g_stEngineStructure.szLevelName, szLevel,
            (unsigned)GAM_g_stEngineStructure.ulTrameNumber);
     GAM_fn_vAskToChangeLevel(szLevel, 0);
 }
@@ -111,13 +112,13 @@ static void r3glue_vDebugVideoNow(void)
     if (i == VID_g_stVideoList.ulNbVideos) {   /* nom inconnu : VID_fn_vNextVideoToPlay garderait l'ancien choix
                                                 * EN: unknown name: VID_fn_vNextVideoToPlay would keep the previous
                                                 * choice */
-        printf("[R3_VIDEO_NOW] %s inconnu ; films de la liste :", szEnv);
+        printf("[R3_VIDEO_NOW] unknown movie %s; movies in the list:", szEnv);
         for (i = 0; i < VID_g_stVideoList.ulNbVideos; i++)
             printf(" %s", VID_g_stVideoList.d_stVideos[i].szName);
         printf("\n");
         return;
     }
-    printf("[R3_VIDEO_NOW] %s dans %s (trame %u)\n", szEnv, GAM_g_stEngineStructure.szLevelName,
+    printf("[R3_VIDEO_NOW] %s in %s (frame %u)\n", szEnv, GAM_g_stEngineStructure.szLevelName,
            (unsigned)GAM_g_stEngineStructure.ulTrameNumber);
     VID_fn_vNextVideoToPlay((char *)szEnv, 1, 0);
     VID_fn_vPlayVideoAfterLevel();
@@ -145,8 +146,8 @@ void R3_vIniCreateDefaults(void);
 
 /* --help (ou -h) : aide du portage, écrite avant toute initialisation ; le jeu ne démarre pas
  * EN: --help (or -h): port help, written before any initialization; the game does not start */
-static const char r3glue_c_szHelp[] =
-    "Rayman 3 - portage natif (décompilation fonctionnelle de la version Mac 1.0.2)\n"
+static const char r3glue_c_szHelpFr[] =
+    "Rayman 3 - source port (décompilation fonctionnelle de la version Mac 1.0.2)\n"
     "\n"
     "Usage : r3 [--help] [--set Clé=Valeur]...\n"
     "  --set Clé=Valeur      remplace un réglage de Rayman3Port.ini pour ce lancement seulement (le\n"
@@ -185,7 +186,7 @@ static const char r3glue_c_szHelp[] =
     "                            XboxDataDir (liste et réglages du .spc de chaque niveau)\n"
     "  XboxScreenFx=0|1          « restauré » : effets d'écran lancés par les scripts de la Xbox (contours\n"
     "                            et désaturation à la libération des cages)\n"
-    "  XboxLensDrops=0|1         « restauré » : gouttes sur l'objectif sous la pluie, comme sur Xbox\n"
+    "  XboxLensDrops=0|1         « restauré » : gouttes sur l'objectif sous la pluie, coupées de la version Xbox\n"
     "  XboxMirrorBlur=0|1        « restauré » : reflets des miroirs et de l'eau légèrement flous, comme sur Xbox\n"
     "  XboxDataDir=DIR           extraction de la version Xbox (dossier qui contient gamedatabin) ;\n"
     "                            vide : les .spc rangés dans les données du jeu par un pack\n"
@@ -193,6 +194,7 @@ static const char r3glue_c_szHelp[] =
     "  TexturePack=0|1           textures remplaçantes du pack (dossier remplacements/ des données ; 1)\n"
     "\n"
     "Variables d'environnement utiles\n"
+    "  R3_LANG=fr|en           langue de cette aide et des messages pour le joueur (défaut : celle du système)\n"
     "  R3_LEVEL=NOM            charger ce niveau directement (ex. Wood_10), après le menu\n"
     "  R3_NO_VIDEO=1           sauter les films\n"
     "  R3_VIDEO_PC_DIR=DIR     comme PCVideosDir ; R3_VIDEO_SOURCE=mac comme VideoSource\n"
@@ -217,6 +219,79 @@ static const char r3glue_c_szHelp[] =
     "  R3_VK_VALIDATION=1      couches de validation Vulkan\n"
     "\n"
     "Pilotes SDL : SDL_VIDEO_DRIVER=dummy (sans fenêtre), SDL_AUDIO_DRIVER=dummy (sans son).\n";
+static const char r3glue_c_szHelpEn[] =
+    "Rayman 3 - source port (functional decompilation of the Mac version 1.0.2)\n"
+    "\n"
+    "Usage: r3 [--help] [--set Key=Value]...\n"
+    "  --set Key=Value       overrides a setting of Rayman3Port.ini for this launch only (the file is not\n"
+    "                        changed), e.g. r3 --set Width=1920 --set Height=1080 --set FullScreen=1;\n"
+    "                        can be repeated\n"
+    "  Other arguments are passed to the game as its command line (no known effect: the Mac version did not\n"
+    "  read it; \"-level:NAME\" does nothing, see R3_LEVEL).\n"
+    "\n"
+    "Folders\n"
+    "  R3_DATA_DIR=DIR       game data: \"Data\" folder of a Mac installation, or folder of a PC installation\n"
+    "                        (the one that contains Gamedatabin and videos); default: the folder of the\n"
+    "                        executable\n"
+    "  R3_USER_DIR=DIR       settings and saves; default ~/Library/Application Support/Rayman3\n"
+    "                        (Windows: %APPDATA%\\Rayman3)\n"
+    "\n"
+    "Settings: <R3_USER_DIR>/Preferences/Rayman3Port.ini, section [Rayman3]; created with the default values on\n"
+    "  first launch, never changed afterwards by the port (the game writes its options there)\n"
+    "  Width, Height, BitDepth   resolution (also set in the game menu)\n"
+    "  FullScreen=0|1            full screen (also Option+Enter or Cmd+Ctrl+F in game)\n"
+    "  MaxFPS=N                  limit of the port, frames per second (60; 0: none; the game keeps its own,\n"
+    "                            FrameRateLimit, and vertical sync stays on)\n"
+    "  ShowFPS=0|1               frame rate counter in the window title\n"
+    "  AdaptiveSync=0|1          original adaptive sync (1: holds 36 fps after a slow frame)\n"
+    "  Stretch2D=0|1             2D stretched on wide screens as in the original (1); 0: centered in 4:3\n"
+    "  FrameRateLimit=N          frame limiter of the game itself (60; 0: none). With no limit at all:\n"
+    "                            --set MaxFPS=0 --set FrameRateLimit=0 and R3_VK_NOVSYNC=1 (for measurements\n"
+    "                            only: the game logic is not made for such rates)\n"
+    "  LanguageCode=NN           language of the game texts (00 English, 01 French...)\n"
+    "  PCVideosDir=DIR           .bik movies of the PC version, preferred to those of the Mac\n"
+    "  FilmsDir=DIR              HD or converted movies (.mp4, .bik, .xmv), preferred to those of the PC and Mac\n"
+    "                            (empty: films/ folder of the data)\n"
+    "  VideoSource=mac           keep the Mac movies even if the .bik files are there\n"
+    "  XboxGrading=0|1           \"restored\": precomputed lighting adjusted as on Xbox (saturation, contrast);\n"
+    "                            with XboxDataDir, a tint for each level (.spc)\n"
+    "  XboxGlow=0|1              \"restored\": Xbox halo of bright objects (lums, flames), with XboxDataDir\n"
+    "                            (list and settings from the .spc of each level)\n"
+    "  XboxScreenFx=0|1          \"restored\": screen effects started by the Xbox scripts (outlines and\n"
+    "                            desaturation when cages are freed)\n"
+    "  XboxLensDrops=0|1         \"restored\": drops on the lens in the rain, cut from the Xbox version\n"
+    "  XboxMirrorBlur=0|1        \"restored\": slightly blurred reflections in mirrors and water, as on Xbox\n"
+    "  XboxDataDir=DIR           extracted Xbox version (folder that contains gamedatabin);\n"
+    "                            empty: the .spc files placed in the game data by a pack\n"
+    "  TexturesAlpha32=0|1       in 16-bit color, textures with a transparency gradient read in 32 bits (Vita: 1)\n"
+    "  TexturePack=0|1           replacement textures of the pack (remplacements/ folder of the data; 1)\n"
+    "\n"
+    "Useful environment variables\n"
+    "  R3_LANG=fr|en           language of this help and of the messages for the player (default: the system's)\n"
+    "  R3_LEVEL=NAME           load this level directly (e.g. Wood_10), after the menu\n"
+    "  R3_NO_VIDEO=1           skip the movies\n"
+    "  R3_VIDEO_PC_DIR=DIR     same as PCVideosDir; R3_VIDEO_SOURCE=mac same as VideoSource\n"
+    "  R3_SOUND_LANG=xx        language of the voices (en, fr, de, es, it; default en)\n"
+    "  R3_SOUND_3D=0           sounds without spatialization\n"
+    "  R3_MAX_FPS=N            same as MaxFPS\n"
+    "  R3_VK_NOVSYNC=1         no vertical sync\n"
+    "  R3_BUSY_WAIT=1          active wait between frames (passive by default)\n"
+    "  R3_NO_FRAME_PACING=1    no precise wake-up of the game thread (macOS: real-time policy)\n"
+    "\n"
+    "Debugging (full list and outputs: docs/portage_natif.md, in French)\n"
+    "  R3_RENDER_STATS=1       frames/s, CPU and GPU time, pipelines\n"
+    "  R3_SOUND_STATS=1        music themes and voices\n"
+    "  R3_TRACE_VIDEO=1        movies: files, format, end\n"
+    "  R3_TRACE_EXIT=1         why the game exits\n"
+    "  R3_PROF=FILE.csv        profiler: time per zone and per frame, memory; summary in FILE.csv.txt\n"
+    "  R3_FRAME_SPIKES=MS      frames longer than MS milliseconds, with their breakdown\n"
+    "  R3_INPUT_SCRIPT=FILE    scripted inputs (\"3 press Space\", \"+1 press Escape\"...)\n"
+    "  R3_RENDER_CAPTURE=N,... and R3_RENDER_CAPTURE_DIR=DIR: frames N as PNG\n"
+    "  R3_VIDEO_NOW=VideoN     play a movie when leaving the level (R3_VIDEO_NOW_TRAME=N)\n"
+    "  R3_VK_NOSPEC=1, R3_VK_NOLOADCLEAR=1: rendering as before the optimizations (comparison)\n"
+    "  R3_VK_VALIDATION=1      Vulkan validation layers\n"
+    "\n"
+    "SDL drivers: SDL_VIDEO_DRIVER=dummy (no window), SDL_AUDIO_DRIVER=dummy (no sound).\n";
 
 /* Point d'entrée natif : ce que faisait CMacGame avant d'appeler WinMain (le vrai démarrage du jeu, src/main/
  * main_v16.c : fenêtre, sémaphore de dessin, initialisations, Direct3D, boucle principale, libérations). La ligne
@@ -237,7 +312,7 @@ int main(int argc, char **argv)
      * EN: line-buffered output: the log stays readable even if the process is killed (tools/native/run.sh) */
     for (i = 1; i < argc; i++)
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("%s", r3glue_c_szHelp);
+            printf("%s", R3_TR(r3glue_c_szHelpFr, r3glue_c_szHelpEn));
             return 0;
         }
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -249,7 +324,8 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--set") == 0 || strncmp(argv[i], "--set=", 6) == 0) {
             const char *szSpec = argv[i][5] == '=' ? argv[i] + 6 : (i + 1 < argc ? argv[++i] : "");
             if (!R3_bIniOverride(szSpec)) {
-                printf("r3 : « --set %s » attend Clé=Valeur (r3 --help)\n", szSpec);
+                printf(R3_TR("r3 : « --set %s » attend Clé=Valeur (r3 --help)\n",
+                             "r3: \"--set %s\" expects Key=Value (r3 --help)\n"), szSpec);
                 return 2;
             }
             continue;
@@ -267,7 +343,7 @@ int main(int argc, char **argv)
     /* réveils à l'heure pour le fil du jeu (limiteurs FrameRateLimit et MaxFPS) ; R3_NO_FRAME_PACING=1 : sans
      * EN: on-time wakeups for the game thread (FrameRateLimit and MaxFPS limiters); R3_NO_FRAME_PACING=1: without */
     if (getenv("R3_NO_FRAME_PACING") == NULL && !R3SYS_ThreadSetFramePacing(1000000u / 60u))
-        printf("[cadence] politique de réveil précis non appliquée\n");
+        printf("[pacing] precise wake-up policy not applied\n");
     if (!R3HOST_Init())
         return 1;
     lResult = WinMain(&r3glue_ucInstance, NULL, szCmdLine, 1);   /* HINSTANCE : poignée quelconque non nulle
@@ -296,10 +372,10 @@ extern ubiU8 Mmg_g_a_ucNbBlocksOfModule[];
 extern ubiU8 HMU_g_ucModuleId;
 void R3GLUE_vMmgReport(FILE *f)
 {
-    static const char *const a_szHmu[9] = {"fixe", "fixe temporaire", "niveau", "niveau temporaire", "transition 1",
-                                           "transition 1 temp.", "transition 2", "transition 2 temp.", "binaire"};
+    static const char *const a_szHmu[9] = {"fix", "fix temporary", "level", "level temporary", "transition 1",
+                                           "transition 1 temp.", "transition 2", "transition 2 temp.", "binary"};
     double dMo = 1.0 / (1024.0 * 1024.0), dTotal = 0.0, dUsed = 0.0;
-    fprintf(f, "\nBlocs du gestionnaire de mémoire du jeu (Mo : réservé, plus haut utilisé)\n");
+    fprintf(f, "\nBlocks of the game's memory manager (MB: reserved, highest used)\n");
     for (int m = 0; m < 255; m++) {
         tdstBlockInfoPriv *a_stBlocks = MMG_g_a_p_stBlockInfoPriv[m];
         if (a_stBlocks == NULL)
@@ -313,7 +389,7 @@ void R3GLUE_vMmgReport(FILE *f)
             dMax = (double)(p->p_cMaxMem - p->p_cBeginBlock + 1) * dMo;
             dTotal += dSize;
             dUsed += dMax;
-            fprintf(f, "  module %3d bloc %d %-20s %8.2f %8.2f  (%3.0f %%)\n", m, b,
+            fprintf(f, "  module %3d block %d %-20s %8.2f %8.2f  (%3.0f %%)\n", m, b,
                     m == HMU_g_ucModuleId && b < 9 ? a_szHmu[b] : "", dSize, dMax, 100.0 * dMax / dSize);
         }
     }
@@ -366,10 +442,10 @@ void R3GLUE_vDumpControls(ubiU32 ulFrame)
         iOn = getenv("R3_DUMP_CONTROLS") != NULL;
     if (!iOn || ulFrame != 200)
         return;
-    printf("[commandes] nom | action clavier = code | action manette = code | type\n");
+    printf("[controls] name | keyboard action = code | gamepad action = code | type\n");
     for (int i = 0; i < M2D_C_lNbKeyRedef; i++) {
         const M2D_tdstKeyRedef *p = &M2D_g_a_stKeyRedef[i];
-        printf("[commandes] %2d %-24s | %-24s = 0x%02x | %-40s = %d | %d\n", i, p->szName, p->szKeyAction,
+        printf("[controls] %2d %-24s | %-24s = 0x%02x | %-40s = %d | %d\n", i, p->szName, p->szKeyAction,
                (unsigned)(ubiU16)fn_swGetRedefKeyValue(i), p->szPadAction, (int)fn_swGetRedefPadValue(i), (int)p->eType);
     }
 }

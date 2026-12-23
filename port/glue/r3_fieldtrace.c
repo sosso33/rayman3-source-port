@@ -93,9 +93,9 @@ void R3N_fn_vTraceField(const char *szOp, ubiS32 eField, ubiS32 lResult, HIE_tds
     if (p_stMind && p_stMind->p_stAIModel)
         R3N_fn_bMacOffsetOf(p_stMind->p_stAIModel, &iZone, &ulOff);
     R3N_fn_bMacOffsetOf(p_vNode, &iNodeZone, &ulNodeOff);
-    printf("[champ] t%u %s%s champ=%d rendu=%d valeur=(%d | %g %g %g) type=%d perso=%s cible=%s modele=z%d:0x%x "
-           "regle=%ld reflexe=%ld noeud=z%d:0x%x\n",
-           (unsigned)GAM_g_stEngineStructure.ulTrameNumber, bError ? "ERREUR " : "", szOp, (int)eField,
+    printf("[field] t%u %s%s field=%d returned=%d value=(%d | %g %g %g) type=%d actor=%s target=%s modele=z%d:0x%x "
+           "rule=%ld reflex=%ld node=z%d:0x%x\n",
+           (unsigned)GAM_g_stEngineStructure.ulTrameNumber, bError ? "ERROR " : "", szOp, (int)eField,
            (int)lResult, (int)p_stParam->uParam.lValue, p_stV->xX, p_stV->xY, p_stV->xZ, (int)p_stParam->eType,
            r3ft_szName(hSO), r3ft_szName(hTarget), iZone, (unsigned)ulOff,
            p_stMind && p_stMind->p_stAIModel ? r3ft_lComport(p_stMind, 0) : -1L,

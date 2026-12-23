@@ -377,12 +377,12 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     p_stMovie = R3VID_Open(szVideo, szAudio[0] ? szAudio : NULL, lTrack);
     if (p_stMovie == NULL) {
         if (r3mov_bTrace())
-            fprintf(stderr, "[vidéo] %s : ouverture impossible\n", szVideo);
+            fprintf(stderr, "[video] %s: cannot open\n", szVideo);
         return 0;
     }
     R3VID_GetInfo(p_stMovie, &stInfo);
     if (r3mov_bTrace())
-        fprintf(stderr, "[vidéo] %s%s%s : %ux%u, %.2f i/s, %.1f s, son %u Hz × %u (piste %d sur %u)\n", szVideo,
+        fprintf(stderr, "[video] %s%s%s: %ux%u, %.2f fps, %.1f s, sound %u Hz x %u (track %d of %u)\n", szVideo,
                 szAudio[0] ? " + " : "", szAudio, stInfo.ulWidth, stInfo.ulHeight, stInfo.dFrameRate, stInfo.dDuration,
                 stInfo.ulSampleRate, stInfo.ulChannels, (int)lTrack + 1, stInfo.ulNbAudioTracks);
     ulCh = stInfo.ulChannels ? stInfo.ulChannels : 1;
@@ -394,11 +394,11 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         uint32_t ulRaw;
         float xDb = R3GLUE_xVideoVolumeDb(&ulRaw);
         if (r3mov_bTrace())
-            fprintf(stderr, "[vidéo] volume du jeu %u (%u/127) : %.1f dB\n", ulRaw, ulRaw / 206u, xDb);
+            fprintf(stderr, "[video] game volume %u (%u/127): %.1f dB\n", ulRaw, ulRaw / 206u, xDb);
         R3SND_StreamSetVolume(hStream, xDb);
     }
     if (stInfo.ulSampleRate != 0 && hStream == 0)
-        fprintf(stderr, "[vidéo] %s : son non joué (aucune sortie de son)\n", szVideo);
+        fprintf(stderr, "[video] %s: sound not played (no sound output)\n", szVideo);
     if (hStream == 0 || a_wAudio == NULL)
         bAudioEnd = 1;                   /* sans sortie de son : horloge du système, son non décodé
                                           * EN: without sound output: system clock, sound not decoded */
@@ -411,7 +411,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
     hTex = R3REN_TextureCreate(stInfo.ulWidth, stInfo.ulHeight, 1,
                                bNative ? (uint32_t)R3REN_FMT_NV12 << R3REN_TEX_FMT_SHIFT : 0u);
     if (r3mov_bTrace())
-        fprintf(stderr, "[vidéo] images %s\n", bNative ? "NV12 lues par le GPU" : "converties en B8G8R8A8");
+        fprintf(stderr, "[video] frames %s\n", bNative ? "NV12 read by the GPU" : "converted to B8G8R8A8");
     ullStartUs = R3SYS_TimeMonotonicUs();
 
     for (;;) {
@@ -517,7 +517,7 @@ int R3MOV_Play(const char *szHostPath, int bSkippable, uint8_t (*p_fnStop)(void)
         R3SYS_SleepMs(1);
     }
     if (r3mov_bTrace())
-        fprintf(stderr, "[vidéo] fin%s : %llu images montrées, %.1f s\n", bStopped ? " (interrompue)" : "",
+        fprintf(stderr, "[video] end%s: %llu frames shown, %.1f s\n", bStopped ? " (interrupted)" : "",
                 (unsigned long long)ullShown, (double)(R3SYS_TimeMonotonicUs() - ullStartUs) / 1e6);
     R3SND_StreamClose(hStream);
     free(a_wAudio);

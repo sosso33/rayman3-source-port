@@ -58,6 +58,9 @@ void *R3HOST_WindowNative(void);                /* objet de fenêtre du dorsal (
 void R3HOST_WindowRaise(void);
 void R3HOST_WindowPixelSize(int *p_iWidth, int *p_iHeight);   /* taille en points de l'écran (haute densité)
                                                                * EN: size in screen points (high density) */
+/* Langue du système, code à deux lettres (« fr », « en »…), vide si inconnue. Utilisable avant R3HOST_Init.
+ * EN: System language, two-letter code ("fr", "en"…), empty if unknown. Usable before R3HOST_Init. */
+void R3HOST_SystemLanguage(char *szOut, unsigned uSize);
 /* Boîte d'erreur bloquante (bouton OK), au-dessus de la fenêtre s'il y en a une ; rien sans affichage (pilote vidéo
  * « dummy » des essais).
  * EN: Blocking error box (OK button), above the window if there is one; nothing without a display ("dummy" video

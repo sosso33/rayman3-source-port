@@ -866,7 +866,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   `PadSector` dans `YAM_C_AccrocheTentativesZencours`. Corrigé (seule cette fonction change d'assembleur) ; greffe sur
   `snap_v6b` à nœuds construits (écritures réussies et champ en lecture seule) : nouveau C identique, ancien C en
   échec. Les écritures de l'orientation, de la date et de l'heure (entrées nulles en natif) rendent 0, 1 et 1 comme
-  l'original. Outils : `[erm] erreur N module M …` dans le journal (les messages d'Erm sont vides dans cette version) ;
+  l'original. Outils : `[erm] error N module M …` dans le journal (les messages d'Erm sont vides dans cette version) ;
   `R3_TRACE_FIELD=1` (`port/glue/r3_fieldtrace.c`) affiche chaque lecture ou écriture de champ par l'affectation
   (numéro, valeur rendue, valeur, perso, cible, modèle, règle et réflexe), et la ligne est toujours écrite avant
   l'erreur de champ. À confirmer en jouant : l'accroche aux rebords. **Confirmé en jouant le 2026-12-13.**
@@ -1133,7 +1133,7 @@ Empreinte physique (`footprint`) dans Wood_10, 1024×768 : **446 Mo → 245 Mo**
 **Fait** :
 - anneaux à 8 Mo (sommets), 1 Mo (index), 2 Mo (constantes), 8 Mo (transit) par image en vol, **agrandis à la
   demande** (`r3v_ulAllocGrow` : tampon doublé, l'ancien libéré à la fin de l'image ; pour les constantes, nouveau
-  jeu de descripteurs ; message `[vulkan] anneau … agrandi`). Auparavant, un anneau plein faisait perdre le dessin
+  jeu de descripteurs ; message `[vulkan] … ring grown`). Auparavant, un anneau plein faisait perdre le dessin
   en silence. Vérifié en partant de 64 Ko : 26 agrandissements dans Wood_10, image complète ;
 - `MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0` posé au démarrage du rendu sur Apple (sans écraser une valeur de
   l'utilisateur) : −45 Mo, et rendu un peu plus rapide (Wood_10 1024×768 : 1 272 → 1 614 i/s ; 4K : 3,6 → 3,4 ms
@@ -1159,7 +1159,7 @@ d'échange ajoute ~3 images.
 **Copies des textures libérées** (fausse Direct3D, `port/glue/d3d8.c`) : un niveau de texture que le jeu finit
 d'écrire (D3DXLoadSurfaceFromMemory, déverrouillage) est envoyé tout de suite à la couche de rendu et sa copie en
 mémoire centrale est libérée ; un accès ultérieur en recrée une, vide (le jeu réécrit toujours un niveau entier ;
-une relecture serait signalée par `[d3d] texture … relue après libération`, jamais vu dans Wood_10, Knaar_70,
+une relecture serait signalée par `[d3d] texture … read back after its copy was freed`, jamais vu dans Wood_10, Knaar_70,
 Sea_10, Intro_15 et le menu). `R3_D3D_KEEPTEX=1` garde les copies. Mémoire vivante du jeu dans Wood_10 : 120 → 95 Mo ;
 pic d'empreinte 382 → 351 Mo. Les textures du jeu sont en 24 et 32 bits (formats 20 et 21) : la piste des textures
 16 bits tombe.
@@ -1210,7 +1210,7 @@ machine. Non traité.
 
 **Outil** : `R3_FRAME_SPIKES=ms` (25 si vide ou 1 ; `port/glue/d3d8.c`) écrit chaque image plus longue que le
 seuil, avec sa répartition (jeu, présentation, attente du limiteur) et ce qui s'est passé pendant l'image
-(pipelines créées et leur durée, textures envoyées) : « [saccade] image 805 : 23.4 ms (jeu 2.4, présentation 0.5,
+(pipelines créées et leur durée, textures envoyées) : « [spike] frame 805: 23.4 ms (game 2.4, present 0.5,
 attente 20.5) ; pipelines +0 (0.0 ms) ; textures +0 (0 Ko) ».
 
 ## Profileur intégré (2026-12-13)
@@ -1773,7 +1773,7 @@ Un pack (`tools/pack`, `docs/packs.md`) est un dossier de données (`R3_DATA_DIR
 remplace la texture Direct3D, avec ses réductions (aucune si l'original n'en a pas). Le moteur garde les tailles
 d'origine dans ses structures : coordonnées de texture, sprites et lectures du processeur ne changent pas. Réglage
 `TexturePack` (défaut 1, actif si le dossier existe), `R3_TEXPACK=0` pour couper, `R3_TEXPACK_TRACE=1` pour une ligne
-par texture ; bilan `[pack] N textures remplacées` dans le journal.
+par texture ; bilan `[pack] N textures replaced` dans le journal.
 
 Piège : le jeu a deux lecteurs de GF qui rangent les composantes en sens inverse (depuis le grand fichier des
 textures : premier plan dans le dernier octet du point ; depuis un fichier : dans le premier). L'image du pack est lue
@@ -1908,3 +1908,16 @@ même suite de touches, les traces de Rayman et de la caméra sont identiques à
 (13 433 lignes) et Intro_15 (13 262 lignes).
 
 Non vérifié : un vrai Mac Intel (pilote graphique, vitesse), le son, la manette, les films, les autres niveaux.
+
+## Langue des messages (2026-12-23)
+
+- **Pour le joueur, en français et en anglais** : `--help`, commentaires de `Rayman3Port.ini`, options mal formées, fichier de
+  données manquant, `tools/pack/r3pack.py`. Les deux textes sont côte à côte dans le code : `R3_TR("français", "English")`
+  (`port/r3_lang.h`), `tr()` en Python (`tools/pack/langue.py`). Français si la langue du système est le français, anglais sinon
+  (`R3HOST_SystemLanguage` : SDL, ou `sceAppUtil` sur Vita) ; `R3_LANG=fr` ou `R3_LANG=en` impose le choix.
+- **Journaux et traces, en anglais seulement** : un même problème donne le même texte partout. Les sections plus anciennes de ce
+  document citent parfois l'ancien texte français. Étiquettes changées : `[chargeur]` → `[loader]`, `[son]` → `[sound]`, `[vidéo]` →
+  `[video]`, `[réglages]` → `[settings]`, `[saccade]` → `[spike]`, `[commandes]` → `[controls]`, `[fin]` → `[exit]`.
+- **Inchangés** : les messages du jeu d'origine, les noms de zones du profileur (`echange`, `sommeil_jeu`…) et les colonnes de
+  son CSV, qui servent d'identifiants dans la documentation.
+- Un `Rayman3Port.ini` existant garde la langue dans laquelle il a été créé.

@@ -87,22 +87,22 @@ xargs -P "$JOBS" -L 1 sh -c '
         portage) $CC $PORT_FLAGS "$1" -o "$2" ;;
         rendu) $CC $PORT_FLAGS -include "$ROOT/port/render/common/r3_render_backend.h" "$1" -o "$2" ;;
         chargeur) $CC $ARCH -c -O2 -Wall -Wextra -I "$ROOT/port/loader" "$1" -o "$2" ;;
-    esac > "$2.log" 2>&1 || echo "ÉCHEC $1"
+    esac > "$2.log" 2>&1 || echo "FAILED $1"
 ' < "$O/files.txt" > "$O/failures.txt"
 cat "$O"/obj/*.log >> "$O/compile.log" 2>/dev/null; rm -f "$O"/obj/*.log
-echo "compilation : $(grep -c ÉCHEC "$O/failures.txt") échec(s) sur $(wc -l < "$O/files.txt" | tr -d ' ') fichiers"
+echo "compiled $(wc -l < "$O/files.txt" | tr -d ' ') files, $(grep -c FAILED "$O/failures.txt") failure(s)"
 [ -s "$O/failures.txt" ] && { head -5 "$O/failures.txt"; exit 1; }
 
 DEFSYM=$(awk '!/^#/ {printf " -Wl,--defsym,%s=%s", $1, $2}' "$ROOT/tools/native/aliases.txt")
 VID_LIBS=""
 [ "$R3_VIDEO" = avplayer ] && VID_LIBS="-lSceAvPlayer_stub -lSceSysmodule_stub"
 LIBS="$VID_LIBS -lpng -ljpeg -lz -lm -lSceGxm_stub -lSceDisplay_stub -lSceShaccCg_stub_weak -lSceCtrl_stub -lScePower_stub \
-      -lSceRtc_stub -lSceAppMgr_stub -lSceLibKernel_stub"
+      -lSceRtc_stub -lSceAppMgr_stub -lSceAppUtil_stub -lSceLibKernel_stub"
 rm -f "$O/obj/zz_pad_segment.o"           # bourrage d'une construction précédente (plus bas)
 # shellcheck disable=SC2086
 $CC $ARCH -Wl,-q -Wl,--wrap=_write_r "$O"/obj/*.o $DEFSYM $SND_LIBS $LIBS -o "$O/rayman3.elf" 2> "$O/link.log" \
-    || { echo "édition de liens : échec ($O/link.log)"; grep -o "undefined reference to \`[^']*'" "$O/link.log" | sort | uniq -c | sort -rn | head -20; exit 1; }
-echo "édition de liens réussie"
+    || { echo "link failed: ($O/link.log)"; grep -o "undefined reference to \`[^']*'" "$O/link.log" | sort | uniq -c | sort -rn | head -20; exit 1; }
+echo "linked"
 # vita-elf-create ajoute ses tables (quelques Ko) à la fin du segment de code : si les données commencent trop près
 # (page suivante), il échoue (« segment 1 overlaps »). Écart sous 4 Ko : nouvelle édition avec un bourrage dans
 # .rodata qui fait passer la fin du code au-delà de la frontière de page (écart presque d'une page ensuite).
@@ -120,11 +120,11 @@ if [ "${1:-0}" -lt 4096 ]; then
     $CC $ARCH -c "$O/obj/pad_segment.c" -o "$O/obj/zz_pad_segment.o"
     # shellcheck disable=SC2086
     $CC $ARCH -Wl,-q -Wl,--wrap=_write_r "$O"/obj/*.o $DEFSYM $SND_LIBS $LIBS -o "$O/rayman3.elf" 2> "$O/link.log" \
-        || { echo "édition de liens (bourrage) : échec ($O/link.log)"; exit 1; }
-    echo "bourrage de $PAD octets en fin de code (écart de $1 octets avant les données)"
+        || { echo "link failed (padding): ($O/link.log)"; exit 1; }
+    echo "$PAD bytes of padding after the code (gap of $1 bytes before the data)"
 fi
 rm -f "$O/obj/pad_segment.c"
-vita-elf-create "$O/rayman3.elf" "$O/rayman3.velf" > "$O/velf.log" 2>&1 || { echo "vita-elf-create : échec"; tail -5 "$O/velf.log"; exit 1; }
+vita-elf-create "$O/rayman3.elf" "$O/rayman3.velf" > "$O/velf.log" 2>&1 || { echo "vita-elf-create failed"; tail -5 "$O/velf.log"; exit 1; }
 vita-make-fself -s "$O/rayman3.velf" "$O/eboot.bin" >/dev/null
 # ATTRIBUTE2=12 : mémoire principale étendue (tas de 192 Mo + GXM)
 # EN: ATTRIBUTE2=12: extended main memory (192 MB heap + GXM)

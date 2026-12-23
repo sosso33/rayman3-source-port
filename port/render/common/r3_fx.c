@@ -502,7 +502,7 @@ void R3FX_vDropsFrame(uint32_t ulBackW, uint32_t ulBackH, uint32_t ulRainDrops, 
             int lAlive = 0;
             for (int i = 0; i < R3FX_C_lNbDrops; i++)
                 lAlive += r3fx_d.a_stDrop[i].ulAge < r3fx_d.a_stDrop[i].ulLife;
-            fprintf(stderr, "[xbox_drops] %d gouttes vivantes, %u dessinées, pluie %u\n", lAlive,
+            fprintf(stderr, "[xbox_drops] %d live drops, %u drawn, rain %u\n", lAlive,
                     (unsigned)(ulV / R3FX_C_lDropVerts), (unsigned)ulRainDrops);
         }
     }

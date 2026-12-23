@@ -767,7 +767,7 @@ int R3SB_lLoadBankFile(const char *szHostPath)
         fclose(p_stFile);
         if (b != NULL)
             r3sb_vFreeBank(b);
-        fprintf(stderr, "[son] banque illisible : %s\n", szHostPath);
+        fprintf(stderr, "[sound] unreadable bank: %s\n", szHostPath);
         return -1;
     }
     fclose(p_stFile);
@@ -780,7 +780,7 @@ int R3SB_lLoadBankFile(const char *szHostPath)
     else
         snprintf(b->szDir, sizeof b->szDir, ".");
     if (!r3sb_bParseBank(b)) {
-        fprintf(stderr, "[son] banque mal formée : %s\n", szHostPath);
+        fprintf(stderr, "[sound] malformed bank: %s\n", szHostPath);
         r3sb_vFreeBank(b);
         return -1;
     }

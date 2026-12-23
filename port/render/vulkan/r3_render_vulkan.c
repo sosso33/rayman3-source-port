@@ -277,7 +277,7 @@ static struct {
 static void r3v_vCheck(VkResult eRes, const char *szWhat, int iLine)
 {
     if (eRes != VK_SUCCESS)
-        fprintf(stderr, "[vulkan] %s → %d (ligne %d)\n", szWhat, (int)eRes, iLine);
+        fprintf(stderr, "[vulkan] %s -> %d (line %d)\n", szWhat, (int)eRes, iLine);
 }
 
 static double r3v_dNow(void)
@@ -502,7 +502,7 @@ static VkDeviceSize r3v_ulAllocGrow(r3v_tdstBuffer *b, VkDeviceSize ulSize, VkDe
         f->hUniformSet = hSet;               /* l'ancien jeu reste dans la réserve (agrandissements rares)
                                               * EN: the old set stays in the pool (growths are rare) */
     }
-    fprintf(stderr, "[vulkan] anneau %s agrandi : %llu → %llu Ko\n", szName, (unsigned long long)(b->ulSize >> 10),
+    fprintf(stderr, "[vulkan] %s ring grown: %llu -> %llu KB\n", szName, (unsigned long long)(b->ulSize >> 10),
             (unsigned long long)(ulNew >> 10));
     ulPeak = b->ulPeak;
     r3v_p_stGarbage()->stBuffer = *b;
@@ -642,7 +642,7 @@ R3REN_Texture R3REN_TextureCreate(uint32_t ulWidth, uint32_t ulHeight, uint32_t 
                           VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                               ((ulFlags & R3REN_TEX_RENDERTARGET) ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : 0),
                           VK_IMAGE_ASPECT_COLOR_BIT)) {
-        fprintf(stderr, "[vulkan] texture %ux%u : création impossible\n", ulWidth, ulHeight);
+        fprintf(stderr, "[vulkan] texture %ux%u: cannot create\n", ulWidth, ulHeight);
         r3v_vDestroyImage(&t->stColor);
         return 0;
     }
@@ -694,7 +694,7 @@ void R3REN_TextureUpdate(R3REN_Texture hTex, uint32_t ulLevel, uint32_t ulX, uin
     o = r3v_ulAlloc(&f->stStaging, ulSize, 16);
     if (o == UINT64_MAX) {
         r3v_vFlushUploads();
-        o = r3v_ulAllocGrow(&f->stStaging, ulSize, 16, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "de transit");
+        o = r3v_ulAllocGrow(&f->stStaging, ulSize, 16, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "staging");
         if (o == UINT64_MAX)
             return;
     }
@@ -1371,7 +1371,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
                                                 * EN: zero stride (not supported by portability): draw ignored */
             static int bSaid;
             if (!bSaid++)
-                fprintf(stderr, "[vulkan] dessin ignoré : flux %u de pas nul (primitive %u, %u sommets)\n", i,
+                fprintf(stderr, "[vulkan] draw ignored: stream %u has zero stride (primitive %u, %u vertices)\n", i,
                         d->ePrimitive, d->ulVertexCount);
             return;
         }
@@ -1388,7 +1388,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
             a3_ulOffsets[i] = 0;
             continue;
         }
-        o = r3v_ulAllocGrow(&f->stVertex, ulBytes, 16, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, "des sommets");
+        o = r3v_ulAllocGrow(&f->stVertex, ulBytes, 16, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, "vertex");
         if (o == UINT64_MAX)
             return;
         memcpy(f->stVertex.p_ucMapped + o, (const uint8_t *)d->a2_pvStream[i] + (size_t)d->ulFirstVertex * l->a2_uwStride[i],
@@ -1402,7 +1402,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
     /* index (éventails : convertis en listes de triangles) | EN: indices (fans: converted to triangle lists) */
     if (bFan) {
         uint32_t n = d->ulPrimitiveCount;
-        VkDeviceSize o = r3v_ulAllocGrow(&f->stIndex, (VkDeviceSize)n * 6, 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, "des index");
+        VkDeviceSize o = r3v_ulAllocGrow(&f->stIndex, (VkDeviceSize)n * 6, 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, "index");
         uint16_t *w;
         if (o == UINT64_MAX)
             return;
@@ -1420,7 +1420,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
         vkCmdBindIndexBuffer(hCmd, f->stIndex.hBuffer, o, VK_INDEX_TYPE_UINT16);
     } else if (p_uwIdx) {
         VkDeviceSize o = r3v_ulAllocGrow(&f->stIndex, (VkDeviceSize)ulNbIdx * 2, 4, VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-                                         "des index");
+                                         "index");
         if (o == UINT64_MAX)
             return;
         memcpy(f->stIndex.p_ucMapped + o, p_uwIdx, (size_t)ulNbIdx * 2);
@@ -1429,7 +1429,7 @@ static void r3v_vSubmit(const R3REN_Draw *d)
 
     /* uniformes | EN: uniforms */
     ulUni = r3v_ulAllocGrow(&f->stUniform, sizeof(r3v_tdstUniforms), g.stProps.limits.minUniformBufferOffsetAlignment,
-                            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "des constantes");
+                            VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "constant");
     if (ulUni == UINT64_MAX)
         return;
     r3v_vFillUniforms((r3v_tdstUniforms *)(f->stUniform.p_ucMapped + ulUni), l);
@@ -1673,16 +1673,16 @@ static void r3v_vStatsTick(void)
                 if (a4_p[k]->ulPeak > a4_ulPeak[k])
                     a4_ulPeak[k] = a4_p[k]->ulPeak;
         }
-        fprintf(stderr, "[vulkan] mémoire : anneaux au plus haut sommets %llu Ko, index %llu Ko, constantes %llu Ko, "
-                "transit %llu Ko ; images %.1f Mo (au plus haut %.1f Mo)\n",
+        fprintf(stderr, "[vulkan] memory: highest rings vertices %llu KB, indices %llu KB, constants %llu KB, "
+                "staging %llu KB; images %.1f MB (highest %.1f MB)\n",
                 (unsigned long long)(a4_ulPeak[0] >> 10), (unsigned long long)(a4_ulPeak[1] >> 10),
                 (unsigned long long)(a4_ulPeak[2] >> 10), (unsigned long long)(a4_ulPeak[3] >> 10),
                 (double)g.ullImageBytes / 1048576.0, (double)g.ullImagePeak / 1048576.0);
     }
     if (g.dLastStatTime > 0.0) {
         double n = (double)(g.stStats.ullFrames - g.ullLastStatFrames);
-        fprintf(stderr, "[vulkan] image %llu : %.1f images/s, dorsal %.2f ms/image (dessins %.2f, présentation %.2f), "
-                "GPU %.2f ms/image, %.1f passes/image (%.1f effacées au chargement), %llu dessins, %llu pipelines (%.0f ms, au plus %.1f), %llu envois de texture\n",
+        fprintf(stderr, "[vulkan] frame %llu: %.1f fps, backend %.2f ms/frame (draws %.2f, present %.2f), "
+                "GPU %.2f ms/frame, %.1f passes/frame (%.1f cleared on load), %llu draws, %llu pipelines (%.0f ms, at most %.1f), %llu texture uploads\n",
                 (unsigned long long)g.stStats.ullFrames, n / (t - g.dLastStatTime),
                 1000.0 * (g.dSubmitTime + g.dPresentTime) / n, 1000.0 * g.dSubmitTime / n, 1000.0 * g.dPresentTime / n,
                 g.ullGpuFrames ? 1000.0 * g.dGpuTime / (double)g.ullGpuFrames : 0.0, (double)g.ullPasses / n,
@@ -1894,7 +1894,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL r3v_bDebug(VkDebugUtilsMessageSeverityFlag
 {
     (void)ulType; (void)p_vUser;
     if (g.ulDebugMessages++ < 200)
-        fprintf(stderr, "[vulkan:%s] %s\n", (eSev & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) ? "erreur" : "avert.",
+        fprintf(stderr, "[vulkan:%s] %s\n", (eSev & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) ? "error" : "warning",
                 p_stData->pMessage);
     return VK_FALSE;
 }
@@ -1947,12 +1947,12 @@ static int r3v_bCreateInstance(int bValidation, int *p_bSurface)
     }
     eRes = vkCreateInstance(&stInfo, NULL, &g.hInstance);
     if (eRes != VK_SUCCESS && bValidation) {
-        fprintf(stderr, "[vulkan] couches de validation indisponibles (%d) : sans validation\n", (int)eRes);
+        fprintf(stderr, "[vulkan] validation layers unavailable (%d): no validation\n", (int)eRes);
         stInfo.enabledLayerCount = 0;
         eRes = vkCreateInstance(&stInfo, NULL, &g.hInstance);
     }
     if (eRes != VK_SUCCESS) {
-        fprintf(stderr, "[vulkan] vkCreateInstance → %d\n", (int)eRes);
+        fprintf(stderr, "[vulkan] vkCreateInstance -> %d\n", (int)eRes);
         return 0;
     }
     if (bValidation) {
@@ -2000,7 +2000,7 @@ static int r3v_bCreateDevice(void)
         }
     }
     if (g.hPhys == VK_NULL_HANDLE) {
-        fprintf(stderr, "[vulkan] aucun périphérique graphique utilisable\n");
+        fprintf(stderr, "[vulkan] no usable graphics device\n");
         return 0;
     }
     vkGetPhysicalDeviceProperties(g.hPhys, &g.stProps);
@@ -2021,13 +2021,13 @@ static int r3v_bCreateDevice(void)
     stInfo.enabledExtensionCount = ulNbExt;
     stInfo.ppEnabledExtensionNames = a_szExt;
     if (vkCreateDevice(g.hPhys, &stInfo, NULL, &g.hDevice) != VK_SUCCESS) {
-        fprintf(stderr, "[vulkan] vkCreateDevice impossible\n");
+        fprintf(stderr, "[vulkan] vkCreateDevice failed\n");
         return 0;
     }
     vkGetDeviceQueue(g.hDevice, g.ulQueueFamily, 0, &g.hQueue);
     fprintf(stderr, "[vulkan] %s (API %u.%u.%u)%s\n", g.stProps.deviceName, VK_API_VERSION_MAJOR(g.stProps.apiVersion),
             VK_API_VERSION_MINOR(g.stProps.apiVersion), VK_API_VERSION_PATCH(g.stProps.apiVersion),
-            g.hSurface ? "" : ", hors écran");
+            g.hSurface ? "" : ", offscreen");
     return 1;
 }
 
@@ -2232,7 +2232,7 @@ int R3REN_Init(void *p_vHostWindow, uint32_t ulWidth, uint32_t ulHeight, int bFu
         if (R3HOST_VulkanCreateSurface(g.hInstance, &ullSurface))
             g.hSurface = (VkSurfaceKHR)ullSurface;
         else
-            fprintf(stderr, "[vulkan] surface de la fenêtre impossible : rendu hors écran\n");
+            fprintf(stderr, "[vulkan] cannot create the window surface: offscreen rendering\n");
     }
     if (!r3v_bCreateDevice() || !r3v_bCreateRenderPass() || !r3v_bCreateLayouts() || !r3v_bCreateFrames())
         return 0;
@@ -2271,7 +2271,7 @@ void R3REN_Shutdown(void)
     if (!g.bReady)
         return;
     if (g.bStatsOn)
-        fprintf(stderr, "[vulkan] fin : %llu images, %llu dessins, %llu primitives, %llu pipelines, %llu envois de texture\n",
+        fprintf(stderr, "[vulkan] end: %llu frames, %llu draws, %llu primitives, %llu pipelines, %llu texture uploads\n",
                 (unsigned long long)g.stStats.ullFrames, (unsigned long long)g.stStats.ullDraws,
                 (unsigned long long)g.stStats.ullPrimitives, (unsigned long long)g.stStats.ullPipelines,
                 (unsigned long long)g.stStats.ullTextureUploads);

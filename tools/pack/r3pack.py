@@ -6,6 +6,7 @@
             [--verifier]
             [--sans=base,niveaux,textures,films,reglages,ecrans]
   --sans=base complète un pack existant (pas de recopie du Mac) ; son pack.json est fusionné.
+  R3_LANG=fr|en : langue de cette aide et des messages (défaut : celle du système).
 
 SOURCES.json (chemins des copies ; seules les entrées utiles au profil sont requises) :
   {"mac": ".../Rayman 3/Data",                  dossier Data du Mac (GAMEDATABIN, drivers, Videos) : base du pack
@@ -63,6 +64,10 @@ EN: r3pack.py: assembles a Rayman 3 data pack for the native port, from the user
             [--verifier]
             [--sans=base,niveaux,textures,films,reglages,ecrans]
   --sans=base completes an existing pack (no recopy of the Mac); its pack.json is merged.
+  R3_LANG=fr|en: language of this help and of the messages (default: the system's).
+  Option names are in French: sortie = output folder, ordre = byte order (gros = big-endian, petit = little-endian),
+  jeu = level set, liens = links instead of copies, ecrans = loading screens, niveaux = levels, verifier = check,
+  sans = without; profiles: fidele = faithful, restaure = restored.
 
 SOURCES.json (paths of the copies; only the entries useful to the profile are required):
   {"mac": ".../Rayman 3/Data",                  Data folder of the Mac (GAMEDATABIN, drivers, Videos): base
@@ -78,21 +83,13 @@ converted to Mac layout by tools/pack/niveaux_hd.py (then to the chosen order); 
 are added to the replacements. Experimental: unreadable texts, no perso shadows (see docs/packs.md).
 
 Sources per element: docs/plan_ameliorations.md §4.1 (« Pack combiné »).
-  | element            | fidele         | restaure                        | remaster
-  |
-  | levels             | Mac            | Mac                             | Mac
-  |
-  | .spc settings      | —              | Xbox 2003                       | Xbox 2003
-  |
-  | textures           | Mac            | Mac + larger Xbox ones (177)    | Better Rayman 3 HD → HD → Xbox → Mac
-  |
-  | screens (vignettes)| Mac            | Mac                             | Mac (or Better Rayman 3 HD: --ecrans=br3hd)
-  |
-  | movies             | PC (.bik)      | Xbox 2003 (.xmv)                | HD (.bik) → Xbox 2003 → PC
-  |
-  | sounds             | Mac            | Mac                             | Mac (PS3 HD sounds: tool to come)
-  |
-
+  | element            | fidele         | restaure                        | remaster                                  |
+  | levels             | Mac            | Mac                             | Mac                                       |
+  | .spc settings      | —              | Xbox 2003                       | Xbox 2003                                 |
+  | textures           | Mac            | Mac + larger Xbox ones (177)    | Better Rayman 3 HD → HD → Xbox → Mac      |
+  | screens (vignettes)| Mac            | Mac                             | Mac (or Better Rayman 3 HD: --ecrans=br3hd)|
+  | movies             | PC (.bik)      | Xbox 2003 (.xmv)                | HD (.bik) → Xbox 2003 → PC                |
+  | sounds             | Mac            | Mac                             | Mac (PS3 HD sounds: tool to come)         |
 VITA PROFILE (docs/pack_vita.md): Mac levels in little-endian (console order, unless --ordre), Xbox .spc
 settings, Mac textures (in 16 bits, the console reads the textures with a transparency gradient from
 tex32.cnt: TexturesAlpha32), movies converted for SceAvPlayer by tools/video/convert_films.sh (H.264 Baseline
@@ -128,6 +125,7 @@ import niveaux as NV  # noqa: E402
 import niveaux_hd as NHD  # noqa: E402
 import sources as SRC  # noqa: E402
 import gfio  # noqa: E402
+from langue import aide, tr  # noqa: E402
 from PIL import Image  # noqa: E402
 
 PROFILS = ('fidele', 'restaure', 'remaster', 'vita')
@@ -151,7 +149,7 @@ EXCLUSIONS = {('hd', 'texts\\typoray3')}   # police de la HD : boutons de manett
 def opts():
     o = {}
     for a in sys.argv[1:]:
-        if not a.startswith('--'): sys.exit(f'argument inattendu : {a}\n\n' + __doc__)
+        if not a.startswith('--'): sys.exit(tr(f'argument inattendu : {a}', f'unexpected argument: {a}') + '\n\n' + aide(__doc__))
         k, _, v = a[2:].partition('=')
         o[k] = v if _ else '1'
     return o
@@ -163,7 +161,7 @@ class Pack:
         s.rapport = dict(profil=profil, ordre=ordre, jeu=jeu, sources=sources, elements={}, avertissements=[])
 
     def avert(s, m):
-        s.rapport['avertissements'].append(m); print('  ATTENTION :', m)
+        s.rapport['avertissements'].append(m); print(tr('  ATTENTION :', '  WARNING:'), m)
 
     def copier(s, src, dst):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -188,7 +186,8 @@ class Pack:
                 if parts[0] == 'Mac Strings' or parts[0].startswith('Icon'): continue   # « Icon\r » : icône Mac | EN: "Icon\r": Mac icon
                 s.copier(os.path.join(racine, f), os.path.join(s.out, r)); n += 1
         s.rapport['elements']['base'] = dict(source='mac', fichiers=n, mode='liens' if s.liens else 'copie')
-        print(f'base Mac : {n} fichiers')
+        print(tr(f'base Mac : {n} fichiers',
+                 f'Mac base: {n} files'))
 
     # -- niveaux dans l'ordre choisi --
     # EN: -- levels in the chosen order --
@@ -197,12 +196,15 @@ class Pack:
         source = 'mac'
         if s.jeu == 'hd':
             hd = s.S.get('hd_niveaux')
-            if not hd: sys.exit('--jeu=hd : source « hd_niveaux » (dossier GAMEDATABIN de Rayman 3 HD) manquante')
+            if not hd: sys.exit(tr('--jeu=hd : source « hd_niveaux » (dossier GAMEDATABIN de Rayman 3 HD) manquante',
+                                   '--jeu=hd: "hd_niveaux" source (GAMEDATABIN folder of Rayman 3 HD) missing'))
             etape = os.path.join(s.out, '.niveaux_hd_mac')       # disposition Mac gros-boutiste, retirée à la fin | EN: big-endian Mac layout, removed at the end
-            print('jeu de niveaux HD : conversion en disposition Mac…')
+            print(tr('jeu de niveaux HD : conversion en disposition Mac…',
+                     'HD level set: converting to the Mac layout...'))
             res_hd = NHD.convertir(hd, etape, liste, jobs, bool(verifier))
             echecs = [n for n, v in res_hd.items() if v.startswith('ÉCHEC') or (verifier and 'erreurs 0' not in v)]
-            for n in echecs: s.avert(f'niveau HD {n} : {res_hd[n]}')
+            for n in echecs: s.avert(tr(f'niveau HD {n} : {res_hd[n]}',
+                                        f'HD level {n}: {res_hd[n]}'))
             s.rapport['elements']['niveaux_hd'] = res_hd
             gdb = etape; source = 'hd'
             if s.ordre in ('source', 'gros'):                       # déjà gros-boutiste, disposition Mac | EN: already big-endian, Mac layout
@@ -226,8 +228,10 @@ class Pack:
             for f in cf.as_completed(fut):
                 n = fut[f]
                 try: f.result(); res[n] = 'écrit'
-                except Exception as x: res[n] = f'ÉCHEC : {x}'; s.avert(f'niveau {n} : {x}')
-                print(f'  niveau {n} : {res[n]} ({len(res)}/{len(liste)}, {time.time() - t0:.0f} s)')
+                except Exception as x: res[n] = f'ÉCHEC : {x}'; s.avert(tr(f'niveau {n} : {x}',
+                                                                           f'level {n}: {x}'))
+                print(tr(f'  niveau {n} : {res[n]} ({len(res)}/{len(liste)}, {time.time() - t0:.0f} s)',
+                         f'  level {n}: {res[n].replace("écrit", "written").replace("ÉCHEC :", "FAILED:")} ({len(res)}/{len(liste)}, {time.time() - t0:.0f} s)'))
         ver = {}
         if verifier:
             import tempfile
@@ -236,8 +240,10 @@ class Pack:
                 with tempfile.TemporaryDirectory(dir=NV.CACHE) as tmp:
                     ver[n] = NV.verifier(gdb, n, e, tmp); NV.nettoyer_caches(tmp)
                 ok = ver[n].get('a_image_native_identique', True) and ver[n]['b_aller_retour_identique'] and 'erreurs 0' in ver[n]['c_verification']
-                print(f'  vérification {n} : {"OK" if ok else "ÉCHEC"} {ver[n]}')
-                if not ok: s.avert(f'vérification du niveau {n} en échec')
+                print(tr(f'  vérification {n} : {"OK" if ok else "ÉCHEC"} {ver[n]}',
+                         f'  check {n}: {"OK" if ok else "FAILED"} {ver[n]}'))
+                if not ok: s.avert(tr(f'vérification du niveau {n} en échec',
+                                      f'check of level {n} failed'))
         s.rapport['elements']['niveaux'] = dict(source=source, ordre=s.ordre, variante='mac (1024)' if e == '>' else 'pc (260)',
                                                  niveaux=res, verification=ver)
         if source == 'hd': shutil.rmtree(gdb, ignore_errors=True)
@@ -246,7 +252,8 @@ class Pack:
     # EN: -- per-level settings (Xbox .spc) --
     def reglages(s):
         x = s.S.get('xbox')
-        if not x: s.avert('pas de source « xbox » : réglages .spc absents'); return
+        if not x: s.avert(tr('pas de source « xbox » : réglages .spc absents',
+                             'no "xbox" source: .spc settings missing')); return
         gx = SRC.trouver(x, 'gamedatabin'); n = 0
         for d in sorted(os.listdir(gx)):
             p = os.path.join(gx, d)
@@ -255,7 +262,8 @@ class Pack:
                 dd = SRC.trouver(os.path.join(s.out, 'GAMEDATABIN'), d) or os.path.join(s.out, 'GAMEDATABIN', d.lower())
                 s.copier(os.path.join(p, f), os.path.join(dd, f.lower())); n += 1
         s.rapport['elements']['reglages'] = dict(source='xbox', fichiers=n, usage='XboxGrading=1, XboxGlow=1 (XboxDataDir vide)')
-        print(f'réglages .spc : {n}')
+        print(tr(f'réglages .spc : {n}',
+                 f'.spc settings: {n}'))
 
     # -- réglages du portage activés par le pack (port/win32_config.c : reglages_pack.ini, lu après ceux de l'utilisateur)
     # EN: -- port settings enabled by the pack (port/win32_config.c: reglages_pack.ini, read after the user's)
@@ -263,14 +271,19 @@ class Pack:
         cles = dict(XboxGrading=1, XboxGlow=1, XboxScreenFx=1, XboxLensDrops=1, XboxMirrorBlur=1)
         if s.profil == 'vita': cles['TexturesAlpha32'] = 1
         if 'reglages' not in s.rapport['elements']:
-            cles.pop('XboxGrading'); s.avert('pas de .spc : XboxGrading non activé (XboxGlow garde ses défauts)')
-        texte = ('; Réglages activés par le pack (profil %s) : le portage les lit quand le fichier de l\'utilisateur\r\n'
-                 '; (Preferences/Rayman3Port.ini) ne donne pas la clé, et les reprend en le créant. XboxDataDir vide :\r\n'
-                 '; les .spc du pack (GAMEDATABIN/<niveau>/).\r\n[Rayman3]\r\n' % s.profil)
+            cles.pop('XboxGrading'); s.avert(tr('pas de .spc : XboxGrading non activé (XboxGlow garde ses défauts)',
+                                                'no .spc: XboxGrading not enabled (XboxGlow keeps its defaults)'))
+        texte = tr('; Réglages activés par le pack (profil %s) : le portage les lit quand le fichier de l\'utilisateur\r\n'
+                   '; (Preferences/Rayman3Port.ini) ne donne pas la clé, et les reprend en le créant. XboxDataDir vide :\r\n'
+                   '; les .spc du pack (GAMEDATABIN/<niveau>/).\r\n[Rayman3]\r\n',
+                   '; Settings enabled by the pack (%s profile): the port reads them when the user\'s file\r\n'
+                   '; (Preferences/Rayman3Port.ini) does not give the key, and copies them when creating it. Empty XboxDataDir:\r\n'
+                   '; the .spc files of the pack (GAMEDATABIN/<level>/).\r\n[Rayman3]\r\n') % s.profil
         texte += ''.join(f'{k}={v}\r\n' for k, v in cles.items())
         with open(os.path.join(s.out, 'reglages_pack.ini'), 'w', encoding='utf-8', newline='') as f: f.write(texte)
         s.rapport['elements']['ini'] = dict(fichier='reglages_pack.ini', cles=cles)
-        print('réglages du pack : ' + ', '.join(cles))
+        print(tr('réglages du pack : ',
+                 'pack settings: ') + ', '.join(cles))
 
     # -- textures remplaçantes --
     # EN: -- replacement textures --
@@ -282,7 +295,8 @@ class Pack:
         gallery,
         a few level textures), taken from the HD DDS."""
         if s.jeu != 'hd': return
-        if not s.S.get('hd_textures'): s.avert('--jeu=hd sans « hd_textures » : textures propres à la HD absentes'); return
+        if not s.S.get('hd_textures'): s.avert(tr('--jeu=hd sans « hd_textures » : textures propres à la HD absentes',
+                                                  '--jeu=hd without "hd_textures": textures specific to the HD version missing')); return
         import struct as _st
         mac = SRC.mac(s.S['mac']); hd = SRC.hd(s.S['hd_textures'])
         noms = set()
@@ -294,28 +308,35 @@ class Pack:
         manq = sorted(k for k in noms if k not in mac)
         dst = os.path.join(s.out, 'remplacements', 'tex32'); ok = []
         for k in manq:
-            if k not in hd: s.avert(f'texture HD {k} introuvable dans les DDS'); continue
+            if k not in hd: s.avert(tr(f'texture HD {k} introuvable dans les DDS',
+                                       f'HD texture {k} not found in the DDS files')); continue
             im = hd[k].image(); bpp = 4 if gfio.a_alpha(im) else 3
             if bpp == 4: im = gfio.remplir_transparent(im)
             p = os.path.join(dst, *k.split('\\')) + '.gf'; os.makedirs(os.path.dirname(p), exist_ok=True)
             open(p, 'wb').write(gfio.ecrire(im, bpp)); ok.append(k)
         s.rapport['elements']['textures_hd_propres'] = ok
-        print(f'textures propres à la HD : {len(ok)} / {len(manq)}')
+        print(tr(f'textures propres à la HD : {len(ok)} / {len(manq)}',
+                 f'textures specific to the HD version: {len(ok)} / {len(manq)}'))
 
     def textures(s):
         if s.profil in ('fidele', 'vita'): return
-        print('inventaire des textures…')
+        print(tr('inventaire des textures…',
+                 'listing the textures...'))
         mac = SRC.mac(s.S['mac'])
         cands = []
         if s.profil == 'remaster':
             if s.S.get('br3hd'): cands.append(SRC.br3hd(s.S['br3hd']))
-            else: s.avert('pas de source « br3hd »')
+            else: s.avert(tr('pas de source « br3hd »',
+                             'no "br3hd" source'))
             if s.S.get('hd_textures'): cands.append(SRC.hd(s.S['hd_textures']))
-            else: s.avert('pas de source « hd_textures »')
+            else: s.avert(tr('pas de source « hd_textures »',
+                             'no "hd_textures" source'))
         if s.S.get('xbox'): cands.append(SRC.xbox(s.S['xbox']))
-        else: s.avert('pas de source « xbox »')
+        else: s.avert(tr('pas de source « xbox »',
+                         'no "xbox" source'))
         pc = SRC.pc(s.S['pc']) if s.S.get('pc') else {}
-        if s.profil == 'remaster' and not pc: s.avert('pas de source « pc » : textures propres au Mac non détectées')
+        if s.profil == 'remaster' and not pc: s.avert(tr('pas de source « pc » : textures propres au Mac non détectées',
+                                                         'no "pc" source: textures specific to the Mac not detected'))
         def propre_au_mac(k, ref):                   # le Mac diffère du PC : Better Rayman 3 HD reprend le PC | EN: the Mac differs from the PC: Better Rayman 3 HD takes up the PC
             p = pc.get(k)
             if p is None: return False
@@ -357,19 +378,22 @@ class Pack:
             prov[k] = dict(source=choix.source, taille=f'{im.width}x{im.height}', mac=f'{m.w}x{m.h}', retournee=flip,
                            ecart_moyen=round(ecart, 2))
             stats[choix.source] = stats.get(choix.source, 0) + 1
-            if len(prov) % 100 == 0: print(f'  {len(prov)} textures…')
-        if rejets: print(f'  sources écartées (autre dessin ou erreur) pour {len(rejets)} textures')
+            if len(prov) % 100 == 0: print(f'  {len(prov)} textures...')
+        if rejets: print(tr(f'  sources écartées (autre dessin ou erreur) pour {len(rejets)} textures',
+                            f'  sources rejected (different drawing or error) for {len(rejets)} textures'))
         s.rapport['elements']['textures'] = dict(par_source=stats, total=len(prov), detail=prov, rejets=rejets,
                                                   seuil_ecart=SEUIL_ECART, seuil_mac_pc=SEUIL_MAC_PC, exclusions=sorted(f'{a}:{b}' for a, b in EXCLUSIONS),
                                                   note='lues par le crochet de textures du portage (à écrire, plan §5.3)')
-        print(f'textures remplaçantes : {stats}')
+        print(tr(f'textures remplaçantes : {stats}',
+                 f'replacement textures: {stats}'))
 
     # -- écrans de chargement --
     # EN: -- loading screens --
     def ecrans(s, choix):
         if choix != 'br3hd': return
         src = SRC.trouver(s.S.get('br3hd', ''), 'Gamedatabin/vignette.cnt')
-        if not src: s.avert('écrans br3hd : vignette.cnt introuvable'); return
+        if not src: s.avert(tr('écrans br3hd : vignette.cnt introuvable',
+                               'br3hd screens: vignette.cnt not found')); return
         n = 0
         for racine, _, fs in os.walk(src):
             for f in fs:
@@ -377,7 +401,8 @@ class Pack:
                     r = os.path.relpath(os.path.join(racine, f), src)
                     s.copier(os.path.join(racine, f), os.path.join(s.out, 'remplacements', 'vignette', r)); n += 1
         s.rapport['elements']['ecrans'] = dict(source='br3hd', fichiers=n, note='images redessinées en 16:9 (pas l\'original agrandi)')
-        print(f'écrans de chargement br3hd : {n}')
+        print(tr(f'écrans de chargement br3hd : {n}',
+                 f'br3hd loading screens: {n}'))
 
     # -- films --
     # EN: -- movies --
@@ -395,7 +420,7 @@ class Pack:
         dst = os.path.join(s.out, 'films')
         script = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'video', 'convert_films.sh')
         r = subprocess.run(['sh', script, dst, hd or '', pc or '', mac, xb or ''], capture_output=True, text=True)
-        if r.returncode != 0: s.avert('convert_films.sh : ' + (r.stderr.strip().splitlines() or ['échec'])[-1])
+        if r.returncode != 0: s.avert('convert_films.sh : ' + (r.stderr.strip().splitlines() or [tr('échec', 'failed')])[-1])
         srcs = [('hd', SRC.films(hd, {'.bik'})), ('xbox', SRC.films(xb, {'.xmv'})), ('pc', SRC.films(pc, {'.bik'})),
                 ('mac', SRC.films(mac, {'.mov'}))]
         prov = {}
@@ -410,7 +435,7 @@ class Pack:
             prov = s.films_vita()
             s._retirer_videos(prov)
             s.rapport['elements']['films'] = dict(detail=prov, format='H.264 Baseline 3.1 + Ogg Vorbis (SceAvPlayer)')
-            print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
+            print(tr('films :', 'movies:') + f' {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
             return
         pc = SRC.films(SRC.trouver(s.S.get('pc', ''), 'videos') if s.S.get('pc') else None, {'.bik'})
         xb = SRC.films(SRC.trouver(s.S.get('xbox', ''), 'videos') if s.S.get('xbox') else None, {'.xmv'})
@@ -425,11 +450,12 @@ class Pack:
                 if n in d:
                     ext = os.path.splitext(d[n])[1].lower()
                     s.copier(d[n], os.path.join(s.out, 'films', n + ext)); prov[n] = src; break
-        if not prov: s.avert('aucun film trouvé (sources pc, xbox, hd_films)')
+        if not prov: s.avert(tr('aucun film trouvé (sources pc, xbox, hd_films)',
+                                'no movie found (pc, xbox, hd_films sources)'))
         retires = s._retirer_videos(prov)
         s.rapport['elements']['films'] = dict(detail=prov, retires_de_Videos=sorted(retires),
                                               note='un film vient entier d\'une source (montages différents)')
-        print(f'films : {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
+        print(tr('films :', 'movies:') + f' {len(prov)} ({ {v: list(prov.values()).count(v) for v in set(prov.values())} })')
 
     def _retirer_videos(s, prov):
         # Videos/ (copie du Mac) : les films remplacés sont retirés (image .mov/.mp4 et pistes de son .mp3 de data/) ;
@@ -446,23 +472,27 @@ class Pack:
                     b, e = os.path.splitext(f.lower())
                     if e in ('.mov', '.mp4') and b in prov or e == '.mp3' and b.rsplit('_', 1)[0] in prov:
                         os.remove(os.path.join(racine, f)); retires.append(os.path.relpath(os.path.join(racine, f), vid))
-        print(f'Videos/ : {len(retires)} fichiers Mac remplacés retirés')
+        print(tr(f'Videos/ : {len(retires)} fichiers Mac remplacés retirés',
+                 f'Videos/: {len(retires)} replaced Mac files removed'))
         return retires
 
 
 def main():
     o = opts()
     for k in ('sources', 'profil', 'sortie'):
-        if k not in o: sys.exit(__doc__)
-    if o['profil'] not in PROFILS: sys.exit(f'profil inconnu : {o["profil"]} ({", ".join(PROFILS)})')
+        if k not in o: sys.exit(aide(__doc__))
+    if o['profil'] not in PROFILS: sys.exit(tr(f'profil inconnu : {o["profil"]} ({", ".join(PROFILS)})',
+                                               f'unknown profile: {o["profil"]} ({", ".join(PROFILS)})'))
     ordre = o.get('ordre', 'petit' if o['profil'] == 'vita' else 'source')
     if ordre not in ('gros', 'petit', 'source'): sys.exit('--ordre=gros|petit|source')
     sources = json.load(open(o['sources']))
-    if 'mac' not in sources: sys.exit('la source « mac » (dossier Data du Mac) est la base du pack')
+    if 'mac' not in sources: sys.exit(tr('la source « mac » (dossier Data du Mac) est la base du pack',
+                                         'the "mac" source (Data folder of the Mac version) is the base of the pack'))
     sortie = os.path.abspath(o['sortie'])
     racine_depot = os.path.dirname(os.path.dirname(HERE))
     if sortie.startswith(racine_depot + os.sep) and not sortie.startswith(os.path.join(racine_depot, 'build') + os.sep):
-        sys.exit('la sortie ne doit pas être dans le dépôt (données d\'Ubisoft) ; build/ est toléré')
+        sys.exit(tr('la sortie ne doit pas être dans le dépôt (données d\'Ubisoft) ; build/ est toléré',
+                    'the output must not be in the repository (Ubisoft data); build/ is allowed'))
     sans = set(o.get('sans', '').split(',')) - {''}
     jeu = o.get('jeu', 'mac')
     if jeu not in ('mac', 'hd'): sys.exit('--jeu=mac|hd')
@@ -470,28 +500,34 @@ def main():
     t0 = time.time()
     ancien = os.path.join(sortie, 'pack.json')
     if 'base' in sans:
-        if not os.path.exists(ancien): sys.exit('--sans=base : pas de pack.json dans la sortie (pack à compléter)')
+        if not os.path.exists(ancien): sys.exit(tr('--sans=base : pas de pack.json dans la sortie (pack à compléter)',
+                                                   '--sans=base: no pack.json in the output (pack to complete)'))
         a = json.load(open(ancien))
-        if a.get('profil') != o['profil']: P.avert(f'pack existant de profil {a.get("profil")}, complété en {o["profil"]}')
+        if a.get('profil') != o['profil']: P.avert(tr(f'pack existant de profil {a.get("profil")}, complété en {o["profil"]}',
+                                                      f'existing pack of profile {a.get("profil")}, completed as {o["profil"]}'))
         P.rapport['elements'] = a.get('elements', {}); P.rapport['avertissements'] = a.get('avertissements', [])
     else:
         P.base()
     if 'niveaux' not in sans:
-        if 'niveaux' in o and ordre != 'source': P.avert('--niveaux : seuls ces niveaux sont écrits, le pack est incomplet (essai)')
+        if 'niveaux' in o and ordre != 'source': P.avert(tr('--niveaux : seuls ces niveaux sont écrits, le pack est incomplet (essai)',
+                                                            '--niveaux: only these levels are written, the pack is incomplete (test)'))
         P.niveaux(o['niveaux'].split(',') if 'niveaux' in o else None, int(o.get('jobs', 4)),
                   o.get('verifier'))
     if o['profil'] != 'fidele' and 'reglages' not in sans: P.reglages()
     if 'textures' not in sans: P.textures(); P.textures_hd()
     if 'ecrans' not in sans:
         if o['profil'] == 'vita' and o.get('ecrans', 'mac') != 'mac':
-            P.avert('écrans remplaçants : pas encore lus par le jeu (remplacements/vignette), écrans du Mac gardés')
+            P.avert(tr('écrans remplaçants : pas encore lus par le jeu (remplacements/vignette), écrans du Mac gardés',
+                       'replacement screens: not read by the game yet (remplacements/vignette), Mac screens kept'))
         else: P.ecrans(o.get('ecrans', 'mac'))
     if 'films' not in sans: P.films()
     if o['profil'] != 'fidele' and 'ini' not in sans: P.ini()
-    if o['profil'] == 'remaster': P.avert('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)')
+    if o['profil'] == 'remaster': P.avert(tr('sons HD (PS3) pas encore importés : sons du Mac (docs/son_hd.md §6)',
+                                             'HD sounds (PS3) not imported yet: Mac sounds (docs/son_hd.md §6)'))
     P.rapport['duree_s'] = round(time.time() - t0)
     json.dump(P.rapport, open(os.path.join(sortie, 'pack.json'), 'w'), indent=1, ensure_ascii=False)
-    print(f'pack {o["profil"]} écrit dans {sortie} ({P.rapport["duree_s"]} s) ; rapport : pack.json')
+    print(tr(f'pack {o["profil"]} écrit dans {sortie} ({P.rapport["duree_s"]} s) ; rapport : pack.json',
+             f'{o["profil"]} pack written to {sortie} ({P.rapport["duree_s"]} s); report: pack.json'))
 
 
 if __name__ == '__main__':

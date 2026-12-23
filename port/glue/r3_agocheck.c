@@ -112,7 +112,7 @@ void R3N_fn_vAgoMemNoteShrink(void)
 {
     R3N_g_ulNbShrinks++;
     if (R3N_g_lAgoCheck > 0)
-        printf("[agocheck] compactage n°%lu du tas, trame %u (%u blocs)\n", R3N_g_ulNbShrinks,
+        printf("[agocheck] heap compaction #%lu, frame %u (%u blocks)\n", R3N_g_ulNbShrinks,
                GAM_g_stEngineStructure.ulTrameNumber, AGO2_g_ulNbMemBlocks);
 }
 static int R3N_g_bAgoReported;
@@ -160,20 +160,20 @@ R3N_NOASAN static void R3N_fn_vDescribeBlock(char *szOut, size_t ulLen, ubiU32 u
 
             if (p_ucData >= AGO2_g_a_ucMemHeap && p_ucData + sizeof(*p_stObject) <= AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize
                 && dladdr(p_stObject->p_stVTable, &stInfo) && stInfo.dli_sname != NULL)
-                snprintf(szOut, ulLen, "AGO3 emplacement %u, table %s", i, stInfo.dli_sname);
+                snprintf(szOut, ulLen, "AGO3 slot %u, table %s", i, stInfo.dli_sname);
             else
-                snprintf(szOut, ulLen, "AGO3 emplacement %u, table %p", i, (void *)p_stObject->p_stVTable);
+                snprintf(szOut, ulLen, "AGO3 slot %u, table %p", i, (void *)p_stObject->p_stVTable);
             return;
         }
     }
     for (i = 0; i < AGO2_g_ulNbParts && i < 310; i++) {
         if (AGO2_g_a_stParts[i].ulMemHandle == ulHandle && ulHandle != 0) {
-            snprintf(szOut, ulLen, "AGO2 groupe %u, type %u, %d particules", i, AGO2_g_a_stParts[i].ulType,
+            snprintf(szOut, ulLen, "AGO2 group %u, type %u, %d particles", i, AGO2_g_a_stParts[i].ulType,
                      (int)AGO2_g_a_stParts[i].lNbParticles);
             return;
         }
     }
-    snprintf(szOut, ulLen, "propriétaire inconnu (bloc d'étincelles AGO3 ou poignée perdue)");
+    snprintf(szOut, ulLen, "unknown owner (AGO3 spark block or lost handle)");
 }
 
 static int R3N_fn_lCompareBlocks(const void *p_vA, const void *p_vB)
@@ -188,25 +188,25 @@ R3N_NOASAN static void R3N_fn_vReport(const char *szWhere, const char *szWhat, A
     char szDesc[160];
 
     R3N_g_bAgoReported = 1;
-    printf("[agocheck] INCOHÉRENCE %s, trame %u (passage %lu) : %s\n", szWhere,
+    printf("[agocheck] INCONSISTENCY %s, frame %u (pass %lu): %s\n", szWhere,
            GAM_g_stEngineStructure.ulTrameNumber, R3N_g_ulAgoPasses, szWhat);
     if (p_stBad != NULL) {
         ubiU8 *p_ucBlock = p_stBad->p_ucBlock;
         int bIn = p_ucBlock >= AGO2_g_a_ucMemHeap && p_ucBlock + 16 <= AGO2_g_a_ucMemHeap + AGO2_C_ulMemHeapSize;
 
         R3N_fn_vDescribeBlock(szDesc, sizeof(szDesc), p_stBad->ulHandle, bIn ? p_ucBlock + 16 : NULL);
-        printf("[agocheck]   bloc n°%ld poignée %u taille %u adresse %p (tas +0x%lx) : %s\n",
+        printf("[agocheck]   block #%ld handle %u size %u address %p (heap +0x%lx): %s\n",
                (long)(p_stBad - AGO2_g_a_stMemBlocks), p_stBad->ulHandle, p_stBad->ulSize, (void *)p_ucBlock,
                (long)(p_ucBlock - AGO2_g_a_ucMemHeap), szDesc);
         if (bIn)
-            printf("[agocheck]   en-tête : %08x %08x %08x %08x\n", ((ubiU32 *)p_ucBlock)[0], ((ubiU32 *)p_ucBlock)[1],
+            printf("[agocheck]   header: %08x %08x %08x %08x\n", ((ubiU32 *)p_ucBlock)[0], ((ubiU32 *)p_ucBlock)[1],
                    ((ubiU32 *)p_ucBlock)[2], ((ubiU32 *)p_ucBlock)[3]);
     }
     if (p_stPrev != NULL) {
         ubiU32 k = p_stPrev->ulHandle % R3N_C_ulNbSizes;
 
         R3N_fn_vDescribeBlock(szDesc, sizeof(szDesc), p_stPrev->ulHandle, p_stPrev->p_ucBlock + 16);
-        printf("[agocheck]   bloc précédent en mémoire : poignée %u taille %u (demandé %u) tas +0x%lx : %s\n",
+        printf("[agocheck]   previous block in memory: handle %u size %u (requested %u) heap +0x%lx: %s\n",
                p_stPrev->ulHandle, p_stPrev->ulSize,
                R3N_g_a_stAgoSizes[k].ulHandle == p_stPrev->ulHandle ? R3N_g_a_stAgoSizes[k].ulSize : 0,
                (long)(p_stPrev->p_ucBlock - AGO2_g_a_ucMemHeap), szDesc);
@@ -239,8 +239,8 @@ R3N_NOASAN void R3N_fn_vAgoMemNoteFree(ubiU32 ulHandle, void *p_vCaller)
             return;
         if (dladdr(p_vCaller, &stCaller) && stCaller.dli_sname != NULL && strcmp(stCaller.dli_sname, "AGO3_vInit") == 0)
             return;   /* remise à zéro du module (changement de niveau) | EN: module reset (level change) */
-        printf("[agocheck] libération du bloc de l'objet AGO3 vivant %s (poignée %u, emplacement %u), trame %u, "
-               "par %s+0x%lx\n",
+        printf("[agocheck] freeing the block of live AGO3 object %s (handle %u, slot %u), frame %u, "
+               "by %s+0x%lx\n",
                dladdr(p_stObject->p_stVTable, &stClass) && stClass.dli_sname ? stClass.dli_sname : "?", ulHandle, i,
                GAM_g_stEngineStructure.ulTrameNumber,
                dladdr(p_vCaller, &stCaller) && stCaller.dli_sname ? stCaller.dli_sname : "?",
@@ -292,7 +292,7 @@ static void R3N_fn_vAgoTestFist(void)
         if (p_vMaterial == NULL)
             return;
         lStep = 0;
-        printf("[agotest] fumée de poing côté 1 + 80 ScoreDisplay, trame %u\n", GAM_g_stEngineStructure.ulTrameNumber);
+        printf("[agotest] fist smoke side 1 + 80 ScoreDisplay, frame %u\n", GAM_g_stEngineStructure.ulTrameNumber);
     }
     if (lStep >= 70)
         return;
@@ -305,7 +305,7 @@ static void R3N_fn_vAgoTestFist(void)
             AGO3_vAddPart(27, &stPos, &stFade, p_vMaterial, 10.0f, NULL, NULL, NULL, 0.0f);
     lStep++;
     if (lStep == 70)
-        printf("[agotest] 70 sprites de fumée ajoutés, trame %u\n", GAM_g_stEngineStructure.ulTrameNumber);
+        printf("[agotest] 70 smoke sprites added, frame %u\n", GAM_g_stEngineStructure.ulTrameNumber);
 }
 
 /* appelé par AGO_vProcessAllParts (natif) avant et après chaque étape
@@ -321,7 +321,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
         const char *s = getenv("R3_AGO_CHECK");
         R3N_g_lAgoCheck = s != NULL && *s != '0';
         if (R3N_g_lAgoCheck)
-            printf("[agocheck] vérification du tas AGO2_MEM à chaque étape d'AGO_vProcessAllParts\n");
+            printf("[agocheck] checking the AGO2_MEM heap at each step of AGO_vProcessAllParts\n");
     }
     if (szWhere[0] == 'a' && szWhere[1] == 'v')   /* « avant AGO2_vProcessAllParts » : une fois par trame
                                                    * EN: "before AGO2_vProcessAllParts": once per frame */
@@ -350,17 +350,17 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
         if (p_ucBlock < AGO2_g_a_ucMemHeap || p_ucBlock >= p_ucHeapEnd || ((uintptr_t)p_ucBlock & 15) != 0
             || p_stBlock->ulSize < 16 || (p_stBlock->ulSize & 15) != 0 || p_stBlock->ulSize > AGO2_C_ulMemHeapSize
             || p_ucBlock + p_stBlock->ulSize > p_ucHeapEnd) {
-            snprintf(szWhat, sizeof(szWhat), "descripteur faux (adresse %p, taille %u)", (void *)p_ucBlock,
+            snprintf(szWhat, sizeof(szWhat), "bad descriptor (address %p, size %u)", (void *)p_ucBlock,
                      p_stBlock->ulSize);
             R3N_fn_vReport(szWhere, szWhat, p_stBlock, NULL);
             return;
         }
         if (p_stPrev != NULL && p_stPrev->p_ucBlock + p_stPrev->ulSize > p_ucBlock) {
-            R3N_fn_vReport(szWhere, "blocs qui se recouvrent", p_stBlock, p_stPrev);
+            R3N_fn_vReport(szWhere, "overlapping blocks", p_stBlock, p_stPrev);
             return;
         }
         if (((ubiU32 *)p_ucBlock)[0] != p_stBlock->ulHandle || ((ubiU32 *)p_ucBlock)[1] != p_stBlock->ulSize) {
-            R3N_fn_vReport(szWhere, "en-tête écrasé (débordement du bloc précédent ?)", p_stBlock, p_stPrev);
+            R3N_fn_vReport(szWhere, "header overwritten (overflow of the previous block?)", p_stBlock, p_stPrev);
             return;
         }
     }
@@ -370,7 +370,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
         if (p_stZone->p_ucStart < AGO2_g_a_ucMemHeap || p_stZone->p_ucEnd > p_ucHeapEnd
             || p_stZone->p_ucStart > p_stZone->p_ucEnd
             || (ubiU32)(p_stZone->p_ucEnd - p_stZone->p_ucStart) != p_stZone->ulSize) {
-            snprintf(szWhat, sizeof(szWhat), "zone libre %u fausse (%p à %p, %u octets)", i,
+            snprintf(szWhat, sizeof(szWhat), "bad free area %u (%p to %p, %u bytes)", i,
                      (void *)p_stZone->p_ucStart, (void *)p_stZone->p_ucEnd, p_stZone->ulSize);
             R3N_fn_vReport(szWhere, szWhat, NULL, NULL);
             return;
@@ -382,7 +382,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
                                     != (ubiU8 *)AGO3_g_p_vTurningFistSmoke; j++)
             ;
         if (j == ulNb) {
-            snprintf(szWhat, sizeof(szWhat), "AGO3_g_p_vTurningFistSmoke (%p, tas +0x%lx) ne désigne plus un bloc",
+            snprintf(szWhat, sizeof(szWhat), "AGO3_g_p_vTurningFistSmoke (%p, heap +0x%lx) no longer points to a block",
                      AGO3_g_p_vTurningFistSmoke, (long)((ubiU8 *)AGO3_g_p_vTurningFistSmoke - AGO2_g_a_ucMemHeap));
             R3N_fn_vReport(szWhere, szWhat, NULL, NULL);
             return;
@@ -396,7 +396,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
         for (j = 0; j < ulNb && AGO2_g_a_stMemBlocks[j].ulHandle != ulHandle; j++)
             ;
         if (j == ulNb) {
-            snprintf(szWhat, sizeof(szWhat), "poignée AGO3 %u (emplacement %u) sans bloc", ulHandle, i);
+            snprintf(szWhat, sizeof(szWhat), "AGO3 handle %u (slot %u) without a block", ulHandle, i);
             R3N_fn_vReport(szWhere, szWhat, NULL, NULL);
             return;
         }
@@ -413,7 +413,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
                 for (k = 0; k < ulNb; k++)   /* bloc qui précède en mémoire | EN: block preceding in memory */
                     if (a_p_stSorted[k] == p_stBlock && k > 0)
                         p_stPrev = a_p_stSorted[k - 1];
-                snprintf(szWhat, sizeof(szWhat), "table de méthodes AGO3 fausse (%p) emplacement %u ; avant : %s",
+                snprintf(szWhat, sizeof(szWhat), "bad AGO3 method table (%p) slot %u; before: %s",
                          (void *)p_stObject->p_stVTable, i,
                          R3N_g_a_stLastGood[i].ulHandle == ulHandle && dladdr(R3N_g_a_stLastGood[i].p_vVTable, &stInfo)
                                  && stInfo.dli_sname != NULL
@@ -421,7 +421,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
                              : "?");
                 R3N_fn_vReport(szWhere, szWhat, p_stBlock, p_stPrev);
                 for (k = 0; k < 16; k++)
-                    printf("%s%08x%s", k % 8 ? " " : (k ? "[agocheck]   objet +0x20 : " : "[agocheck]   objet +0x00 : "),
+                    printf("%s%08x%s", k % 8 ? " " : (k ? "[agocheck]   object +0x20: " : "[agocheck]   object +0x00: "),
                            p_ulWords[k], k % 8 == 7 ? "\n" : "");
                 fflush(stdout);
                 return;
@@ -439,7 +439,7 @@ R3N_NOASAN void R3N_fn_vAgoMemCheck(const char *szWhere)
                 for (k = 0; k < R3N_g_lNbGoodVtbl; k++)
                     if (R3N_g_a_p_vGoodVtbl[k] == R3N_g_a_stLastGood[i].p_vVTable)
                         a_lCount[k]++;
-        printf("[agocheck] trame %u : %u blocs, %u zones libres, %lu compactages ;", GAM_g_stEngineStructure.ulTrameNumber,
+        printf("[agocheck] frame %u: %u blocks, %u free areas, %lu compactions;", GAM_g_stEngineStructure.ulTrameNumber,
                ulNb, AGO2_g_ulNbFreeZones, R3N_g_ulNbShrinks);
         for (k = 0; k < R3N_g_lNbGoodVtbl; k++) {
             Dl_info stInfo;

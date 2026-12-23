@@ -475,7 +475,7 @@ static void r3s3_vThemeStartNext(void)
         r3s3_lThemeCur = r3s3_lThemeNext;
         r3s3_ulThemeCurGen = r3s3_ulThemeNextGen;
         if (r3s3_bStats())
-            fprintf(stderr, "[son sdl3] thème %08x : départ (relève)\n", n->ulEventId);
+            fprintf(stderr, "[sound sdl3] theme %08x: start (takes over)\n", n->ulEventId);
     }
     r3s3_lThemeNext = -1;
 }
@@ -799,7 +799,7 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
         return 0;
     }
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-        fprintf(stderr, "[son sdl3] audio indisponible : %s (mixage dans le vide)\n", SDL_GetError());
+        fprintf(stderr, "[sound sdl3] audio unavailable: %s (mixing without output)\n", SDL_GetError());
     } else {
         SDL_AudioSpec stSpec;
 
@@ -809,7 +809,7 @@ int R3SND_Init(const R3SND_InitParams *p_stParams)
         stSpec.freq = (int)r3s3_ulRate;
         r3s3_p_stStream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &stSpec, r3s3_vCallback, NULL);
         if (r3s3_p_stStream == NULL)
-            fprintf(stderr, "[son sdl3] périphérique non ouvert : %s (mixage dans le vide)\n", SDL_GetError());
+            fprintf(stderr, "[sound sdl3] device not opened: %s (mixing without output)\n", SDL_GetError());
         else
             SDL_ResumeAudioStreamDevice(r3s3_p_stStream);
     }
@@ -839,8 +839,8 @@ void R3SND_Shutdown(void)
     r3s3_vReleaseVoiceData();
     R3SB_vUnloadAll();
     if (r3s3_bStats())
-        fprintf(stderr, "[son sdl3] %llu voix jouées (%llu silencieuses), %llu refusées, %llu événements inconnus, "
-                        "%llu arrêts, %llu images mixées, %llu repères\n",
+        fprintf(stderr, "[sound sdl3] %llu voices played (%llu silent), %llu refused, %llu unknown events, "
+                        "%llu stops, %llu frames mixed, %llu markers\n",
                 (unsigned long long)r3s3_stStats.ullPlays, (unsigned long long)r3s3_stStats.ullSilent,
                 (unsigned long long)r3s3_stStats.ullRefused, (unsigned long long)r3s3_stStats.ullUnknown,
                 (unsigned long long)r3s3_stStats.ullStops, (unsigned long long)r3s3_stStats.ullFrames,
@@ -1121,8 +1121,8 @@ static void r3s3_vFeedThemes(void)
         if (bGot)
             r3s3_vFreePart(&stPart);
         if (r3s3_bStats())
-            fprintf(stderr, "[son sdl3] %.2f s : thème %08x, partie %u préparée%s\n", (double)SDL_GetTicks() / 1000.0,
-                    v->ulEventId, v->stTheme.ulParts, v->bThemeEnd ? " (fin du thème)" : "");
+            fprintf(stderr, "[sound sdl3] %.2f s: theme %08x, part %u prepared%s\n", (double)SDL_GetTicks() / 1000.0,
+                    v->ulEventId, v->stTheme.ulParts, v->bThemeEnd ? " (end of the theme)" : "");
     }
 }
 
@@ -1172,8 +1172,8 @@ static void r3s3_vThemeSetNew(r3s3_tdstVoice *v)
     } else
         c->bHandoverAtEnd = 1;
     if (r3s3_bStats())
-        fprintf(stderr, "[son sdl3] thème %08x en attente (%s du thème %08x)\n", v->ulEventId,
-                c->lTransition == 0 ? "fondu" : "fin de partie", c->ulEventId);
+        fprintf(stderr, "[sound sdl3] theme %08x waiting (%s of theme %08x)\n", v->ulEventId,
+                c->lTransition == 0 ? "fade" : "end of part", c->ulEventId);
 }
 
 R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
@@ -1215,8 +1215,8 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
                 r3s3_bThemeNext(&stTheme, p_stDesc->lSwitch, p_stDesc->xPitchCoef, &stNext);
         }
         if (r3s3_bStats())
-            fprintf(stderr, "[son sdl3] thème %08x : %s\n", p_stDesc->ulEventId,
-                    bTheme ? "parties enchaînées par le programme" : "programme sans partie (silence)");
+            fprintf(stderr, "[sound sdl3] theme %08x: %s\n", p_stDesc->ulEventId,
+                    bTheme ? "parts chained by the program" : "program without a part (silence)");
         if (!bTheme)
             stSnd.p_stWave = NULL;
     }
@@ -1305,8 +1305,8 @@ R3SND_Voice R3SND_Play(const R3SND_PlayDesc *p_stDesc)
                 stMic = c->stPosition;
             }
         }
-        printf("[son sdl3] 3D évt %08x drapeaux %#x audible %d micros %d distance %.1f atténuation %.1f..%.1f "
-               "plancher %.2f -> gains %.2f %.2f (objet %.1f %.1f %.1f, micro %.1f %.1f %.1f)\n", v->ulEventId,
+        printf("[sound sdl3] 3D evt %08x flags %#x audible %d mics %d distance %.1f rolloff %.1f..%.1f "
+               "floor %.2f -> gains %.2f %.2f (object %.1f %.1f %.1f, mic %.1f %.1f %.1f)\n", v->ulEventId,
                v->ucResFlags, s3->bAudible, (int)r3s3_lNbListeners, xNear, s3->xRollOffStart, s3->xRollOffEnd,
                s3->xRollOffMinGain, v->xPanL, v->xPanR, s3->stPosition.xX, s3->stPosition.xY, s3->stPosition.xZ,
                stMic.xX, stMic.xY, stMic.xZ);
@@ -1412,7 +1412,7 @@ static int r3s3_bThemeOutro(R3SND_Voice hVoice)
     r3s3_vUnlock();
     r3s3_vFreePart(&stOld);
     if (bOk && r3s3_bStats())
-        fprintf(stderr, "[son sdl3] thème %08x arrêté : partie de sortie %08x après la partie en cours\n",
+        fprintf(stderr, "[sound sdl3] theme %08x stopped: exit part %08x after the current part\n",
                 v->ulEventId, ulRes);
     return bOk;
 }
@@ -1449,8 +1449,8 @@ void R3SND_StopVoiceMode(R3SND_Voice hVoice, int32_t lMode)
     if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
         r3s3_stStats.ullStops++;
         if (v->bTheme && r3s3_bStats())
-            fprintf(stderr, "[son sdl3] thème %08x arrêté (%s) après %u parties\n", v->ulEventId,
-                    lMode == R3SND_STOP_SOFT ? "doux" : "immédiat", v->ulParts);
+            fprintf(stderr, "[sound sdl3] theme %08x stopped (%s) after %u parts\n", v->ulEventId,
+                    lMode == R3SND_STOP_SOFT ? "soft" : "immediate", v->ulParts);
         if (!v->bMixing)
             v->ucState = R3SND_VOICE_ENDED;
         else if (lMode == R3SND_STOP_SOFT) {
@@ -1484,7 +1484,7 @@ void R3SND_StopAll(void)
 
         if (v->ucState != R3SND_VOICE_ENDED || v->bMixing) {
             if (v->bTheme && r3s3_bStats())
-                fprintf(stderr, "[son sdl3] thème %08x arrêté (arrêt général) après %u parties\n", v->ulEventId,
+                fprintf(stderr, "[sound sdl3] theme %08x stopped (general stop) after %u parts\n", v->ulEventId,
                         v->ulParts);
             v->ucState = R3SND_VOICE_ENDED;
             if (v->bMixing && v->xFadeStep < 1.0f / (float)R3S3_C_lStopFade)
@@ -1502,7 +1502,7 @@ void R3SND_PauseVoice(R3SND_Voice hVoice, int bPause)
     v = r3s3_p_stFind(hVoice);
     if (v != NULL && v->ucState != R3SND_VOICE_ENDED) {
         if (v->bTheme && r3s3_bStats())
-            fprintf(stderr, "[son sdl3] thème %08x %s\n", v->ulEventId, bPause ? "en pause" : "repris");
+            fprintf(stderr, "[sound sdl3] theme %08x %s\n", v->ulEventId, bPause ? "paused" : "resumed");
         v->ucState = bPause ? R3SND_VOICE_PAUSED : R3SND_VOICE_PLAYING;
     }
     r3s3_vUnlock();
@@ -1601,7 +1601,7 @@ void R3SND_Update(void)
     if (r3s3_bThemeEndedLog) {
         r3s3_bThemeEndedLog = 0;
         if (r3s3_bStats())
-            fprintf(stderr, "[son sdl3] %.2f s : thème %08x fini (plus de partie), aucun thème en attente\n",
+            fprintf(stderr, "[sound sdl3] %.2f s: theme %08x finished (no more parts), no theme waiting\n",
                     (double)SDL_GetTicks() / 1000.0, r3s3_ulThemeEndedId);
     }
     r3s3_vUnlock();
@@ -1679,14 +1679,14 @@ R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels)
     if (r3s3_ulPcmDevice == 0) {
         if (!r3s3_bPcmAudioSub) {
             if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
-                fprintf(stderr, "[son sdl3] audio indisponible pour les vidéos : %s\n", SDL_GetError());
+                fprintf(stderr, "[sound sdl3] audio unavailable for the videos: %s\n", SDL_GetError());
                 return 0;
             }
             r3s3_bPcmAudioSub = 1;
         }
         r3s3_ulPcmDevice = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
         if (r3s3_ulPcmDevice == 0) {
-            fprintf(stderr, "[son sdl3] périphérique des vidéos non ouvert : %s\n", SDL_GetError());
+            fprintf(stderr, "[sound sdl3] video audio device not opened: %s\n", SDL_GetError());
             r3s3_vPcmDeviceRelease();
             return 0;
         }
@@ -1704,7 +1704,7 @@ R3SND_Stream R3SND_StreamOpen(uint32_t ulSampleRate, uint32_t ulChannels)
         return 0;
     }
     if (!SDL_BindAudioStream(r3s3_ulPcmDevice, r3s3_a_stPcm[i].p_stStream)) {
-        fprintf(stderr, "[son sdl3] flux PCM non lié : %s\n", SDL_GetError());
+        fprintf(stderr, "[sound sdl3] PCM stream not bound: %s\n", SDL_GetError());
         SDL_DestroyAudioStream(r3s3_a_stPcm[i].p_stStream);
         r3s3_a_stPcm[i].p_stStream = NULL;
         r3s3_vPcmDeviceRelease();

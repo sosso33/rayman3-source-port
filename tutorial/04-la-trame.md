@@ -99,22 +99,22 @@ head -16 $T/l04.log
 ## Vérifier
 
 ```
-[vulkan] Apple M3 (API 1.1.357), hors écran
+[vulkan] Apple M3 (API 1.1.357), offscreen
 [tuto] trame 0 niveau  mode 1
-[chargeur] données gros-boutistes (Mac) (ordre des octets détecté sur fix)
+[loader] big-endian (Mac) data (byte order detected on fix)
 level checksum doesn't match with fix checksum !!!
-[hud] t100 où Rayman (16.81 131.12 -2.91)
+[hud] t100 where Rayman (16.81 131.12 -2.91)
 [R3_LEVEL] menumap -> Intro_15 (trame 200)
 level checksum doesn't match with fix checksum !!!
-[hud] t100 où Rayman (-97.59 75.09 -7.97)
-[hud] t200 où Rayman (-97.59 75.09 -7.97)
-[hud] t300 où Rayman (-97.59 75.09 -7.97)
+[hud] t100 where Rayman (-97.59 75.09 -7.97)
+[hud] t200 where Rayman (-97.59 75.09 -7.97)
+[hud] t300 where Rayman (-97.59 75.09 -7.97)
 [tuto] trame 300 niveau Intro_15 mode 9
-[hud] t400 où Rayman (-97.59 75.09 -7.97)
-[hud] t500 où Rayman (-97.59 75.09 -7.97)
-[hud] t600 où Rayman (-97.59 75.09 -7.97)
+[hud] t400 where Rayman (-97.59 75.09 -7.97)
+[hud] t500 where Rayman (-97.59 75.09 -7.97)
+[hud] t600 where Rayman (-97.59 75.09 -7.97)
 [tuto] trame 600 niveau Intro_15 mode 9
-[hud] t700 où Rayman (-97.59 75.09 -7.97)
+[hud] t700 where Rayman (-97.59 75.09 -7.97)
 ```
 
 Lis-le ligne par ligne, c'est toute la leçon :

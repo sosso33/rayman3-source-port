@@ -61,7 +61,7 @@ void R3TP_vEachFrame(unsigned ulFrame)
                     break;
                 if (p_stObj->h_Dynam != NULL)
                     fn_v_TranslateOneCharacterWithMechanicsImmediateTeleportation(hSO, &stD);
-                printf("[R3_TELEPORT] image %u : %s -> (%.2f %.2f %.2f)\n", ulFrame, szN, x, y, z);
+                printf("[R3_TELEPORT] frame %u: %s -> (%.2f %.2f %.2f)\n", ulFrame, szN, x, y, z);
                 fflush(stdout);
                 break;
             }
@@ -86,9 +86,9 @@ void R3TP_vDriverInfo(unsigned ulFrame)
     printf("[R3_DRIVERINFO]");
     for (unsigned i = 0; i < sizeof GLI_DX8_g_stDriverInfo / 4; i++)
         printf(" %x", ((const ubiU32 *)&GLI_DX8_g_stDriverInfo)[i]);
-    printf("\n[R3_DRIVERINFO] miroir %d effets %x %x", (int)GLI_BIG_GLOBALS->lDrawMirrorMode,
+    printf("\n[R3_DRIVERINFO] mirror %d effects %x %x", (int)GLI_BIG_GLOBALS->lDrawMirrorMode,
            (unsigned)GLI_BIG_GLOBALS->ulSFXOptions, (unsigned)GLI_BIG_GLOBALS->ulSFXCaps);
-    printf("\n[R3_DRIVERINFO] surbrillance %.3f %.3f %.3f %.3f\n", GLI_g_a512_xOverLightCoef[1],
+    printf("\n[R3_DRIVERINFO] highlight %.3f %.3f %.3f %.3f\n", GLI_g_a512_xOverLightCoef[1],
            GLI_g_a512_xOverLightCoef[100], GLI_g_a512_xOverLightCoef[255], GLI_g_a512_xOverLightCoef[300]);
     fflush(stdout);
 }
@@ -100,7 +100,7 @@ static int r3tp_iCountMirrors(HIE_tdstSuperObject *hSO, int iDepth)
 {
     int n = (hSO->ulTypeOfLinkedObject & 0x250u) != 0;
     if (n)
-        printf("[R3_DRIVERINFO]     miroir type %x profondeur %d volume %p drapeaux %x\n", (unsigned)hSO->ulTypeOfLinkedObject,
+        printf("[R3_DRIVERINFO]     mirror type %x depth %d volume %p flags %x\n", (unsigned)hSO->ulTypeOfLinkedObject,
                iDepth, hSO->hVisualBoundingVolume, (unsigned)hSO->ulFlags);
     for (HIE_tdstSuperObject *c = hSO->hFirstElement; c != NULL; c = c->hNextBrother)
         n += r3tp_iCountMirrors(c, iDepth + 1);
@@ -113,8 +113,8 @@ void R3TP_vMirrors(unsigned ulFrame)
     if (s == NULL || (unsigned)atoi(s) != ulFrame || GAM_g_hSectorWorld == NULL)
         return;
     for (HIE_tdstSuperObject *h = GAM_g_hSectorWorld->hFirstElement; h != NULL; h = h->hNextBrother, i++) {
-        printf("[R3_DRIVERINFO] secteur %d masque %x\n", i, (unsigned)h->lDrawModeMask);
-        printf("[R3_DRIVERINFO]   %d miroirs\n", r3tp_iCountMirrors(h, 0));
+        printf("[R3_DRIVERINFO] sector %d mask %x\n", i, (unsigned)h->lDrawModeMask);
+        printf("[R3_DRIVERINFO]   %d mirrors\n", r3tp_iCountMirrors(h, 0));
     }
     fflush(stdout);
 }

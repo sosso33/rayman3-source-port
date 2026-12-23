@@ -40,19 +40,19 @@ Le relevé des appels du jeu, `R3_D3D_STATS=1`, est écrit aux images 60, 600, 3
 
 ```
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 45 $T/l06.log R3_D3D_STATS=1
-sed -n '/relevé à l.image 600/,$p' $T/l06.log | grep 'ds:etage1'
+sed -n '/dump at frame 600/,$p' $T/l06.log | grep 'ds:stage1'
 ```
 
 ```
-[d3d] ds:etage1               2        513 0x01000201  x1696
-[d3d] ds:etage1               5        513 0x01000201  x71446
-[d3d] ds:etage1               5     131333 0x01020102  x47192
-[d3d] ds:etage1             274        513 0x01000201  x2883
-[d3d] ds:etage1             324        513 0x01000201  x120009
-[d3d] ds:etage1             324      66049 0x01010201  x23
-[d3d] ds:etage1             850        513 0x01000201  x4
-[d3d] ds:etage1             850      66049 0x01010201  x4
-[d3d] ds:etage1             850     131333 0x01020102  x8846
+[d3d] ds:stage1               2        513 0x01000201  x1696
+[d3d] ds:stage1               5        513 0x01000201  x71446
+[d3d] ds:stage1               5     131333 0x01020102  x47192
+[d3d] ds:stage1             274        513 0x01000201  x2883
+[d3d] ds:stage1             324        513 0x01000201  x120009
+[d3d] ds:stage1             324      66049 0x01010201  x23
+[d3d] ds:stage1             850        513 0x01000201  x4
+[d3d] ds:stage1             850      66049 0x01010201  x4
+[d3d] ds:stage1             850     131333 0x01020102  x8846
 ```
 
 Chaque ligne est un état distinct de **l'étage 1** (le deuxième étage de texture) et le nombre de dessins qui
@@ -97,7 +97,7 @@ grep capturée $T/l06m.log
 ```
 
 ```
-[d3d] image 600 capturée : /tmp/r3tuto/cap_mut/image_00600.png
+[d3d] frame 600 captured: /tmp/r3tuto/cap_mut/image_00600.png
 ```
 
 Il faut une image de référence prise de la même façon, donc **avec le nuanceur d'origine**. Fais-la après le

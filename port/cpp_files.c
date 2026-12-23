@@ -259,7 +259,7 @@ uint8_t R3_CQuickTimeUtilities_PlayMovie(const r3_tdstCFile *p_stMovie, void *p_
     const int bSkippable = 1;
     (void)p_stWindow; (void)p_stRect; (void)bUnknown;
     if (getenv("R3_TRACE_VIDEO"))
-        fprintf(stderr, "[vidéo] demandée : %s\n", p_stMovie->szPath);
+        fprintf(stderr, "[video] requested: %s\n", p_stMovie->szPath);
     if (getenv("R3_NO_VIDEO") != NULL)
         return 1;
     {   /* mise au point : R3_VIDEO_OVERRIDE=<chemin de l'hôte> joue ce film à la place du premier demandé
@@ -299,7 +299,7 @@ void R3_CMacGame_DoErrorDialog(void *p_stThis, uint32_t ulCode, const r3_tdstCSt
                                const r3_tdstCString *p_stText2)
 {
     (void)p_stThis;
-    fprintf(stderr, "[erreur %u] %s\n%s\n", ulCode, p_stText1 ? R3_CString_GetNarrow(p_stText1, 0) : "",
+    fprintf(stderr, "[error %u] %s\n%s\n", ulCode, p_stText1 ? R3_CString_GetNarrow(p_stText1, 0) : "",
             p_stText2 ? R3_CString_GetNarrow(p_stText2, 0) : "");
 }
 void *R3_CMacGame_GetGameWindow(void) { return R3HOST_WindowNative(); }

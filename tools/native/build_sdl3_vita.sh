@@ -25,7 +25,7 @@ cmake -S "$W/src-$V" -B "$W/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/sha
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$P" -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TESTS=OFF \
     -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DSDL_AUDIO=ON -DSDL_VIDEO=OFF -DSDL_RENDER=OFF -DSDL_GPU=OFF \
     -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_SENSOR=OFF -DSDL_CAMERA=OFF -DSDL_HIDAPI=OFF -DSDL_POWER=OFF \
-    -DSDL_DIALOG=OFF -DSDL_TRAY=OFF > "$W/cmake.log" 2>&1 || { echo "SDL3 : configuration en échec ($W/cmake.log)"; exit 1; }
-cmake --build "$W/build" > "$W/build.log" 2>&1 || { echo "SDL3 : compilation en échec ($W/build.log)"; exit 1; }
+    -DSDL_DIALOG=OFF -DSDL_TRAY=OFF > "$W/cmake.log" 2>&1 || { echo "SDL3: configuration failed ($W/cmake.log)"; exit 1; }
+cmake --build "$W/build" > "$W/build.log" 2>&1 || { echo "SDL3: build failed ($W/build.log)"; exit 1; }
 rm -rf "$P"; cmake --install "$W/build" > /dev/null
 echo "SDL3 $V pour la Vita : $P/lib/libSDL3.a"

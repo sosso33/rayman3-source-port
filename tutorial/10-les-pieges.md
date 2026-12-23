@@ -94,12 +94,12 @@ cat $T/sanscap.log
 
 ```
 arrêté après 40 s
-[vulkan] Apple M3 (API 1.1.357), hors écran
-[chargeur] données gros-boutistes (Mac) (ordre des octets détecté sur fix)
+[vulkan] Apple M3 (API 1.1.357), offscreen
+[loader] big-endian (Mac) data (byte order detected on fix)
 level checksum doesn't match with fix checksum !!!
 ```
 
-Pas de ligne `[d3d] image 600 capturée`, aucun message d'erreur : le dossier n'existait pas, l'écriture du
+Pas de ligne `[d3d] frame 600 captured`, aucun message d'erreur : le dossier n'existait pas, l'écriture du
 PNG a échoué en silence (`r3d_vCapture` n'écrit sa ligne qu'en cas de succès). La même absence a deux autres
 causes : un délai trop court (l'image 600 n'est pas atteinte en 30 s avec les films), ou un `quit` scripté avant
 l'image. **Le symptôme** : pas de ligne « capturée ». **La parade** : `mkdir -p` avant, et chercher la ligne.
@@ -108,9 +108,9 @@ l'image. **Le symptôme** : pas de ligne « capturée ». **La parade** : `mkdir
 
 | où | compte | exemple vu |
 |---|---|---|
-| `[vulkan] image N` (`R3_RENDER_STATS`) | tout ce que présente le dorsal, **films compris** | 780 « images/s » pendant un film, 1 dessin par image |
-| `[d3d] image N` (`R3_RENDER_CAPTURE`, `R3_D3D_STATS`) | les `Present` du jeu | l'écran-titre à l'image 600 |
-| `[script] …, image N` (`R3_INPUT_SCRIPT`) | les pompages d'événements | `image 655` à 15 s : un nombre voisin du compteur `[d3d]`, mais pas le même |
+| `[vulkan] frame N` (`R3_RENDER_STATS`) | tout ce que présente le dorsal, **films compris** | 780 « fps » pendant un film, 1 dessin par image |
+| `[d3d] frame N` (`R3_RENDER_CAPTURE`, `R3_D3D_STATS`) | les `Present` du jeu | l'écran-titre à l'image 600 |
+| `[script] …, frame N` (`R3_INPUT_SCRIPT`) | les pompages d'événements | `frame 655` à 15 s : un nombre voisin du compteur `[d3d]`, mais pas le même |
 
 Et le numéro de trame du moteur (`ulTrameNumber`, leçon 4) **repart de 0 à chaque niveau**. Quand tu cites
 « l'image 600 », dis de quel compteur.
