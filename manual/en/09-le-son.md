@@ -152,8 +152,8 @@ lowers the volume in steps; `OnStop` plays the exit part (`GetOutroPart`) if it 
 its name into `sMarker`.
 
 There are 804 programs: 803 level themes, spread over 59 banks (264 distinct themes, copied into each bank that uses
-them), and the manager. Most themes come from the same template: 809 bytes for 1 part, then 148 more per part, up to 17
-parts (3,029 bytes); from one program to another of the same size, only the part uuids and one parameter byte change,
+them), and the manager. Most themes come from the same template: 809 bytes for 1 or 2 parts, then 148 more per part (3,029
+bytes for 17 parts); from one program to another of the same size, only the part uuids and one parameter byte change,
 "probably the transition type". 664 programs follow this template, 97 a 661-byte variant with one part, and 42 are
 written by hand, from 3 to 18 KB (Intro_10 to Intro_20, Sk8, Menu_00, Staff, Tower_40); the port's machine executes them
 all as they are (§4.3, recounted on 2026-12-12).
@@ -173,7 +173,7 @@ Three cases taken from the game (`docs/en/portage_natif.md`, "First games played
   heard twice. The usnd manager has no "same theme" case, and "in the original, nothing therefore guarantees a single
   opening". The port deliberately departs from it: a theme requested again on the same channel less than 2 s after its
   start keeps the instance that is playing; later, it restarts as in the original;
-* a program in Intro_20 contains a part of 10 frames. The mixer ended the theme when a part finished before the game
+* a theme in Intro_20, present as two programs, contains a part of 10 samples. The mixer ended the theme when a part finished before the game
   thread had prepared the next one; it now outputs silence for the duration of one frame. Of the 799 theme programs
   listed at the time (803 recounted since), these are the only two with such a short part.
 
@@ -272,7 +272,7 @@ speakers (`docs/en/pack_vita.md`, "Ruled out").
 
 ## What is not established
 
-* **Several fields of the banks** have no known effect: flags 4 and 0x20 of the sounds (8: 3D volume, and 0x10: panning,
+* **Several fields of the banks** have no known effect: flag 4 of the sounds (8: 3D volume, 0x20: 3D pitch, and 0x10: panning,
   are established, `docs/en/son_banques.md` §2), two reals of the sounds, two fields of the events, first real of the
   randoms; is the events' randomness a pitch, a volume, or both? (§8).
 * **The course of `GetNextPart`** for themes with several parts has not been read by hand; the theme machine executes it

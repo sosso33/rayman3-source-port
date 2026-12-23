@@ -66,8 +66,8 @@ films de fin de niveau dans leur enchaînement réel, les mondes après Wood_11.
   compte rendu et d'entrée SAI connus seulement par leur taille HD ; 25 en-têtes à vues partielles avec bourrage « à
   revoir » ; plusieurs vues d'une même structure (secteurs, caméras, objets de collision, cinématiques, blocs de
   mémoire, micros) (chapitres 3, 5, 6 ; `docs/decompilation.md`, « Structures »).
-* **Le son** : plusieurs champs des banques (drapeaux 4 et 0x20 des sons, deux réels des sons, deux champs des
-  événements, premier réel des aléatoires ; les drapeaux 8, volume 3D, et 0x10, panoramique, sont établis,
+* **Le son** : plusieurs champs des banques (drapeau 4 des sons, deux réels des sons, deux champs des
+  événements, premier réel des aléatoires ; les drapeaux 8, volume 3D, 0x10, panoramique, et 0x20, hauteur 3D, sont établis,
   `docs/son_banques.md` §2) ; le déroulé de `GetNextPart` à plusieurs parties, jamais lu à la main mais exécuté tel
   quel par la machine virtuelle du portage, ce qui ôte l'obstacle (§4.3) ; l'ordre gauche/droite de la stéréo sur
   Mac ; les noms de banques des procédures 781 et 782 ; le comportement fin d'usnd (canal, sémaphores,
@@ -121,7 +121,7 @@ films de fin de niveau dans leur enchaînement réel, les mondes après Wood_11.
 
 ### Contradictions entre les sources : tranchées le 2026-12-12
 
-La première écriture de ce manuel (instantané `cd3b67b`) en avait relevé quinze. Toutes ont été réglées dans
+La première écriture de ce manuel (instantané `cd3b67b`) en avait relevé une quinzaine. Toutes ont été réglées dans
 `docs/`, `README.md` (aujourd'hui `docs/decompilation.md`) et deux commentaires de code par le commit `98ae07e`,
 chacune revérifiée sur les données ou le code ; aucune n'a été tranchée ici.
 
@@ -134,7 +134,7 @@ chacune revérifiée sur les données ou le code ; aucune n'a été tranchée ic
 | dorsal de son, VM des thèmes | dorsal `sdl3` depuis le 2026-12-10 (et par défaut dans `tools/native/build.sh` depuis le 2026-12-23) ; VM des thèmes faite, partie de sortie le 2026-12-11 | `docs/son_usnd.md` ; `docs/son_banques.md` §6.1 bis |
 | `drivers/themeprog.hxc` | identique sur Mac et PC ; seul `themeprog.hxb`, inutile au jeu, est propre au Mac | `docs/donnees_jeu.md` |
 | sons à 44 kHz de la Xbox | 15 : les 6 déjà à 44 kHz sur Mac et 9 montés (5 `OI_Diamond*`, `AWb_RiverMedium01`, trois `BA_AirSpray`) | `docs/son_hd_xbox360.md` |
-| drapeaux des sons | 8 : volume 3D ; 0x10 : panoramique (même test sur PC) ; 4 et 0x20 restent ouverts | `docs/son_banques.md` §2 et §8 |
+| drapeaux des sons | 8 : volume 3D ; 0x10 : panoramique (même test sur PC) ; 0x20 : hauteur 3D ; 4 reste ouvert | `docs/son_banques.md` §2 et §8 |
 | problèmes 64 bits connus | 229 à la création de `check64.py`, 237 au début de la vague 15, 6 après, 3 depuis la vague 18, tous dans `src/mnc/mnc.c` | `docs/decompilation.md`, « Vérification 64 bits » ; `tools/check64_base.txt` |
 | bilan du banc | dernière suite complète : 2 929 identiques, 3 en échec expliqués (2026-12-10) ; les vagues 21, 22 et les corrections natives sont vérifiées fonction par fonction, sans nouvelle suite | `docs/decompilation.md`, fin de « État » |
 | compilation 64 bits | l'en-tête de `docs/portage_natif.md` est daté : `src/` compile et tourne en natif depuis la vague 15 | `docs/portage_natif.md`, en-tête |

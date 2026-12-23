@@ -139,7 +139,7 @@ D'après `docs/portage_natif.md` (« Vidéos », 2026-12-11) et `src/vid/vid_pla
 |---|---|---|---|
 | Mac `.mov`/`.mp4` | intro, trailer, ubi, petits films | MPEG-4 part 2 320×240 (zonic : Sorenson 1), feral.mov 1024×576 | AAC ou PCM dans le fichier |
 | Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` sans son | `data/<nom>_<langue + 1>.mp3` |
-| PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio : 1 piste, ou 5 pour les films parlés (une par langue ; `docs/donnees_jeu.md`) |
+| PC `.bik` | les 20 films (feral et zonic n'existent que sur Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio : 1 piste, ou 5 pour les films parlés (une par langue ; `docs/donnees_jeu.md`) |
 | HD `.bik` | 11 des 20 films | Bink 1280×720 | 5 pistes, dans l'ordre du PC |
 | Xbox 2003 `.xmv` | les 20 films | WMV2 640×480 | PCM 16 bits 44,1 kHz, 5 pistes de langue pour 7 films |
 

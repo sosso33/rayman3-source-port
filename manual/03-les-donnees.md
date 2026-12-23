@@ -83,7 +83,7 @@ octrees) ; la partie dense en structures fait 12 à 16 % des octets.
 ### L'ordre des octets
 
 Les données Mac sont gros-boutistes, les données PC petit-boutistes. La détection est vérifiée sans exception sur
-les 460 `.lvl` et `.ptr` des deux versions : le premier mot non nul parmi les deux premiers n'est petit (moins de
+les 476 `.lvl` et `.ptr` des deux versions : le premier mot non nul parmi les deux premiers n'est petit (moins de
 0x10000) que dans un seul des deux ordres, celui du fichier (`docs/donnees_jeu.md`, « Ordre des octets »).
 
 La conversion n'est **pas** un retournement mot par mot. Environ 30 % des mots ne sont pas des mots de 32 bits :
@@ -161,7 +161,7 @@ Le typage a été construit en trois vagues (`docs/portage_natif.md`, vagues 17 
 * **vague 17** (2026-12-09) : schéma de types dans `tools/loader/schema/*.py`, mesuré par `walk.py`. Chaque
   annotation cite la fonction qui lit le champ. Fixe : 100 % de ses 18 563 pointeurs ; 114 zones lisibles : 99,54 % de
   1 803 233 pointeurs, aucune instance rejetée ;
-* **vague 18** (2026-12-10) : 175 zones (fixe, 61 niveaux, 53 transitions non vides, 8 vides), 99,996 % des
+* **vague 18** (2026-12-10) : 123 zones (fixe, 61 niveaux, 53 transitions avec pointeurs, 8 sans), 99,996 % des
   1 821 796 pointeurs relogés atteints, aucune instance rejetée ; traducteur de référence `translate.py` (fixe et
   intro_15 vers arm64, auto-vérification sans erreur). Taille native : +29,5 % pour le fixe, +20 % pour intro_15 ;
 * **vague 19** (2026-12-10) : chargeur C dans `port/loader/`, bibliothèque C standard seulement, 21 règles en C et

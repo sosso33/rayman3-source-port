@@ -155,7 +155,7 @@ existe ; un marqueur rencontré écrit son nom dans `sMarker`.
 
 Il y a 804 programmes : 803 thèmes de niveau, répartis dans 59 banques (264 thèmes distincts, recopiés dans chaque
 banque qui les emploie), et le gestionnaire. La plupart des thèmes sortent d'un même modèle : 809 octets pour 1
-partie, puis 148 de plus par partie, jusqu'à 17 parties (3 029 octets) ; d'un programme à l'autre de même taille,
+ou 2 parties, puis 148 de plus par partie (3 029 octets pour 17 parties) ; d'un programme à l'autre de même taille,
 seuls changent les uuid des parties et un octet de paramètre, « sans doute le type de transition ». 664 programmes
 suivent ce modèle, 97 une variante de 661 octets à une partie, et 42 sont écrits à la main, de 3 à 18 Ko (Intro_10
 à Intro_20, Sk8, Menu_00, Staff, Tower_40) ; la machine du portage les exécute tous tels quels (§4.3, recompté le
@@ -176,7 +176,7 @@ fois ») :
   s'entendait deux fois. Le gestionnaire d'usnd n'a pas de cas « même thème », et « dans l'original, rien ne garantit
   donc une seule ouverture ». Le portage s'en écarte exprès : un thème redemandé sur le même canal moins de 2 s après
   son départ garde l'instance qui joue ; plus tard, il repart comme dans l'original ;
-* un programme d'Intro_20 contient une partie de 10 images. Le mixeur finissait le thème quand une partie se terminait
+* un thème d'Intro_20, présent sous la forme de deux programmes, contient une partie de 10 échantillons. Le mixeur finissait le thème quand une partie se terminait
   avant que le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image. Sur les 799
   programmes de thème relevés alors (803 recomptés depuis), ce sont les deux seuls à partie aussi courte.
 
@@ -277,7 +277,7 @@ console (`docs/pack_vita.md`, « Écarté »).
 
 ## Ce qui n'est pas établi
 
-* **Plusieurs champs des banques** n'ont pas d'effet connu : drapeaux 4 et 0x20 des sons (8 : volume 3D, et 0x10 :
+* **Plusieurs champs des banques** n'ont pas d'effet connu : drapeau 4 des sons (8 : volume 3D, 0x20 : hauteur 3D, et 0x10 :
   panoramique, sont établis, `docs/son_banques.md` §2), deux réels des sons, deux champs des événements, premier réel
   des aléatoires ; l'aléa des événements est-il une hauteur, un volume, ou les deux ? (§8).
 * **Le déroulé de `GetNextPart`** pour les thèmes à plusieurs parties n'a pas été lu à la main ; la machine des

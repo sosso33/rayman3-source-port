@@ -134,7 +134,7 @@ According to `docs/en/portage_natif.md` ("Videos", 2026-12-11) and `src/vid/vid_
 |---|---|---|---|
 | Mac `.mov`/`.mp4` | intro, trailer, ubi, small movies | MPEG-4 part 2 320×240 (zonic: Sorenson 1), feral.mov 1024×576 | AAC or PCM in the file |
 | Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` without sound | `data/<nom>_<langue + 1>.mp3` |
-| PC `.bik` | the 20 movies except feral and zonic (specific to the Mac) | Bink 320×400: 4:3 picture of 320×300 at the center, better than the Mac | Bink audio: 1 track, or 5 for the spoken movies (one per language; `docs/en/donnees_jeu.md`) |
+| PC `.bik` | the 20 movies (feral and zonic exist only on Mac) | Bink 320×400: 4:3 picture of 320×300 at the center, better than the Mac | Bink audio: 1 track, or 5 for the spoken movies (one per language; `docs/en/donnees_jeu.md`) |
 | HD `.bik` | 11 of the 20 movies | Bink 1280×720 | 5 tracks, in the order of the PC |
 | Xbox 2003 `.xmv` | the 20 movies | WMV2 640×480 | 16-bit PCM 44.1 kHz, 5 language tracks for 7 movies |
 

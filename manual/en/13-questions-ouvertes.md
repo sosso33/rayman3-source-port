@@ -64,8 +64,8 @@ the end-of-level movies in their real sequence, the worlds after Wood_11.
   size; 25 headers with partial views and padding "to be reviewed"; several views of the same structure (sectors,
   cameras, collision objects, cutscenes, memory blocks, microphones) (chapters 3, 5, 6; `docs/en/decompilation.md`,
   "Structures").
-* **The sound**: several fields of the banks (flags 4 and 0x20 of the sounds, two reals of the sounds, two fields of the
-  events, first real of the random ones; flags 8, 3D volume, and 0x10, panning, are established,
+* **The sound**: several fields of the banks (flag 4 of the sounds, two reals of the sounds, two fields of the
+  events, first real of the random ones; flags 8, 3D volume, 0x10, panning, and 0x20, 3D pitch, are established,
   `docs/en/son_banques.md` §2); how `GetNextPart` proceeds with several parts, never read by hand but executed as is by the
   port's virtual machine, which removes the obstacle (§4.3); the left/right order of stereo on Mac; the bank names of
   procedures 781 and 782; the fine behavior of usnd (channel, semaphores, end function, voice stealing) (chapter 9).
@@ -116,7 +116,7 @@ the end-of-level movies in their real sequence, the worlds after Wood_11.
 
 ### Contradictions between the sources: settled on 2026-12-12
 
-The first writing of this manual (snapshot `cd3b67b`) had noted fifteen of them. All were settled in `docs/`,
+The first writing of this manual (snapshot `cd3b67b`) had noted about fifteen of them. All were settled in `docs/`,
 `README.md` (today `docs/en/decompilation.md`) and two code comments by commit `98ae07e`, each one checked again on the
 data or the code; none was settled here.
 
@@ -129,7 +129,7 @@ data or the code; none was settled here.
 | sound backend, theme VM | `sdl3` backend since 2026-12-10 (and by default in `tools/native/build.sh` since 2026-12-23); theme VM done, exit part on 2026-12-11 | `docs/en/son_usnd.md`; `docs/en/son_banques.md` §6.1 bis |
 | `drivers/themeprog.hxc` | identical on Mac and PC; only `themeprog.hxb`, useless to the game, is specific to the Mac | `docs/en/donnees_jeu.md` |
 | 44 kHz sounds of the Xbox | 15: the 6 already at 44 kHz on Mac and 9 raised (5 `OI_Diamond*`, `AWb_RiverMedium01`, three `BA_AirSpray`) | `docs/en/son_hd_xbox360.md` |
-| sound flags | 8: 3D volume; 0x10: panning (same test on PC); 4 and 0x20 remain open | `docs/en/son_banques.md` §2 and §8 |
+| sound flags | 8: 3D volume; 0x10: panning (same test on PC); 0x20: 3D pitch; 4 remains open | `docs/en/son_banques.md` §2 and §8 |
 | known 64-bit problems | 229 when `check64.py` was created, 237 at the start of wave 15, 6 after it, 3 since wave 18, all in `src/mnc/mnc.c` | `docs/en/decompilation.md`, "64-bit check"; `tools/check64_base.txt` |
 | test bench results | last complete suite: 2,929 identical, 3 failures, explained (2026-12-10); waves 21, 22 and the native fixes are verified function by function, without a new suite | `docs/en/decompilation.md`, end of "Status" |
 | 64-bit compilation | the header of `docs/en/portage_natif.md` is dated: `src/` compiles and runs natively since wave 15 | `docs/en/portage_natif.md`, header |
