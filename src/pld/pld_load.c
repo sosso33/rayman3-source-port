@@ -36,7 +36,7 @@ extern char *PLD_g_p_cLevelDate;
 extern char *PLD_g_p_cLastFamilyAnimArea;
 extern char PLD_g_szTransitSoundBank[];
 extern char PLD_g_szFamilySoundBank[];
-extern void *COL_g_p_vUnknown185db8;
+extern void *COL_g_p_vNbOctreeFaceStamps;
 extern void *GAM_g_p_vUnknown278d10;
 
 extern HIE_tdstSuperObject *GAM_g_hDynamicWorld;
@@ -744,7 +744,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
     GAM_g_stEngineStructure.ucUnknown1b35 = p_stMisc->ucUnknown1b35;
     IPO_g_ucNbRLITables = p_stMisc->ucNbRLITables;
     COL_g_d_lOctreeFaceStamp = p_stMisc->d_lOctreeFaceStamp;
-    COL_g_p_vUnknown185db8 = (void *)(uintptr_t)p_stMisc->ulNbOctreeFaceStamps;
+    COL_g_p_vNbOctreeFaceStamps = (void *)(uintptr_t)p_stMisc->ulNbOctreeFaceStamps;
     GAM_g_hZdxObject = p_stMisc->hZdxObject;
     GAM_g_hStaticZdxObject = p_stMisc->hStaticZdxObject;
     d_ulEventOffsets = p_stMisc->d_ulSoundEventOffsets;
@@ -835,7 +835,7 @@ void PLD_fn_vLoadLevel(char *szLevelName)
 #define R3_ASM_NAME(s) s
 #endif
 #endif
-void *COL_g_p_vUnknown185db8;   /* données+0x185db8 */
+void *COL_g_p_vNbOctreeFaceStamps;   /* données+0x185db8 */
 void *GAM_g_p_vUnknown278d10;   /* données+0x278d10 */
 GLI_tdstInternalGlobalValues *GLI_BIG_GLOBALS;   /* données+0x1dc84 */
 GEO_tdstGeometricObject **GLI_g_d_p_stGeometricArray;   /* données+0x1f66d0 */

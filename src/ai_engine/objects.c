@@ -805,17 +805,17 @@ void fn_vSnifThePlayerIsDeadWithResurrectionAt(HIE_tdstSuperObject *hResurrectio
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
     HIE_tdstSuperObject *hMainChar = MC_fn_hGetCharacterInMainCharacterNode(MC_fn_hGetFirstMainCharNode());
 
-    p_stEngine->ucUnknown1b3d = 0;
+    p_stEngine->bRestoreSavedMatrices = 0;
     if (hResurrection != NULL && hMainChar != NULL) {
         MAT_tdstTransformation *p_stGlobal;
 
         R3_MemMove(&p_stEngine->stMatrix620, fn_p_stSavedObjectMatrix(hMainChar), sizeof(MAT_tdstTransformation));
         p_stGlobal = (MAT_tdstTransformation *)hResurrection->hGlobalMatrix;
         R3_MemMove(fn_p_stSavedObjectMatrix(hMainChar), p_stGlobal, sizeof(MAT_tdstTransformation));
-        p_stEngine->ucUnknown1b3d = 1;
+        p_stEngine->bRestoreSavedMatrices = 1;
     } else if (hMainChar != NULL) {
         R3_MemMove(&p_stEngine->stMatrix620, fn_p_stSavedObjectMatrix(hMainChar), sizeof(MAT_tdstTransformation));
-        p_stEngine->ucUnknown1b3d = 1;
+        p_stEngine->bRestoreSavedMatrices = 1;
     }
     if (hCameraPos != NULL && p_stEngine->hDebugCamera != NULL) {
         MAT_tdstTransformation *p_stGlobal;
@@ -824,11 +824,11 @@ void fn_vSnifThePlayerIsDeadWithResurrectionAt(HIE_tdstSuperObject *hResurrectio
                    sizeof(MAT_tdstTransformation));
         p_stGlobal = (MAT_tdstTransformation *)hCameraPos->hGlobalMatrix;
         R3_MemMove(fn_p_stSavedObjectMatrix(p_stEngine->hDebugCamera), p_stGlobal, sizeof(MAT_tdstTransformation));
-        p_stEngine->ucUnknown1b3d = 1;
+        p_stEngine->bRestoreSavedMatrices = 1;
     } else if (p_stEngine->hDebugCamera != NULL) {
         R3_MemMove(&p_stEngine->stMatrix674, fn_p_stSavedObjectMatrix(p_stEngine->hDebugCamera),
                    sizeof(MAT_tdstTransformation));
-        p_stEngine->ucUnknown1b3d = 1;
+        p_stEngine->bRestoreSavedMatrices = 1;
     }
     SND_fn_vKillAllObjectTypeSound(SND_g_lObjectTypeVoice);
     fn_vChangeEngineMode(C_ucEngineModeResurrection);

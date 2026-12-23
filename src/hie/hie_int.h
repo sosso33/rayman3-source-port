@@ -59,8 +59,8 @@ extern MTH_tdxReal HIE_g_xMirrorLODThreshold;
 
 extern HIE_tdstSuperObject *HIE_g_hCurrentFakeInstance;
 extern tdstCheapCharacterList HIE_g_a_stCheapCharacterLists[];
-extern ubiS32 HIE_g_lFakeInstanceUnknown1;
-extern ubiS32 HIE_g_lFakeInstanceUnknown2;
+extern ubiS32 HIE_g_lFakeInstanceMaterial;
+extern ubiS32 HIE_g_lFakeInstanceTexture;
 extern ubiU32 HIE_g_ulFakeInstanceCondition;
 
 /* Variables statiques de HIE_cDetectObjectIntersectSegmentWithSuperObject (zone du TOC et données)

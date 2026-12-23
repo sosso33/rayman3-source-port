@@ -418,10 +418,10 @@ void fn_vChangeCurrentSelectedChar(void)
 #define C_lRandMax 32767
 
 extern ubiS32 M2D_g_lPageInGame;
-extern ubiS32 M2D_g_bStartFlag280;
-extern ubiS32 M2D_g_bStartFlag284;
-extern ubiS32 M2D_g_bStartFlag288;
-extern ubiS32 M2D_g_bStartFlag28c;
+extern ubiS32 M2D_g_bForbidInGamePage;
+extern ubiS32 M2D_g_bForbidBonusPage;
+extern ubiS32 M2D_g_bForbidPreviousEnvironment;
+extern ubiS32 M2D_g_bForbidNextEnvironment;
 extern ubiS32 M2D_g_lMenuContext2;
 extern ubiS32 M2D_g_bInGameMenuActive;
 extern ubiS32 M2D_g_lSubMenuDepth;
@@ -458,10 +458,10 @@ static void fn_vOpenMenuCommon(void)
 
 static void fn_vSetStartFlags(ubiS32 lValue)
 {
-    M2D_g_bStartFlag28c = lValue;
-    M2D_g_bStartFlag288 = lValue;
-    M2D_g_bStartFlag284 = lValue;
-    M2D_g_bStartFlag280 = lValue;
+    M2D_g_bForbidNextEnvironment = lValue;
+    M2D_g_bForbidPreviousEnvironment = lValue;
+    M2D_g_bForbidBonusPage = lValue;
+    M2D_g_bForbidInGamePage = lValue;
 }
 
 /* 0x1c24e0 — ouvre le menu en jeu, sur la page de l'environnement courant
@@ -680,10 +680,10 @@ ubiS32 M2D_g_bLoadRequested;   /* données+0x2587b8 */
 ubiS32 M2D_g_bLockedEntryGrayed = 1;   /* données+0x12478 */
 ubiS32 M2D_g_bPageFromRight;   /* données+0x258c0c */
 ubiS32 M2D_g_bSpecialPageOpen;   /* données+0x25727c */
-ubiS32 M2D_g_bStartFlag280;   /* données+0x257280 */
-ubiS32 M2D_g_bStartFlag284;   /* données+0x257284 */
-ubiS32 M2D_g_bStartFlag288;   /* données+0x257288 */
-ubiS32 M2D_g_bStartFlag28c;   /* données+0x25728c */
+ubiS32 M2D_g_bForbidInGamePage;   /* données+0x257280 */
+ubiS32 M2D_g_bForbidBonusPage;   /* données+0x257284 */
+ubiS32 M2D_g_bForbidPreviousEnvironment;   /* données+0x257288 */
+ubiS32 M2D_g_bForbidNextEnvironment;   /* données+0x25728c */
 ubiS32 M2D_g_lAlbumValueA;   /* données+0x26f9ac */
 ubiS32 M2D_g_lAlbumValueB;   /* données+0x26f9b0 */
 ubiS32 M2D_g_lAlbumValueC;   /* données+0x26f9b4 */

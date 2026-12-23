@@ -32,7 +32,7 @@ void R3_Delete(void *p_vBlock);
 /* CString et sa représentation std::wstring (port/cpp_classes.c)
  * EN: CString and its std::wstring representation (port/cpp_classes.c) */
 typedef struct r3_tdstWStringRep {
-    uint32_t ulSize, ulUnknown04, ulRefCount;
+    uint32_t ulSize, ulCapacity, ulRefCount;
     const uint16_t *p_wData;
 } r3_tdstWStringRep;
 typedef struct r3_tdstCString {
@@ -54,7 +54,7 @@ static void r3_vWSet(r3_tdstCString *p_stThis, const uint16_t *p_wText, uint32_t
         memcpy(p_wData, p_wText, n * sizeof(uint16_t));
     p_wData[n] = 0;
     p_stRep->ulSize = n;
-    p_stRep->ulUnknown04 = n;
+    p_stRep->ulCapacity = n;
     p_stRep->ulRefCount = 1;
     p_stRep->p_wData = p_wData;
     p_stThis->p_stRep = p_stRep;

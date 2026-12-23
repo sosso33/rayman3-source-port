@@ -86,7 +86,7 @@ void fn_vReinitTheMap(void)
     fn_vRemoveAllMicros();
     MAT_fn_vSetIdentity(&p_stEngine->stMatrix620);
     MAT_fn_vSetIdentity(&p_stEngine->stMatrix674);
-    p_stEngine->ucUnknown1b3d = 0;
+    p_stEngine->bRestoreSavedMatrices = 0;
     fn_vKillAllAlways();
     fn_vDestructAllFatherSonLinks();
     SAI_fn_bInitAllWhen(C_uwSaiInitWhenReinitMap);

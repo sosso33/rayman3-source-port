@@ -437,10 +437,10 @@ extern ubiU32 M2D_g_a_ulEnvMedalScore[];
 extern ubiS32 M2D_g_lRandomBackground;
 extern MTH_tdxReal M2D_g_xBackgroundScrollU;
 extern MTH_tdxReal M2D_g_xBackgroundScrollV;
-extern ubiS32 M2D_g_bStartFlag280;
-extern ubiS32 M2D_g_bStartFlag284;
-extern ubiS32 M2D_g_bStartFlag288;
-extern ubiS32 M2D_g_bStartFlag28c;
+extern ubiS32 M2D_g_bForbidInGamePage;
+extern ubiS32 M2D_g_bForbidBonusPage;
+extern ubiS32 M2D_g_bForbidPreviousEnvironment;
+extern ubiS32 M2D_g_bForbidNextEnvironment;
 extern ubiS32 M2D_g_lPageStart;
 extern ubiU32 M2D_g_bForbidExitFromMenu;
 extern ubiS32 M2D_g_lSubMenuDepth;
@@ -619,17 +619,17 @@ void fn_vDisplayInGameMenu2D(GLD_tdstViewportAttributes *p_stVpt)
         M2D_fn_vDrawBackground(M2D_C_lTextureOpForeground);
         if (M2D_g_lPageAnimState == M2D_C_lPageAnimZoom && M2D_g_p_stSelectionMaterial != NULL)
             M2D_fn_vDrawLevelMedal();
-        if (M2D_g_bStartFlag288 != 0)
+        if (M2D_g_bForbidPreviousEnvironment != 0)
             M2D_fn_vDrawIndicator(6.64f, 46.09f, 13.47f, 53.51f, 0.83f, 0.98f, 0.43f, 0.53f);
-        if (M2D_g_bStartFlag28c != 0)
+        if (M2D_g_bForbidNextEnvironment != 0)
             M2D_fn_vDrawIndicator(65.0f, 49.7f, 72.85f, 58.2f, 0.68f, 0.8f, 0.44f, 0.54f);
         if (M2D_g_lCurrentPage == M2D_g_lPageStart || (M2D_g_bForbidExitFromMenu != 0 && M2D_g_lSubMenuDepth == -1))
             M2D_fn_vDrawIndicator(73.63f, 61.71f, 81.0f, 66.6f, 0.867f, 0.976f, 0.586f, 0.687f);
         if (M2D_g_bSpecialPageOpen != 0)
             M2D_fn_vDrawIndicator(73.04f, 69.92f, 82.0f, 74.6f, 0.867f, 0.976f, 0.586f, 0.687f);
-        if (M2D_g_bStartFlag284 != 0)
+        if (M2D_g_bForbidBonusPage != 0)
             M2D_fn_vDrawIndicator(73.82f, 78.12f, 77.34f, 82.81f, 0.867f, 0.976f, 0.586f, 0.687f);
-        if (M2D_g_bStartFlag280 != 0)
+        if (M2D_g_bForbidInGamePage != 0)
             M2D_fn_vDrawIndicator(73.43f, 85.93f, 76.95f, 90.62f, 0.867f, 0.976f, 0.586f, 0.687f);
         fn_vDrawGlobalInfo();
         if (M2D_g_p_stSelectionMaterial != NULL) {

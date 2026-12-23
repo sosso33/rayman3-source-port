@@ -12,8 +12,8 @@
 #define C_ucSnapViewport 4                    /* fenêtre copiée (supposé : fenêtre principale)
                                                * EN: window copied (assumed: main window) */
 #define C_ucSnapBytesPerPixel 3
-#define C_ulSnapUnknown10 888                 /* FIL_tdstPictureDesc_.ulUnknown10 (rôle inconnu)
-                                               * EN: FIL_tdstPictureDesc_.ulUnknown10 (role unknown) */
+#define C_ulSnapFormat 888                    /* FIL_tdstPictureDesc_.ulFormat : 8 bits par composante
+                                               * EN: FIL_tdstPictureDesc_.ulFormat: 8 bits per component */
 #define C_lSnapFormatSize 4
 #define C_ucSnapBlock 1
 
@@ -41,7 +41,7 @@ void fn_vGetAndSaveSnapShotOfScreenAsBMP(void)
 
     stDesc.ucBytesPerPixel = C_ucSnapBytesPerPixel;
     stDesc.ulHeight = p_stEngine->a_stViewportAttributes[C_ucSnapViewport].ulHeight;
-    stDesc.ulUnknown10 = C_ulSnapUnknown10;
+    stDesc.ulFormat = C_ulSnapFormat;
     stDesc.ucNbLevels = 0;
     stDesc.ulWidth = p_stEngine->a_stViewportAttributes[C_ucSnapViewport].ulWidth;
     stDesc.p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(stDesc.ulWidth * (stDesc.ulHeight * C_ucSnapBytesPerPixel),

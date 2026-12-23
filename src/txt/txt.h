@@ -32,8 +32,10 @@ typedef struct _JFFTXT {
     ubiU8 ucMode;                             /* +0x1a fondu (1 : entrée, 2 : sortie) et TXT_C_ucModeFrame
                                                * EN: +0x1a fade (1: in, 2: out) and TXT_C_ucModeFrame */
     ubiU8 ucUnknown1b;
-    ubiU32 ulUnknown1c;                       /* +0x1c */
-    ubiU8 ucUnknown20;
+    ubiU32 ulFrameValue;                      /* +0x1c valeur du cadre (JFFTXT_C_lSetFrame ; non relue)
+                                               * EN: +0x1c frame value (JFFTXT_C_lSetFrame; not reread) */
+    ubiU8 ucShadow;                           /* +0x20 ombre, 0 à 3 (JFFTXT_C_lSetShadow ; non relue)
+                                               * EN: +0x20 shadow, 0 to 3 (JFFTXT_C_lSetShadow; not reread) */
     ubiU8 ucViewport;                         /* +0x21 fenêtre de rendu (255 : fenêtre par défaut)
                                                * EN: +0x21 rendering window (255: default window) */
     ubiU8 bDrawDuringPauseGame;               /* +0x22 (supposé) | EN: +0x22 (assumed) */
@@ -44,7 +46,7 @@ typedef struct _JFFTXT {
 } _JFFTXT;
 R3_CHECK_OFFSET(_JFFTXT, ulColor, 0x14);
 R3_CHECK_OFFSET(_JFFTXT, ucMode, 0x1a);
-R3_CHECK_OFFSET(_JFFTXT, ulUnknown1c, 0x1c);
+R3_CHECK_OFFSET(_JFFTXT, ulFrameValue, 0x1c);
 R3_CHECK_OFFSET(_JFFTXT, bDrawDuringPauseInventory, 0x23);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(_JFFTXT) == 40, "_JFFTXT");

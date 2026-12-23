@@ -19,7 +19,8 @@ typedef struct FIL_tdstPictureDesc_ {
     ubiU8 aUnknown06[2];
     ubiU32 ulWidth;                           /* +0x08 */
     ubiU32 ulHeight;                          /* +0x0c */
-    ubiU32 ulUnknown10;                       /* +0x10 */
+    ubiU32 ulFormat;                          /* +0x10 format des pixels en décimal (888, 8888, 565, 8…)
+                                               * EN: +0x10 pixel format in decimal (888, 8888, 565, 8…) */
 } FIL_tdstPictureDesc_;
 R3_CHECK_OFFSET(FIL_tdstPictureDesc_, ulHeight, 0x0c);
 
@@ -94,7 +95,7 @@ R3_CHECK_OFFSET(FIL_tdstConcatFile_, d_stEntries, 0x14);
  * EN: File opened in a concatenated file (positions in bytes in the concatenated file) */
 typedef struct FIL_tdstFileInConcatFile_ {
     ubiU8 bInMemory;                          /* +0x00 comme FIL_tdstFileFormat_ | EN: +0x00 like FIL_tdstFileFormat_ */
-    ubiU8 ucUnknown01;                        /* +0x01 non nul : contrôle de fin de lecture (supposé)
+    ubiU8 bCheckOnClose;                      /* +0x01 non nul : contrôle de fin de lecture (supposé)
                                                * EN: +0x01 nonzero: end-of-read check (assumed) */
     ubiU8 bCacheToFill;                       /* +0x02 non nul : tampon à remplir avant de lire (supposé)
                                                * EN: +0x02 nonzero: buffer to fill before reading (assumed) */
@@ -105,18 +106,18 @@ typedef struct FIL_tdstFileInConcatFile_ {
     ubiU32 ulBeginPos;                        /* +0x0c début du fichier | EN: +0x0c start of the file */
     ubiU32 ulCurrentPos;                      /* +0x10 position de lecture (relative ; voir FIL_fn_lReadFileInConcatFile)
                                                * EN: +0x10 read position (relative; see FIL_fn_lReadFileInConcatFile) */
-    ubiU32 ulUnknown14;                       /* +0x14 position de la prochaine lecture vers le tampon
+    ubiU32 ulReadPos;                         /* +0x14 position de la prochaine lecture vers le tampon
                                                * EN: +0x14 position of the next read into the buffer */
-    ubiU32 ulUnknown18;                       /* +0x18 fin du fichier | EN: +0x18 end of the file */
+    ubiU32 ulEndPos;                          /* +0x18 fin du fichier | EN: +0x18 end of the file */
     ubiU32 ulXorKey;                          /* +0x1c clé de chiffrement des mots (0 : aucune)
                                                * EN: +0x1c word encryption key (0: none) */
-    ubiU32 ulUnknown20;                       /* +0x20 somme de contrôle attendue (0 : pas de contrôle)
+    ubiU32 ulExpectedChecksum;                /* +0x20 somme de contrôle attendue (0 : pas de contrôle)
                                                * EN: +0x20 expected checksum (0: no check) */
     ubiU32 ulCachePos;                        /* +0x24 position de lecture dans le tampon
                                                * EN: +0x24 read position in the buffer */
     ubiU32 ulCacheSize;                       /* +0x28 octets valides dans le tampon (taille du tampon avant)
                                                * EN: +0x28 valid bytes in the buffer (buffer size before) */
-    ubiU32 ulUnknown2c;                       /* +0x2c somme de contrôle des mots lus
+    ubiU32 ulChecksum;                        /* +0x2c somme de contrôle des mots lus
                                                * EN: +0x2c checksum of the words read */
     void *p_vCache;                           /* +0x30 tampon de lecture | EN: +0x30 read buffer */
 } FIL_tdstFileInConcatFile_;

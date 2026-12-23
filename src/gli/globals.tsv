@@ -107,7 +107,7 @@ GLI_g_xMaterialColorOffset	0x19af60	4	float : ajouté aux couleurs ambiante et d
 GLI_g_d_stVB3D	0x19a5c0	4	GLI_tdstVertex3D* : tampon de sommets 3D verrouillé
 GLI_g_lNbVerticesInVB3D	0x19a5dc	4	ubiS32 : sommets déjà écrits dans ce tampon
 GLI_g_xFrameLengthScale	0x28cd8	4	float : échelle de durée des animations de sprites (supposé ; début d'une zone de 1,3 Mo)
-GLI_g_ulTextReadUnknown	0x1deb30	4	ubiU32 : remis à 0 par GLI_vIniTextRead (rôle inconnu)
+GLI_g_ulTextReadNbTextures	0x1deb30	4	ubiU32 : nombre de textures à lire, pour l avancement ; toujours 0 (GLI_vIniTextRead)
 GLI_DX8_g_p_stDevice	0x18b27c	4	IDirect3DDevice8* : périphérique Direct3D (IndirectX)
 GLI_DX8_g_p_stD3D	0x18b280	4	IDirect3D8* : objet Direct3D
 GLI_DX8_g_eAdapterFormat	0x1012c	4	D3DFORMAT : format d'affichage de l'adaptateur
@@ -135,7 +135,7 @@ GLI_g_p_stVB3DVertexBuffer	0x19a5c8	4	IDirect3DVertexBuffer8* : tampon de GLI_g_
 GLI_g_ulNbSpriteVertices	0x19a5bc	4	ubiU32 : sommets déjà écrits dans le tampon des sprites (4 par sprite)
 GLI_g_lFirstUndrawnVertexInVB3D	0x19a5cc	4	ubiS32 : premier sommet du tampon 3D pas encore dessiné
 GLI_g_p_stWorldSpriteMaterial	0x19a5d4	4	GLI_tdstMaterial* : matériau des sprites du monde en attente de dessin
-GLI_g_ulSpriteEngineUnknown5d0	0x19a5d0	4	R3_uintptr_t : adresse de la texture des sprites du monde en cours (M_LockVB3DOpt)
+GLI_g_ulWorldSpriteTexture	0x19a5d0	4	R3_uintptr_t : adresse de la texture des sprites du monde en cours (M_LockVB3DOpt)
 GLI_g_bSinusTableNotComputed	0x44ac	1	ubiU8 : table des cosinus de l'effet sinusoïdal pas encore calculée (zone du TOC)
 GLI_g_p_stMaterialForBlit	0x18ac0c	4	GLI_tdstMaterial* : matériau de la texture de copie
 GLI_g_a_bVB3DLocked	0x19a5c4	4	ubiU8[4] : tampon 3D n° i verrouillé (taille d'après l'écart)
@@ -198,9 +198,9 @@ GLI_g_bGeometricArrayColorStreams	0x19add4	4	ubiS32 : objets à transparence des
 GLI_g_lGeometricArrayNbStages	0x19add8	4	ubiS32 : nombre d étages de texture des tableaux de géométrie (au moins 1, +1 avec éclairage précalculé)
 GLI_g_lGeometricArrayNbUVSets	0x19addc	4	ubiS32 : jeux de coordonnées de texture des sommets du niveau (les objets de transition et déformables ne doivent pas en avoir plus)
 GLI_g_a2_lGeometricArrayNbVertices	0x19ade0	8	ubiS32[2] : nombre de sommets de chaque tableau de géométrie
-GLI_g_lGeometricArrayUnknownEC	0x19adec	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
-GLI_g_lGeometricArrayUnknownF0	0x19adf0	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
-GLI_g_lGeometricArrayUnknownF4	0x19adf4	4	ubiS32 : remis à 0 par GLI_fn_vPrepareInitArrayOfGeometrics (rôle inconnu)
+GLI_g_lGeometricArrayNbVertices	0x19adec	4	ubiS32 : sommets déjà écrits dans le tampon partagé (GLI_fn_vPrepareInitArrayOfGeometrics le remet à 0)
+GLI_g_lGeometricArrayNbColors	0x19adf0	4	ubiS32 : idem, couleurs lues
+GLI_g_lGeometricArrayNbWords	0x19adf4	4	ubiS32 : idem, mots de 4 octets écrits
 GLI_g_lGeometricArrayVertexSize	0x19adf8	4	ubiS32 : taille d un sommet des tableaux de géométrie, en mots de 32 bits
 GLI_g_a5x2_p_stGeometricArrayColorVB	0x19ae00	40	IDirect3DVertexBuffer8*[5][2] : tampons de couleurs (un par étage) de chaque tableau de géométrie (supposé)
 GLI_DX8_g_stMaterial	0x18adc8	68	GLI_tdstD3DMaterial : matériau Direct3D courant (D3DMATERIAL8)

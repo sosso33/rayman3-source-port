@@ -2306,11 +2306,11 @@ void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
     if (p_stDynamics == NULL)
         return;
     p_stMec = (CAM_tdstCameraMechanics_ *)p_stDynamics->m_stExternalDatas;
-    p_stMec->xUnknown64 = CAM_g_stCameraConstants.xMechanicsUnknown64;
-    p_stMec->xUnknown74 = CAM_g_stCameraConstants.xMechanicsUnknown74;
+    p_stMec->xPositionTurnDivisor = CAM_g_stCameraConstants.xPositionTurnDivisor;
+    p_stMec->xTargetTurnDivisor = CAM_g_stCameraConstants.xTargetTurnDivisor;
     p_stMec->xAngleTheta = p_stUpdate->hWork->xAngleTheta;
     CAM_fn_vCopyVectorBits(&p_stMec->stTarget, &p_stUpdate->stTarget);
-    CAM_fn_vCopyVectorBits(&p_stMec->stUnknown10, &p_stUpdate->stUnknownAc);
+    CAM_fn_vCopyVectorBits(&p_stMec->stMove, &p_stUpdate->stMove);
     p_stMec->xLinearSpeed = p_stUpdate->xLinearSpeed;
     if (p_stUpdate->hWork->xLinearIncreaseSpeed == 0.0f)
         p_stUpdate->hWork->xLinearIncreaseSpeed = CAM_C_xMinSpeedChange;
@@ -2346,17 +2346,17 @@ void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
     p_stWork = p_stUpdate->hWork;
     if (p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_01) {
         p_stWork->uwDNMFlags |= CAM_C_uwDNMFlag_02;
-        p_stMec->xUnknown64 = 1.0f;
+        p_stMec->xPositionTurnDivisor = 1.0f;
     }
     p_stWork = p_stUpdate->hWork;
     if (p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_04) {
         p_stWork->uwDNMFlags |= CAM_C_uwDNMFlag_08;
-        p_stMec->xUnknown64 = 1.0f;
+        p_stMec->xPositionTurnDivisor = 1.0f;
     }
     p_stWork = p_stUpdate->hWork;
     if (p_stWork->uwDNMFlags & CAM_C_uwDNMFlag_10) {
         p_stWork->uwDNMFlags |= CAM_C_uwDNMFlag_20;
-        p_stMec->xUnknown74 = 1.0f;
+        p_stMec->xTargetTurnDivisor = 1.0f;
     }
     p_stMec->uwDNMFlags = p_stUpdate->hWork->uwDNMFlags;
     p_stWork = p_stUpdate->hWork;
@@ -2368,8 +2368,8 @@ void CAM_fn_vSendParametersToParsing(CAM_tdstUpdateCamera *p_stUpdate)
         fn_vSectInfoSetCurrentSector(p_stCameraObject->h_SectInfo, hSector);
     }
     if (!p_stUpdate->bKeepInertia) {
-        p_stMec->xUnknown74 = 1.0f;
-        p_stMec->xUnknown64 = 1.0f;
+        p_stMec->xTargetTurnDivisor = 1.0f;
+        p_stMec->xPositionTurnDivisor = 1.0f;
     }
 }
 
@@ -3227,8 +3227,8 @@ void CAM_fn_vLoadCameraConstants(void)
     p_stConst->a9_xConst30[6] = 4.0f;
     p_stConst->a9_xConst30[7] = 10.0f;
     p_stConst->a9_xConst30[8] = 1.0f;
-    p_stConst->xMechanicsUnknown64 = 1.0f;
-    p_stConst->xMechanicsUnknown74 = 1.0f;
+    p_stConst->xPositionTurnDivisor = 1.0f;
+    p_stConst->xTargetTurnDivisor = 1.0f;
     p_stConst->swFlags = 0;
     R3_MemMove(&CAM_g_stSavedCameraConstants, p_stConst, sizeof(CAM_tdstCameraConstants));
 }
@@ -3418,8 +3418,8 @@ static inline ACP_tdxBool CAM_fn_bIsZeroV5(MTH_tdxReal x)
     return (R3_FloatBits(x) & 0x7FFFFFFFu) == 0;
 }
 
-/* p_stUpdate->stUnknownAc := position calculée - position de la caméra
- * EN: p_stUpdate->stUnknownAc := computed position - camera position */
+/* p_stUpdate->stMove := position calculée - position de la caméra
+ * EN: p_stUpdate->stMove := computed position - camera position */
 static void CAM_fn_vSetMoveFromCameraV5(CAM_tdstUpdateCamera *p_stUpdate)
 {
     MTH3D_tdstVector stMove;
@@ -3427,7 +3427,7 @@ static void CAM_fn_vSetMoveFromCameraV5(CAM_tdstUpdateCamera *p_stUpdate)
     stMove.xX = p_stUpdate->stMovePos.xX - p_stUpdate->stCameraPos.xX;
     stMove.xY = p_stUpdate->stMovePos.xY - p_stUpdate->stCameraPos.xY;
     stMove.xZ = p_stUpdate->stMovePos.xZ - p_stUpdate->stCameraPos.xZ;
-    p_stUpdate->stUnknownAc = stMove;
+    p_stUpdate->stMove = stMove;
 }
 
 /* Axe vertical de référence : axe Z imposé (normé) si CAM_g_bForceAxis, sinon (0, 0, 1)
@@ -3480,9 +3480,9 @@ void CAM_fn_vComputeMovePos(CAM_tdstUpdateCamera *p_stUpdate)
         CAM_fn_vSetRefAxisZV5(p_stUpdate);
         CAM_fn_vComputeRefAxis(p_stUpdate, &stAxis);
         CAM_fn_vCopyWordsV5(&p_stUpdate->stMovePos, &p_stUpdate->stCameraPos);
-        p_stUpdate->stUnknownAc.xX = CAM_C_xZero;
-        p_stUpdate->stUnknownAc.xY = CAM_C_xZero;
-        p_stUpdate->stUnknownAc.xZ = CAM_C_xZero;
+        p_stUpdate->stMove.xX = CAM_C_xZero;
+        p_stUpdate->stMove.xY = CAM_C_xZero;
+        p_stUpdate->stMove.xZ = CAM_C_xZero;
         return;
     }
     stDir.xY = p_stUpdate->stCameraPos.xY - p_stUpdate->stReferencePoint.xY;
@@ -3620,7 +3620,7 @@ ubiS32 CAM_fn_cConstraintMoveCutTestAngle(CAM_tdstUpdateCamera *p_stUpdate, MTH_
     if ((ubiS8)CAM_fn_cIsWantedPosIncorrect(&stUpdate, &stUpdate.stMovePos, cFlags))
         return 0;
     CAM_fn_vCopyWordsV5(&p_stUpdate->stMovePos, &stUpdate.stMovePos);
-    CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknownAc, &stUpdate.stUnknownAc);
+    CAM_fn_vCopyWordsV5(&p_stUpdate->stMove, &stUpdate.stMove);
     return 1;
 }
 
@@ -3637,7 +3637,7 @@ void CAM_fn_vConstraintMoveAfterVisFailure(CAM_tdstUpdateCamera *p_stUpdate)
     MTH3D_tdstVector stNew, stDir, *p_stFailed;
     MTH_tdxReal xInv;
 
-    if (p_stUpdate->bUnknown90 && !(CAM_g_stCameraConstants.swFlags & CAM_C_swConstFlag_NoVisFailureProjection)) {
+    if (p_stUpdate->bTargetMoving && !(CAM_g_stCameraConstants.swFlags & CAM_C_swConstFlag_NoVisFailureProjection)) {
         p_stFailed = &p_stUpdate->p_stCineinfo->stLastFailedWanted;
         stNew.xY = p_stUpdate->stMovePos.xY - p_stFailed->xY;
         stNew.xX = p_stUpdate->stMovePos.xX - p_stFailed->xX;
@@ -3666,9 +3666,9 @@ void CAM_fn_vConstraintMoveAfterVisFailure(CAM_tdstUpdateCamera *p_stUpdate)
     } else {
         CAM_fn_vCopyWordsV5(&stNew, &p_stUpdate->p_stCineinfo->stLastFailedWanted);
     }
-    p_stUpdate->stUnknownAc.xX = stNew.xX - p_stUpdate->stCameraPos.xX;
-    p_stUpdate->stUnknownAc.xY = stNew.xY - p_stUpdate->stCameraPos.xY;
-    p_stUpdate->stUnknownAc.xZ = stNew.xZ - p_stUpdate->stCameraPos.xZ;
+    p_stUpdate->stMove.xX = stNew.xX - p_stUpdate->stCameraPos.xX;
+    p_stUpdate->stMove.xY = stNew.xY - p_stUpdate->stCameraPos.xY;
+    p_stUpdate->stMove.xZ = stNew.xZ - p_stUpdate->stCameraPos.xZ;
     CAM_fn_vCopyWordsV5(&p_stUpdate->stMovePos, &stNew);
     CAM_fn_vComputeCineinfoCurrentForAPosition(p_stUpdate, &stNew);
     R3_CopyWord(&p_stUpdate->p_stCineinfo->stLastFailedWanted.xX, &p_stUpdate->stMovePos.xX);
@@ -3720,30 +3720,31 @@ void CAM_fn_vInitCameraStructure(HIE_tdstSuperObject *hCamera, CAM_tdstUpdateCam
         return;
     CAM_fn_vAverageSpeed(p_stUpdate->p_stCineinfo, CAM_g_stCameraConstants.xAverageSpeedTime, &stSpeed);
     if (CAM_fn_xNormV5(&stSpeed) > CAM_g_stCameraConstants.xMovingSpeedThreshold) {
-        CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknown84, &stSpeed);
+        CAM_fn_vCopyWordsV5(&p_stUpdate->stTargetAverageSpeed, &stSpeed);
         bMoving = 1;
     } else {
-        p_stUpdate->stUnknown84.xX = CAM_C_xZero;
-        p_stUpdate->stUnknown84.xY = CAM_C_xZero;
-        p_stUpdate->stUnknown84.xZ = CAM_C_xZero;
+        p_stUpdate->stTargetAverageSpeed.xX = CAM_C_xZero;
+        p_stUpdate->stTargetAverageSpeed.xY = CAM_C_xZero;
+        p_stUpdate->stTargetAverageSpeed.xZ = CAM_C_xZero;
         bMoving = 0;
     }
     p_stUpdate->bKeepInertia = bMoving;
     if (CAM_fn_hGetTargetPlatformV5(p_stUpdate->hWork->hSuperObjectTargeted) == NULL) {
-        p_stUpdate->bUnknown90 = p_stUpdate->bKeepInertia;
-        CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknown94, &p_stUpdate->stUnknown84);
+        p_stUpdate->bTargetMoving = p_stUpdate->bKeepInertia;
+        CAM_fn_vCopyWordsV5(&p_stUpdate->stTargetMove, &p_stUpdate->stTargetAverageSpeed);
         return;
     }
     /* déplacement de l'acteur porté : translation de la seconde matrice complexe - translation précédente
      * EN: movement of the carried actor: translation of the second complex matrix - previous translation */
     p_stDyn = fn_p_stDynamGetDynamics(M_hEngineObject(p_stUpdate->hWork->hSuperObjectTargeted)->h_Dynam);
     CAM_fn_vCopyWordsV5(&stPlatformPos, (MTH3D_tdstVector *)&p_stDyn->m_stComplexMatrix2.stTransformMatrix.stCol_3);
-    CAM_fn_vCopyWordsV5(&p_stUpdate->stUnknown94, (MTH3D_tdstVector *)&p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3);
-    stSpeed.xY = stPlatformPos.xY - p_stUpdate->stUnknown94.xY;
-    stSpeed.xX = stPlatformPos.xX - p_stUpdate->stUnknown94.xX;
-    stSpeed.xZ = stPlatformPos.xZ - p_stUpdate->stUnknown94.xZ;
-    p_stUpdate->stUnknown94 = stSpeed;
-    p_stUpdate->bUnknown90 = CAM_fn_xNormV5(&stSpeed) > CAM_g_stCameraConstants.xMovingSpeedThreshold ? 1 : 0;
+    CAM_fn_vCopyWordsV5(&p_stUpdate->stTargetMove,
+                        (MTH3D_tdstVector *)&p_stDyn->m_stPreviousMatrix.stTransformMatrix.stCol_3);
+    stSpeed.xY = stPlatformPos.xY - p_stUpdate->stTargetMove.xY;
+    stSpeed.xX = stPlatformPos.xX - p_stUpdate->stTargetMove.xX;
+    stSpeed.xZ = stPlatformPos.xZ - p_stUpdate->stTargetMove.xZ;
+    p_stUpdate->stTargetMove = stSpeed;
+    p_stUpdate->bTargetMoving = CAM_fn_xNormV5(&stSpeed) > CAM_g_stCameraConstants.xMovingSpeedThreshold ? 1 : 0;
 }
 
 #define CAM_C_xFullTurn 6.2831854820251465f   /* 2π */
@@ -4943,7 +4944,7 @@ void CAM_fn_vUpdateGeneralCamera(CAM_tdstUpdateCamera *p_stUpdate)
             break;
         if (p_stUpdate->p_stCineinfo->eState != CAM_C_lStateNewIdealPos)
             break;
-        if (p_stUpdate->bUnknown90 == 0)
+        if (p_stUpdate->bTargetMoving == 0)
             break;
         if (!CAM_fn_bEqualVectorWithEpsilon(&p_stUpdate->stCameraPos, &p_stUpdate->stMovePos,
                                             CAM_g_stCameraConstants.xEqualPosEpsilon))

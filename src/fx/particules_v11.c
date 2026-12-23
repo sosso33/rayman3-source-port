@@ -8,8 +8,8 @@
 #include "../platform/r3_port.h"
 
 extern MTH_tdxReal *J_g_a_xRandomTable;
-extern MTH_tdxReal J_g_xSpriteParam1;
-extern MTH_tdxReal J_g_xSpriteParam2;
+extern MTH_tdxReal J_g_xSpriteJitter;
+extern MTH_tdxReal J_g_xSpriteJitterZ;
 
 #define J_C_ulRandomIndexMask 0x7FFu          /* 2 048 entrées (la table en a 2 052 : l'indice + 3 reste dedans)
                                                * EN: 2,048 entries (the table has 2,052: index + 3 stays inside) */
@@ -75,7 +75,7 @@ void J_GetParticleSpriteFromInterpolatedPoints(J_ParticleSprite *p_stSprite, J_I
         p_stSprite->ucState = 0;
     for (i = 0; i < 4; i++) {
         MTH_tdxReal xRandom = J_g_a_xRandomTable[ulIndex + i];
-        MTH_tdxReal xScale = i == 2 ? J_g_xSpriteParam2 : J_g_xSpriteParam1;
+        MTH_tdxReal xScale = i == 2 ? J_g_xSpriteJitterZ : J_g_xSpriteJitter;
 
         p_xOut[i] = R3_FMA(xRandom, xScale, R3_FMA(xOneMinusT, p_stA->a4_xPoint[i], xT * p_stB->a4_xPoint[i]));
         p_xOut[4 + i] = R3_FMA(xOneMinusT, p_stA->a4_xAttrib[i], xT * p_stB->a4_xAttrib[i]);

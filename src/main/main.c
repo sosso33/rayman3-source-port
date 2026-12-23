@@ -389,8 +389,8 @@ ACP_tdxBool fn_b_WinMain_CreateEngineView(void)
                                                               * EN: sic: field name assumed (gld.h) */
     stDevice.ulRequestedWidth = MAIN_fn_ulGetDeviceHeight();
     stDevice.ulBitsPerPixel = MAIN_C_ulDeviceBitsPerPixel;
-    stDevice.ulUnknown28 = p_stInfo->hApplicationWindow;
-    stDevice.ulUnknown2c = p_stInfo->hApplicationWindow;
+    stDevice.hWindow1 = p_stInfo->hApplicationWindow;
+    stDevice.hWindow2 = p_stInfo->hApplicationWindow;
     stDevice.ulUnknown34 = MAIN_C_ulDeviceUnknown34;
     if (!GLD_bCreateDevice(&stDevice, &p_stInfo->wGLDDevice))
         return 0;

@@ -62,7 +62,7 @@ void TXT_vAfficheSimpleWithColor(GLD_tdstViewportAttributes *p_stVpt, char *p_sz
         /* champs que l'original laisse indéfinis : mis à 0 (comme TXT_vAfficheSimple)
          * EN: fields the original leaves undefined: set to 0 (like TXT_vAfficheSimple) */
         stString.ucUnknown19 = 0;
-        stString.ulUnknown1c = 0;
+        stString.ulFrameValue = 0;
         stString.ucViewport = 0;
         stString.bDrawDuringPauseGame = 0;
         stString.bDrawDuringPauseInventory = 0;

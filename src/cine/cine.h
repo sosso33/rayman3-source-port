@@ -16,10 +16,10 @@
 
 /* Objet attaché à un canal d'un acteur de cinématique : sa matrice globale suit celle du canal (supposé)
  * EN: Object attached to a channel of a cinematic actor: its global matrix follows that of the channel (assumed) */
-/* Ancienne vue de l'état de cinématique (+0x114), gardée pour src/ai_engine/cine_v7.c : ulUnknown04 est
- * tdstState.p_stAnim. À retirer quand ce fichier lira hCineState.
- * EN: Old view of the cinematic state (+0x114), kept for src/ai_engine/cine_v7.c: ulUnknown04 is
- * tdstState.p_stAnim. To be removed when that file reads hCineState. */
+/* Ancienne vue de l'état de cinématique (+0x114), plus lue : ulUnknown04 est tdstState.p_stAnim. À retirer
+ * avec les tables de port/loader/.
+ * EN: Old view of the cinematic state (+0x114), no longer read: ulUnknown04 is tdstState.p_stAnim. To be
+ * removed along with the tables of port/loader/. */
 typedef struct CINE_tdstEndInfo_ {
     ubiU32 ulUnknown00;
     ubiU32 ulUnknown04;                       /* +0x04 tdstState.p_stAnim */
@@ -71,8 +71,9 @@ typedef struct CINE_tdstCineActor_ {
                                                  animation est remise à nul à la fin)
                                                  EN: +0x114 state carrying the cinematic's animation (its
                                                  animation is reset to null at the end) */
-        struct CINE_tdstEndInfo_ *p_stEndInfo; /* ancien nom, encore lu par src/ai_engine/cine_v7.c (à retirer)
-                                                * EN: old name, still read by src/ai_engine/cine_v7.c (to be removed) */
+        struct CINE_tdstEndInfo_ *p_stEndInfo; /* ancien nom, plus lu : à retirer avec les tables de port/loader/
+                                                * EN: old name, no longer read: to be removed along with the
+                                                * tables of port/loader/ */
     };
     ubiU8 aUnknown118[0x11c - 0x118];
     ubiU8 bResetCustomBit16;                  /* +0x11c effacer le bit 0x10000 de ulCustomBits en fin (supposé)
@@ -111,8 +112,9 @@ typedef struct CINE_tdstCineActor_ {
                                                  EN: +0x138 reflex behavior forced at launch (also tested,
                                                  sic, before the end reflex change: see
                                                  CINE_CheckEndCineActor) */
-        void *p_vUnknown138;                  /* ancien nom, encore lu par src/ai_engine/cine_v7.c (à retirer)
-                                               * EN: old name, still read by src/ai_engine/cine_v7.c (to be removed) */
+        void *p_vUnknown138;                  /* ancien nom, plus lu : à retirer avec les tables de port/loader/
+                                               * EN: old name, no longer read: to be removed along with the
+                                               * tables of port/loader/ */
     };
     ubiU8 bChangeIntelComport;                /* +0x13c */
     ubiU8 aPad13d[3];
@@ -186,14 +188,14 @@ typedef struct CINE_tdstCine_ {
     ubiU8 bLaunched;                          /* +0x18 mis à 1 par fn_vLaunchEngineCinematics (supposé : lancée)
                                                * EN: +0x18 set to 1 by fn_vLaunchEngineCinematics (assumed: launched) */
     ubiU8 aPad19[3];
-    ubiU32 ulUnknown1c;                       /* +0x1c dernier événement de cinématique d'une animation (fn_vPlayEvent),
+    ubiU32 ulLastEvent;                       /* +0x1c dernier événement de cinématique d'une animation (fn_vPlayEvent),
                                                  lu et remis à 0 par l'IA (fonction 239) ; remis à 0 au lancement
                                                  EN: +0x1c last cinematic event of an animation (fn_vPlayEvent),
                                                  read and reset to 0 by the AI (function 239); reset to 0 at launch */
     char szName[32];                          /* +0x20 nom (longueur supposée) | EN: +0x20 name (assumed length) */
 } CINE_tdstCine_;
 R3_CHECK_OFFSET(CINE_tdstCine_, p_stNext, 0x0c);
-R3_CHECK_OFFSET(CINE_tdstCine_, ulUnknown1c, 0x1c);
+R3_CHECK_OFFSET(CINE_tdstCine_, ulLastEvent, 0x1c);
 R3_CHECK_OFFSET(CINE_tdstCine_, p_stFather, 0x14);
 
 typedef struct CINE_tdstCineList_ {
@@ -206,14 +208,14 @@ typedef struct CINE_tdstCineList_ {
                                                  EN: +0x0c global matrix of the channel of element of type 6
                                                  (PLA_fn_vDoFrame),
                                                  first column divided by the X scale; assumed role: camera */
-    HIE_tdstSuperObject *hUnknown60;          /* +0x60 super-objet oublié quand son acteur finit (supposé :
-                                                 acteur suivi par la caméra)
-                                                 EN: +0x60 superobject forgotten when its actor finishes (assumed:
-                                                 actor followed by the camera) */
+    HIE_tdstSuperObject *hCameraActor;        /* +0x60 acteur dont le canal de caméra est imposé
+                                               * (stChannelMatrix) ; NULL quand il finit
+                                               * EN: +0x60 actor whose camera channel is forced
+                                               * (stChannelMatrix); NULL when it finishes */
 } CINE_tdstCineList_;
 R3_CHECK_OFFSET(CINE_tdstCineList_, lNbCines, 0x08);
 R3_CHECK_OFFSET(CINE_tdstCineList_, stChannelMatrix, 0x0c);
-R3_CHECK_OFFSET(CINE_tdstCineList_, hUnknown60, 0x60);
+R3_CHECK_OFFSET(CINE_tdstCineList_, hCameraActor, 0x60);
 
 CINE_tdstCine_ *CINE_fn_hGetCineAtIndex(ubiS32 lIndex);
 ubiS32 CINE_SendRequestsBeginSounds(CINE_tdstCineActor_ *p_stActor);

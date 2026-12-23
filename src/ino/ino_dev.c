@@ -60,7 +60,7 @@ typedef struct INO_tdstDIPropRange {
 #define INO_C_ulJoystickDeadZone 1000          /* 10 % de l'amplitude | EN: 10% of the range */
 #define INO_C_ulDIEFF_CARTESIAN_OBJECTOFFSETS 0x22
 #define INO_C_ulDI_FFNOMINALMAX 10000
-#define INO_C_ulFFBEffectUnknown40 20
+#define INO_C_ulFFBEnvelopeSize 20
 
 #define INO_C_lDIERR_OBJECTNOTFOUND ((ubiS32)0x80070002)
 #define INO_C_lDIERR_INPUTLOST ((ubiS32)0x8007001E)
@@ -419,7 +419,7 @@ ubiS16 INO_fn_wInitDevice(stDevice *p_stDevice)
 static void INO_fn_vInitFFBEffect(INO_tdstFFBEffect *p_stEffect)
 {
     p_stEffect->ulEndTime = 0;
-    p_stEffect->ulUnknown40 = INO_C_ulFFBEffectUnknown40;
+    p_stEffect->ulEnvelopeSize = INO_C_ulFFBEnvelopeSize;
     p_stEffect->stEffect.ulSize = sizeof(INO_tdstDIEffect);
     p_stEffect->stEffect.ulFlags = INO_C_ulDIEFF_CARTESIAN_OBJECTOFFSETS;
     p_stEffect->stEffect.ulSamplePeriod = 0;
@@ -972,7 +972,7 @@ ubiS16 INO_fn_wRealReadKeyboard(stDevice *p_stDevice)
  * EN: Movement of a mouse axis: multiplied by 5 × the sensitivity (assumed), truncated, clamped to ±1023 */
 static ubiS32 INO_fn_lMouseAxis(stDevice *p_stDevice, ubiS32 lRaw)
 {
-    MTH_tdxReal xScale = (MTH_tdxReal)(INO_C_dMouseScale * (double)INO_M_p_stMouseState(p_stDevice)->xUnknown3c);
+    MTH_tdxReal xScale = (MTH_tdxReal)(INO_C_dMouseScale * (double)INO_M_p_stMouseState(p_stDevice)->xSensitivity);
     ubiS32 lValue = R3_FloatToS32((MTH_tdxReal)lRaw * xScale);
     ubiS32 lClamped = lValue > INO_C_lMouseAxisMax ? INO_C_lMouseAxisMax : lValue;
 

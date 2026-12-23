@@ -129,7 +129,7 @@ void fn_vSnifThePlayerIsDead(void)
 
     MAT_fn_vSetIdentity(&p_stEngine->stMatrix620);
     MAT_fn_vSetIdentity(&p_stEngine->stMatrix674);
-    p_stEngine->ucUnknown1b3d = 0;
+    p_stEngine->bRestoreSavedMatrices = 0;
     SND_fn_vKillAllObjectSound();
     fn_vChangeEngineMode(C_ucEngineModePlayerDead);
 }
@@ -164,7 +164,7 @@ void fn_vInitEngineStruct(void)
     p_stEngine->ucWorldMapFlag = 0;
     p_stEngine->ucNumberOfPlayers = 1;
     p_stEngine->ucNumberOfColumns = 1;
-    p_stEngine->ucUnknown0d6 = 0;
+    p_stEngine->ucAspectRatio = 0;
     for (lI = 0; lI < 4; lI++)
         p_stEngine->a_hMainPlayer[lI] = NULL;
 }

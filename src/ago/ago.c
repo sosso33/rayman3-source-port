@@ -21,22 +21,22 @@ extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
 extern ubiU8 AGO_g_ucCurrentViewportId;
 extern ubiU32 AGO_g_bDisplaying2D;
 extern MTH_tdxReal AGO_g_xFrameParam;
-extern ubiU8 AGO_g_ucUnknown28c7c;
-extern MTH_tdxReal AGO_g_xUnknown28c80;
-extern MTH_tdxReal AGO_g_xUnknown28c8c;
-extern ubiU8 AGO_g_ucUnknown28c94;
-extern ubiU8 AGO_g_ucUnknown28ca0;
+extern ubiU8 AGO_g_bMainCharPositionKnown;
+extern MTH_tdxReal AGO_g_xType7NextTime;
+extern MTH_tdxReal AGO_g_xLastFrameTime;
+extern ubiU8 AGO_g_bReducedParticles;
+extern ubiU8 AGO_g_bLockSpecialCharactersMode;
 extern ubiU32 AGO_g_ulUnknown28ca4;
 extern void *AGO_g_p_vUnknown28ca8;
 extern void *AGO_g_p_vType7Material;
 extern void *AGO_g_p_vUnknown429e8;
 extern ubiU32 AGO_g_ulNbFootSteps;
 extern void *AGO_g_p_vLightSpriteMaterial;
-extern MTH_tdxReal AGO_g_xUnknown215fc;
-extern ubiU32 AGO_g_ulUnknown21600;
-extern ubiU32 AGO_g_ulUnknown21604;
+extern MTH_tdxReal AGO_g_xLightOffSqrDistance;
+extern ubiU32 AGO_g_ulNbLights;
+extern ubiU32 AGO_g_ulNbActiveLights;
 extern ubiU8 AGO_g_bKeepBitmapSurfaces;
-extern ubiU32 AGO_g_bUnknownae38;
+extern ubiU32 AGO_g_bResetRates;
 
 /* Numéro de fenêtre rangé dans un élément 2D : 0 (toutes ?) devient 255, sinon numéro - 1
  * EN: Window number stored in a 2D element: 0 (all?) becomes 255, otherwise number - 1 */
@@ -285,18 +285,18 @@ void AGO_vInit(void)
     int i;
 
     AGO_g_ulNbParts = 0;
-    AGO_g_ucUnknown28ca0 = 0;
+    AGO_g_bLockSpecialCharactersMode = 0;
     AGO_g_ulNbFootSteps = 0;
-    AGO_g_xUnknown28c8c = 0.0f;
+    AGO_g_xLastFrameTime = 0.0f;
     AGO_g_lNbLimitedParts = 0;
-    AGO_g_bUnknownae38 = 1;
+    AGO_g_bResetRates = 1;
     AGO_g_p_vType7Material = NULL;
     AGO_g_p_vUnknown28ca8 = NULL;
     AGO_g_ulUnknown28ca4 = 0;
-    AGO_g_xUnknown28c80 = 0.0f;
-    AGO_g_ucUnknown28c94 = 0;
+    AGO_g_xType7NextTime = 0.0f;
+    AGO_g_bReducedParticles = 0;
     AGO_g_p_vUnknown429e8 = NULL;
-    AGO_g_ucUnknown28c7c = 0;
+    AGO_g_bMainCharPositionKnown = 0;
     for (i = 0; i < AGO_C_ulNbGauges; i++) {
         AGO_g_a_stGauges[i].lAlpha = 0;
         AGO_g_a_stGauges[i].xPercent = 0.0f;
@@ -314,9 +314,9 @@ void AGO_vInit(void)
     AGO3_vInit();
     AGO2_vReInit();
     AGO_g_ulNbTriangles = 0;
-    AGO_g_ulUnknown21604 = 0;
-    AGO_g_ulUnknown21600 = 0;
-    AGO_g_xUnknown215fc = 4.0f;
+    AGO_g_ulNbActiveLights = 0;
+    AGO_g_ulNbLights = 0;
+    AGO_g_xLightOffSqrDistance = 4.0f;
     AGO_g_p_vLightSpriteMaterial = NULL;
     GLI_vDesinitLifeBars();
     GLI_vDesinitBigBossLifeBars();
@@ -650,7 +650,7 @@ void CreateType13AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_stPart->xParam60 = xV1;
         xSpeed = 255.0f / AGO_g_a2_xIconUV1[0];
         p_stPart->xFadeSpeed = xSpeed;
-        p_stPart->xParam70 = R3_FMA(xSize, xSpeed, 255.0f);
+        p_stPart->xAlpha = R3_FMA(xSize, xSpeed, 255.0f);
     }
 }
 
@@ -675,7 +675,7 @@ void CreateType21AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
         stPos.xZ = R3_FMA(xT, stStep.xZ, p_stPos->xZ);
         p_stPart = AGO_vCreatePart(0x6000, &stPos.xX, NULL, 2.0f, 0.699999988f, 0.699999988f, p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 400.0f;
+            p_stPart->xAlpha = 400.0f;
     }
     xPhase = R3_FMA(6.12345600f, AGO_g_xFrameParam, AGO_g_xType21Phase);
     AGO_g_xType21Phase = xPhase;
@@ -782,9 +782,9 @@ void CreateType104AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void
     }
 }
 
-/* 0x13d70 : dix éclats 0x21001 projetés au hasard (vers le haut), sauf si AGO_g_ucUnknown28c94 est posé ;
+/* 0x13d70 : dix éclats 0x21001 projetés au hasard (vers le haut), sauf si AGO_g_bReducedParticles est posé ;
  * leur première taille est la hauteur du point de départ (sic)
- * EN: ten 0x21001 shards thrown at random (upward), unless AGO_g_ucUnknown28c94 is set;
+ * EN: ten 0x21001 shards thrown at random (upward), unless AGO_g_bReducedParticles is set;
  * their first size is the height of the starting point (sic) */
 void CreateType60AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
@@ -792,7 +792,7 @@ void CreateType60AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     ubiS32 i;
 
     (void)xSize;
-    if ((ubiS8)AGO_g_ucUnknown28c94 != 0)
+    if ((ubiS8)AGO_g_bReducedParticles != 0)
         return;
     AGO_fn_vCopyVector(&stPos, p_stPos);
     AGO_fn_vCopyVector(&stSpeed, p_stVec);
@@ -835,9 +835,9 @@ void CreateType52AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
     AGO_vCreatePart(0x90003, &stPos.xX, &stSpeed.xX, 1.0f, xSize2, xSize2, p_vMaterial);
 }
 
-/* 0x13b20 : dix particules 0x10003 en éventail horizontal aléatoire (plus petites si AGO_g_ucUnknown28c94 est
+/* 0x13b20 : dix particules 0x10003 en éventail horizontal aléatoire (plus petites si AGO_g_bReducedParticles est
  * posé)
- * EN: ten 0x10003 particles in a random horizontal fan (smaller if AGO_g_ucUnknown28c94 is
+ * EN: ten 0x10003 particles in a random horizontal fan (smaller if AGO_g_bReducedParticles is
  * set) */
 void CreateType62AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
@@ -854,7 +854,7 @@ void CreateType62AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         stDir.xZ = 0.0f;
         stDir.xY = AGO_fn_xRandomIn(-1.0f, 2.0f);
         xSize2 = AGO_fn_xRandomIn(0.00999999978f, 0.0900000036f);
-        if ((ubiS8)AGO_g_ucUnknown28c94 != 0)
+        if ((ubiS8)AGO_g_bReducedParticles != 0)
             xSize1 = AGO_fn_xRandomIn(0.200000003f, 0.800000012f);
         else
             xSize1 = AGO_fn_xRandomIn(1.0f, 2.0f);
@@ -868,7 +868,7 @@ void CreateType62AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
  * AGO_g_a2_xIconUV1/2 (three floats each; default values set without custom UVs) */
 void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    extern MTH_tdxReal AGO_g_xUnknown28cb4;
+    extern MTH_tdxReal AGO_g_xCustomIconParam;
     MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* durée d'animation, écart, échelle de vitesse (supposé)
                                                 * EN: animation duration, spread, velocity scale (assumed) */
     MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* 255 / extinction, paramètre 0x70, vitesse verticale
@@ -884,7 +884,7 @@ void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_xSet2[0] = 100.0f;
         p_xSet2[1] = 160.0f;
         p_xSet2[2] = 1.52999997f;
-        AGO_g_xUnknown28cb4 = 0.0f;
+        AGO_g_xCustomIconParam = 0.0f;
     }
     lNb = R3_FloatToS32(xSize);
     xRadius = p_stVec->xX;
@@ -910,9 +910,9 @@ void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         xSize2 = p_stVec->xY + AGO_fn_xRandomIn(-xSpread, xSpread + xSpread);
         p_stPart = AGO_vCreatePart(0xc703, &stPos.xX, &stSpeed.xX, xSize, xSize2, xSize2, p_vMaterial);
         if (p_stPart != NULL) {
-            p_stPart->xParam5c = AGO_g_xUnknown28cb4;
-            p_stPart->xParam60 = AGO_g_xUnknown28cb4;
-            p_stPart->xParam70 = p_xSet2[1];
+            p_stPart->xParam5c = AGO_g_xCustomIconParam;
+            p_stPart->xParam60 = AGO_g_xCustomIconParam;
+            p_stPart->xAlpha = p_xSet2[1];
             p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
         }
     }
@@ -924,7 +924,7 @@ void CreateType18AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
  * perpendicular to (p_stPos - p_stEnd), at speed xSize; destination p_stPos */
 void CreateType35AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void *p_vMaterial, float xSize)
 {
-    extern ubiU32 AGO_g_ulUnknown28cdc;
+    extern ubiU32 AGO_g_bOddFrame;
     MTH3D_tdstVector stDir, stO1, stO2, stStart, stTarget;
     MTH_tdxReal xInv, xAngle, xCos, xSin, xSqNorm, xScale;
 
@@ -943,7 +943,7 @@ void CreateType35AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stEnd, void 
     stDir.xX = R3_FMA(xCos, stO1.xX, xSin * stO2.xX);
     stDir.xZ = R3_FMA(xCos, stO1.xZ, xSin * stO2.xZ);
     xSqNorm = R3_FMA(stDir.xZ, stDir.xZ, R3_FMA(stDir.xX, stDir.xX, stDir.xY * stDir.xY));
-    if (xSqNorm < 1.0f && AGO_g_ulUnknown28cdc != 0)
+    if (xSqNorm < 1.0f && AGO_g_bOddFrame != 0)
         xScale = xSqNorm * xSize;
     else
         xScale = xSize * (1.0f / (MTH_tdxReal)sqrt(xSqNorm));
@@ -987,7 +987,7 @@ void CreateType1202AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
             p_stPart->xParam3c = AGO_fn_xRandomIn(120.0f, 80.0f);
             p_stPart->xParam40 = 1.0f;
             p_stPart->xParam44 = AGO_fn_xRandomIn(50.0f, 100.0f);
-            p_stPart->xParam70 = 5.0f;
+            p_stPart->xAlpha = 5.0f;
         }
     }
 }
@@ -1014,7 +1014,7 @@ void CreateType1203AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, voi
     xSize2 = AGO_fn_xRandomIn(0.200000003f, 0.200000003f);
     p_stPart = AGO_vCreatePart(0x4016, &stPos.xX, &stSpeed.xX, 0.5f, xSize2, xSize2, p_vMaterial);
     if (p_stPart != NULL) {
-        p_stPart->xParam70 = 200.0f;
+        p_stPart->xAlpha = 200.0f;
         p_stPart->xParam5c = 1.0f;
         p_stPart->xParam58 = AGO_fn_xRandomIn(50.0f, 80.0f);
         p_stPart->xParam3c = stSpeed.xX;
@@ -1066,12 +1066,12 @@ static MTH_tdxReal AGO_fn_xUpdateCurrentTime(void)
 }
 
 /* Cadence : vrai (et prochaine heure = maintenant + xPeriod) si l'heure *p_xNext est atteinte ; *p_xNext est
- * remise à l'heure courante si elle est nulle ou si AGO_g_bUnknownae38 est posé
+ * remise à l'heure courante si elle est nulle ou si AGO_g_bResetRates est posé
  * EN: Rate: true (and next time = now + xPeriod) if the time *p_xNext is reached; *p_xNext is
- * reset to the current time if it is zero or if AGO_g_bUnknownae38 is set */
+ * reset to the current time if it is zero or if AGO_g_bResetRates is set */
 static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH_tdxReal xPeriod)
 {
-    if (AGO_g_bUnknownae38 != 0 || *p_xNext == 0.0f)
+    if (AGO_g_bResetRates != 0 || *p_xNext == 0.0f)
         *p_xNext = xTime;
     if (*p_xNext > xTime)
         return 0;
@@ -1082,8 +1082,8 @@ static ACP_tdxBool AGO_fn_bTimeGate(MTH_tdxReal *p_xNext, MTH_tdxReal xTime, MTH
 /* ---- création d'une particule et créateurs à réglages d'icône (vague 11) ----
  * EN: ---- creation of a particle and creators with icon settings (wave 11) ---- */
 
-extern MTH_tdxReal AGO_g_xUnknown28cd4;
-extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern MTH_tdxReal AGO_g_xStartFrameOffset;
+extern MTH_tdxReal AGO_g_xCustomIconParam;
 extern void *AGO_g_p_vCustomIconMaterial;
 extern MTH_tdxReal GLI_g_xCyclingTexturesTime;
 
@@ -1125,10 +1125,10 @@ static MTH_tdxReal AGO_fn_xRandomSpread(MTH_tdxReal xSpread)
 #define AGO_C_ulFlagsRotatedFrame 0x90000000u     /* même repère tourné de l'angle xParam68, puis quartet → 0x2
                                                    * EN: same basis rotated by angle xParam68, then nibble → 0x2 */
 #define AGO_C_ulFlagsFade7Mask 0x0000F000u
-#define AGO_C_ulFlagsFade7 0x00007000u            /* xParam70 = 5 au lieu de 255 | EN: xParam70 = 5 instead of 255 */
-#define AGO_C_ulTypeParam70FromSpeed 0x10003300u  /* xParam70 = premier réel de p_xPos2
-                                                   * EN: xParam70 = first float of p_xPos2 */
-#define AGO_C_xInitialParam70 255.0f
+#define AGO_C_ulFlagsFade7 0x00007000u            /* xAlpha = 5 au lieu de 255 | EN: xAlpha = 5 instead of 255 */
+#define AGO_C_ulTypeOpacityFromSpeed 0x10003300u  /* xAlpha = premier réel de p_xPos2
+                                                   * EN: xAlpha = first float of p_xPos2 */
+#define AGO_C_xInitialAlpha 255.0f
 #define AGO_C_xMsToSeconds 0.00100000005f
 #define AGO_C_xQuarterTurn 1.57079625f
 
@@ -1177,24 +1177,24 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
 
     xTime = AGO_fn_xUpdateCurrentTime();
     p_stPart->xBirthTime = xTime;
-    p_stPart->ulUnknown80 = 0;
+    p_stPart->ulId = 0;
     p_stPart->xSize1 = xSize1;
     p_stPart->xSize2 = xSize2;
     p_stPart->ulTimeStamp = AGO_g_ulTimerCurrent;
-    p_stPart->xUnknown68 = xParam68;
+    p_stPart->xLifeParam = xParam68;
     p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
-    /* image de départ (supposé) : temps des textures cycliques tronqué + AGO_g_xUnknown28cd4 (somme en simple
+    /* image de départ (supposé) : temps des textures cycliques tronqué + AGO_g_xStartFrameOffset (somme en simple
      * précision d'un entier exact en double)
-     * EN: starting frame (assumed): truncated time of cyclic textures + AGO_g_xUnknown28cd4 (single-precision sum
+     * EN: starting frame (assumed): truncated time of cyclic textures + AGO_g_xStartFrameOffset (single-precision sum
      * of an integer exact in double) */
-    xFrame = (MTH_tdxReal)((double)R3_FloatToS32(GLI_g_xCyclingTexturesTime) + (double)AGO_g_xUnknown28cd4);
-    p_stPart->ulUnknown04 = AGO_fn_ulFloatToU32(xFrame);
+    xFrame = (MTH_tdxReal)((double)R3_FloatToS32(GLI_g_xCyclingTexturesTime) + (double)AGO_g_xStartFrameOffset);
+    p_stPart->ulStartFrame = AGO_fn_ulFloatToU32(xFrame);
     R3_CopyWord(&p_stPart->xParam58, &GLI_g_xFrameLengthScale);
-    p_stPart->xParam70 = AGO_C_xInitialParam70;
-    if (ulType == AGO_C_ulTypeParam70FromSpeed && p_xPos2 != NULL)
-        R3_CopyWord(&p_stPart->xParam70, &p_xPos2[0]);
+    p_stPart->xAlpha = AGO_C_xInitialAlpha;
+    if (ulType == AGO_C_ulTypeOpacityFromSpeed && p_xPos2 != NULL)
+        R3_CopyWord(&p_stPart->xAlpha, &p_xPos2[0]);
     if ((ulType & AGO_C_ulFlagsFade7Mask) == AGO_C_ulFlagsFade7)
-        p_stPart->xParam70 = 5.0f;
+        p_stPart->xAlpha = 5.0f;
 
     ulPartType = AGO_M_ulType(ulType);
     if (ulPartType == 6) {
@@ -1217,12 +1217,12 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
         p_stPart->stPosition.xX = AGO_fn_xRandomScaled(0.00499999989f);
         p_stPart->stPosition.xY = AGO_fn_xRandomIn(-0.0500000007f, 0.100000001f);
         p_stPart->stPosition.xZ = AGO_fn_xRandomIn(5.0f, 1.0f);
-        p_stPart->xParam70 = 200.0f;
+        p_stPart->xAlpha = 200.0f;
     }
     if (ulPartType == 18) {
         /* un neuvième du trajet de la position initiale vers la « vitesse » (point d'arrivée)
          * EN: one ninth of the path from the initial position to the "velocity" (destination point) */
-        p_stPart->xUnknown68 = 0.0f;
+        p_stPart->xLifeParam = 0.0f;
         p_stPart->stPosition.xX = (p_stPart->stSpeed.xX - p_stPart->stInitialPosition.xX) / 9.0f;
         p_stPart->stPosition.xY = (p_stPart->stSpeed.xY - p_stPart->stInitialPosition.xY) / 9.0f;
         p_stPart->stPosition.xZ = (p_stPart->stSpeed.xZ - p_stPart->stInitialPosition.xZ) / 9.0f;
@@ -1239,7 +1239,7 @@ AGO_tdstPart *AGO_vCreatePart(ubiU32 ulType, float *p_xPos1, float *p_xPos2, flo
         AGO_Define_OrthogonalVectors((MTH3D_tdstVector *)p_xPos2, &stOrtho1, &stOrtho2);
         xAngle = AGO_fn_xRandomScaled(7.0f);
         p_stPart->xParam58 = xAngle;
-        p_stPart->xUnknown04 = AGO_fn_xRandomIn(0.5f, 0.5f);
+        p_stPart->xRotationSpeed = AGO_fn_xRandomIn(0.5f, 0.5f);
         xSin = xParam68 * (MTH_tdxReal)sin((double)xAngle);
         xCos = xParam68 * (MTH_tdxReal)cos((double)xAngle);
         p_stPart->stInitialPosition.xX = R3_FMA(stOrtho2.xX, xCos, R3_FMA(stOrtho1.xX, xSin, p_xPos1[0]));
@@ -1292,7 +1292,7 @@ void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_xSet2[1] = 255.0f;
         p_xSet2[2] = 0.5f;
         AGO_g_p_vCustomIconMaterial = p_vMaterial;
-        AGO_g_xUnknown28cb4 = 0.0f;
+        AGO_g_xCustomIconParam = 0.0f;
     }
     for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
         MTH_tdxReal xSize1;
@@ -1309,11 +1309,11 @@ void CreateType25AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
             MTH_tdxReal xParam40;
 
             R3_CopyWord(&p_stPart->xParam5c, &p_xSet2[2]);
-            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+            R3_CopyWord(&p_stPart->xAlpha, &p_xSet2[1]);
             p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
             p_stPart->p_vMaterial4c = AGO_g_p_vCustomIconMaterial;
             p_stPart->xParam3c = stSpeed.xX;
-            xParam40 = 40.0f + AGO_g_xUnknown28cb4;
+            xParam40 = 40.0f + AGO_g_xCustomIconParam;
             p_stPart->xParam40 = xParam40;
             if (xParam40 < 0.0f)
                 p_stPart->xParam40 = 0.0f;
@@ -1339,9 +1339,9 @@ void CreateType24AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_xSet2[0] = 0.5f;
         p_xSet2[1] = 0.5f;
         p_xSet2[2] = 0.5f;
-        AGO_g_xUnknown28cb4 = 1.0f;
+        AGO_g_xCustomIconParam = 1.0f;
     }
-    R3_CopyWord(&GLI_g_xFrameLengthScale, &AGO_g_xUnknown28cb4);
+    R3_CopyWord(&GLI_g_xFrameLengthScale, &AGO_g_xCustomIconParam);
     for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
         MTH_tdxReal xSize0, xSize1;
         AGO_tdstPart *p_stPart;
@@ -1393,16 +1393,16 @@ void CreateType22AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_stPart = AGO_vCreatePart(0x401c010, &stPos.xX, &stSpeed.xX, p_stVec->xY, p_stVec->xX, p_stVec->xX,
                                    p_vMaterial);
         if (p_stPart != NULL) {
-            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+            R3_CopyWord(&p_stPart->xAlpha, &p_xSet2[1]);
             p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
         }
     }
 }
 
 /* 0x112e0 : (int)xSize particules 0xc703 réparties en travers de la direction horizontale de p_stVec (± UV1[0]),
- * montant à 2 × AGO_g_xUnknown28cb4
+ * montant à 2 × AGO_g_xCustomIconParam
  * EN: (int)xSize 0xc703 particles spread across the horizontal direction of p_stVec (± UV1[0]),
- * rising at 2 × AGO_g_xUnknown28cb4 */
+ * rising at 2 × AGO_g_xCustomIconParam */
 void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
     MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;
@@ -1418,11 +1418,11 @@ void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         p_xSet2[0] = 4.0f;
         p_xSet2[1] = 255.0f;
         p_xSet2[2] = 1.0f;
-        AGO_g_xUnknown28cb4 = 0.0f;
+        AGO_g_xCustomIconParam = 0.0f;
     }
     stSpeed.xX = 0.0f;
     stSpeed.xY = 0.0f;
-    stSpeed.xZ = 2.0f * AGO_g_xUnknown28cb4;
+    stSpeed.xZ = 2.0f * AGO_g_xCustomIconParam;
     xDirX = p_stVec->xX;
     xDirY = p_stVec->xY;
     xZ = p_stVec->xZ;
@@ -1441,10 +1441,10 @@ void CreateType17AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void 
         xSize1 = p_xSet1[1] + AGO_fn_xRandomSpread(p_xSet1[2]);
         p_stPart = AGO_vCreatePart(0xc703, &stPos.xX, &stSpeed.xX, 2.0f, xSize1, xSize1, p_vMaterial);
         if (p_stPart != NULL) {
-            R3_CopyWord(&p_stPart->xParam5c, &AGO_g_xUnknown28cb4);
-            R3_CopyWord(&p_stPart->xParam60, &AGO_g_xUnknown28cb4);
+            R3_CopyWord(&p_stPart->xParam5c, &AGO_g_xCustomIconParam);
+            R3_CopyWord(&p_stPart->xParam60, &AGO_g_xCustomIconParam);
             p_stPart->xFadeSpeed = 255.0f / p_xSet2[0];
-            R3_CopyWord(&p_stPart->xParam70, &p_xSet2[1]);
+            R3_CopyWord(&p_stPart->xAlpha, &p_xSet2[1]);
         }
     }
 }
@@ -1505,8 +1505,8 @@ void CreateType6AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
  * motionless, at the same place */
 void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial, float xSize)
 {
-    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, écart de taille, écart de AGO_g_xUnknown28cd4
-                                                * EN: size, size spread, spread of AGO_g_xUnknown28cd4 */
+    MTH_tdxReal *p_xSet1 = AGO_g_a2_xIconUV1;  /* taille, écart de taille, écart de AGO_g_xStartFrameOffset
+                                                * EN: size, size spread, spread of AGO_g_xStartFrameOffset */
     MTH_tdxReal *p_xSet2 = AGO_g_a2_xIconUV2;  /* GLI_g_xFrameLengthScale ± écart, échelle du halo
                                                 * EN: GLI_g_xFrameLengthScale ± spread, halo scale */
     MTH3D_tdstVector stPos, stSpeed;
@@ -1520,7 +1520,7 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
         p_xSet2[1] = 0.200000003f;
         p_xSet2[2] = 0.5f;
         AGO_g_p_vCustomIconMaterial = NULL;
-        AGO_g_xUnknown28cb4 = 3.0f;
+        AGO_g_xCustomIconParam = 3.0f;
     }
     for (ulNb = AGO_fn_ulFloatToU32(xSize); ulNb != 0; ulNb--) {
         MTH_tdxReal xSize1;
@@ -1534,7 +1534,7 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
         xSize1 = p_xSet1[0] + AGO_fn_xRandomSpread(p_xSet1[1]);
         /* sic ? : hasard dans [-UV1[2], 0] seulement (l'amplitude n'est pas doublée, contrairement aux autres)
          * EN: sic?: random in [-UV1[2], 0] only (the amplitude is not doubled, unlike the others) */
-        AGO_g_xUnknown28cd4 = 60.0f * AGO_fn_xRandomIn(-p_xSet1[2], p_xSet1[2]);
+        AGO_g_xStartFrameOffset = 60.0f * AGO_fn_xRandomIn(-p_xSet1[2], p_xSet1[2]);
         GLI_g_xFrameLengthScale = p_xSet2[0] + AGO_fn_xRandomSpread(p_xSet2[1]);
         AGO_vCreatePart(0x4100001, &stPos.xX, &stSpeed.xX, p_stVec->xX, xSize1, xSize1, p_vMaterial);
         if (AGO_g_p_vCustomIconMaterial != NULL) {
@@ -1542,7 +1542,7 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
             AGO_tdstPart *p_stPart;
 
             xSize1 = xSize1 * p_xSet2[2];
-            AGO_g_xUnknown28cd4 = 0.0f;
+            AGO_g_xStartFrameOffset = 0.0f;
             GLI_g_xFrameLengthScale = 1.0f;
             stSpeed.xX = 0.0f;
             stSpeed.xY = 0.0f;
@@ -1550,11 +1550,11 @@ void CreateType3AGO(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *
             p_stPart = AGO_vCreatePart(0x100705, &stPos.xX, &stSpeed.xX, p_stVec->xX, xSize1, xSize1,
                                        p_vHaloMaterial);
             if (p_stPart != NULL) {
-                MTH_tdxReal xValue = xSize1 * AGO_g_xUnknown28cb4;
+                MTH_tdxReal xValue = xSize1 * AGO_g_xCustomIconParam;
 
                 p_stPart->xParam60 = xValue;
                 p_stPart->xParam5c = xValue;
-                p_stPart->xParam70 = 128.0f;
+                p_stPart->xAlpha = 128.0f;
             }
         }
     }
@@ -1796,9 +1796,9 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
 /* ---- affichage d'une particule (vague 11) ---- | EN: ---- display of a particle (wave 11) ---- */
 
 extern ubiU8 SCT_g_bOnlySpecialCharacters;
-extern ubiU32 AGO_g_ulUnknown28cdc;
+extern ubiU32 AGO_g_bOddFrame;
 extern MTH3D_tdstVector AGO_g_stMainCharPosition2;
-extern MTH3D_tdstVector AGO_g_stUnknownae2c;
+extern MTH3D_tdstVector AGO_g_stWind;
 extern ubiU8 GLI_g_bDrawingWorldSprite;
 
 /* Les tracés suivants laissent dans r3 un octet que l'original teste (non nul : la particule meurt) : ils sont
@@ -1832,8 +1832,8 @@ void GLI_vDrawWorldSemiLookatSprite(float *p_fStart, float *p_fEnd, void *p_vMat
                                                * stSpeed */
 #define AGO_C_ulTypeSpiral 20                 /* ruban en spirale autour du perso principal (supposé)
                                                * EN: spiral ribbon around the main character (assumed) */
-#define AGO_C_ulTypeSpiralCurrent 22          /* ruban en spirale qui dérive (vent : AGO_g_stUnknownae2c)
-                                               * EN: drifting spiral ribbon (wind: AGO_g_stUnknownae2c) */
+#define AGO_C_ulTypeSpiralCurrent 22          /* ruban en spirale qui dérive (vent : AGO_g_stWind)
+                                               * EN: drifting spiral ribbon (wind: AGO_g_stWind) */
 #define AGO_C_ulTypeRibbon 23                 /* quadrilatère orienté par stSpeed
                                                * EN: quadrilateral oriented by stSpeed */
 #define AGO_C_ulTypeAlphaFromSpeed 33         /* opacité = 255 × stSpeed.xX | EN: opacity = 255 × stSpeed.xX */
@@ -1913,7 +1913,7 @@ static void AGO_fn_vDisplayTrail(AGO_tdstPart *p_stPart, GLD_tdstViewportAttribu
         }
         GLI_vSetGlobalAlpha(xAlpha);
         GLI_vDrawWorldOrthoPlanarSprite(&stDraw.xX, p_stPart->p_stMaterial, xSize, xSize, p_stVpt,
-                                        p_stPart->ulUnknown04, &stOrtho1, &stOrtho2);
+                                        p_stPart->ulStartFrame, &stOrtho1, &stOrtho2);
     }
 }
 
@@ -1962,7 +1962,7 @@ static void AGO_fn_vDisplayChain(AGO_tdstPart *p_stPart, GLD_tdstViewportAttribu
         stNext.xY = stNext.xY + R3_FMA(xA, stOrtho1.xY, xB * stOrtho2.xY);
         stNext.xZ = stNext.xZ + R3_FMA(xA, stOrtho1.xZ, xB * stOrtho2.xZ);
         GLI_vDrawWorldSemiLookatSprite(&stPrev.xX, &stNext.xX, p_stPart->p_stMaterial, p_stPart->xSize1, p_stVpt,
-                                       (MTH_tdxReal)p_stPart->ulUnknown04, 0, i == 0 ? 0.0f : xWidth, xEndWidth);
+                                       (MTH_tdxReal)p_stPart->ulStartFrame, 0, i == 0 ? 0.0f : xWidth, xEndWidth);
         stPrev = stNext;
     }
 }
@@ -2012,18 +2012,18 @@ static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttri
     if (ulHigh == AGO_C_ulDrawSegmentFlat) {
         if (SCT_g_bOnlySpecialCharacters == 0)
             GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, 0.400000006f, p_stPart->xSize1,
-                                            p_stVpt, p_stPart->ulUnknown04, &stSide, &stDir);
+                                            p_stVpt, p_stPart->ulStartFrame, &stSide, &stDir);
         return;
     }
     if (ulHigh == AGO_C_ulDrawSegmentCross) {
         xWidth = 0.300000012f;
         GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
-                                        p_stPart->ulUnknown04, &stSide, &stDir);
+                                        p_stPart->ulStartFrame, &stSide, &stDir);
     } else {
         xWidth = 0.100000001f;
-        if (AGO_g_ulUnknown28cdc != 0) {
+        if (AGO_g_bOddFrame != 0) {
             GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
-                                            p_stPart->ulUnknown04, &stSide, &stDir);
+                                            p_stPart->ulStartFrame, &stSide, &stDir);
             return;
         }
     }
@@ -2032,16 +2032,16 @@ static void AGO_fn_vDisplaySegment(AGO_tdstPart *p_stPart, GLD_tdstViewportAttri
     stCross.xY = R3_FMS(stDir.xZ, stSide.xX, stDir.xX * stSide.xZ);
     stCross.xZ = R3_FMS(stDir.xX, stSide.xY, stDir.xY * stSide.xX);
     GLI_vDrawWorldOrthoPlanarSprite(&stMiddle.xX, p_stPart->p_stMaterial, xWidth, p_stPart->xSize1, p_stVpt,
-                                    p_stPart->ulUnknown04, &stCross, &stDir);
+                                    p_stPart->ulStartFrame, &stCross, &stDir);
 }
 
 /* Types 20 et 22 : ruban en spirale descendante, quadrilatères de hauteur xSize2 tracés tant que l'angle (parti de
- * stSpeed.xX, pas de 2π/10 ou 2π/12) n'est pas descendu sous xParam3c, xParam40 au plus ; opacité de xParam70 vers 0
+ * stSpeed.xX, pas de 2π/10 ou 2π/12) n'est pas descendu sous xParam3c, xParam40 au plus ; opacité de xAlpha vers 0
  * en xParam40 pas. Type 20 : autour du perso principal (copie de sa position, Z relevé de stInitialPosition.xZ),
  * rayon xSize1 ; type 22 : autour de stInitialPosition (relue à chaque pas), le rayon croît de 0,2 par pas.
  * EN: Types 20 and 22: descending spiral ribbon, quadrilaterals of height xSize2 drawn as long as the angle
  * (starting
- * from stSpeed.xX, step of 2π/10 or 2π/12) has not gone below xParam3c, xParam40 at most; opacity from xParam70
+ * from stSpeed.xX, step of 2π/10 or 2π/12) has not gone below xParam3c, xParam40 at most; opacity from xAlpha
  * to 0 in xParam40 steps. Type 20: around the main character (copy of its position, Z raised by
  * stInitialPosition.xZ), radius xSize1; type 22: around stInitialPosition (reread at each step), the radius grows
  * by 0.2 per step. */
@@ -2053,7 +2053,7 @@ static void AGO_fn_vDisplaySpiral(AGO_tdstPart *p_stPart, GLD_tdstViewportAttrib
     ubiS32 lNb;
 
     xAngle = p_stPart->stSpeed.xX;
-    xAlpha = p_stPart->xParam70;
+    xAlpha = p_stPart->xAlpha;
     xHeight = p_stPart->xSize2;
     xRadius = p_stPart->xSize1;
     if (bType22) {
@@ -2127,13 +2127,13 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
         p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + xOffY;
         p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + xOffZ;
     } else if (ulType == AGO_C_ulTypeAlphaFromSpeed) {
-        p_stPart->xParam70 = AGO_C_xMaxAlpha * p_stPart->stSpeed.xX;
+        p_stPart->xAlpha = AGO_C_xMaxAlpha * p_stPart->stSpeed.xX;
     }
 
     ulFlags = p_stPart->ulFlags;
     GLI_g_bDrawingWorldSprite = (ulFlags & AGO_C_ulFlagNoDrawingSprite) == 0;
     GLI_g_xFrameLengthScale = AGO_M_ulType(ulFlags) == AGO_C_ulTypeNoAnimScale ? 1.0f : p_stPart->xParam58;
-    GLI_vSetGlobalAlpha(p_stPart->xParam70 < AGO_C_xMaxAlpha ? p_stPart->xParam70 : AGO_C_xMaxAlpha);
+    GLI_vSetGlobalAlpha(p_stPart->xAlpha < AGO_C_xMaxAlpha ? p_stPart->xAlpha : AGO_C_xMaxAlpha);
     p_vMaterial = p_stPart->p_stMaterial;
     if (p_vMaterial == NULL)
         return;
@@ -2143,7 +2143,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
         ulType = AGO_M_ulType(ulFlags);
         ulHigh = ulFlags & AGO_C_ulFlagsHighMask;
         if (ulType == AGO_C_ulTypeFrame) {
-            GLI_vDisplayFrame(&p_stPart->stInitialPosition.xX, &p_stPart->stSpeed.xX, p_stPart->xParam70, p_stVpt);
+            GLI_vDisplayFrame(&p_stPart->stInitialPosition.xX, &p_stPart->stSpeed.xX, p_stPart->xAlpha, p_stVpt);
             if (HIE_g_ulFakeInstanceCondition == 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
         } else if (ulHigh == AGO_C_ulDrawOrthoFromSpeed) {
@@ -2165,17 +2165,17 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
                 stAxis2.xY = stAxis2.xY * xInv;
                 if (GLI_vDrawWorldOrthoPlanarSprite(&p_stPart->stInitialPosition.xX, p_stPart->p_stMaterial,
                                                     p_stPart->xSize1, p_stPart->xSize2, p_stVpt,
-                                                    p_stPart->ulUnknown04, &stAxis1, &stAxis2)
+                                                    p_stPart->ulStartFrame, &stAxis1, &stAxis2)
                     != 0)
                     p_stPart->ulFlags |= AGO_C_ulFlagDead;
             }
         } else if (ulHigh == AGO_C_ulDrawSemiLookat) {
             GLI_vDrawWorldSemiLookatSprite(&p_stPart->stInitialPosition.xX, &p_stPart->stSpeed.xX, p_vMaterial,
-                                           p_stPart->xSize1, p_stVpt, (MTH_tdxReal)p_stPart->ulUnknown04, 1, 0.0f,
+                                           p_stPart->xSize1, p_stVpt, (MTH_tdxReal)p_stPart->ulStartFrame, 1, 0.0f,
                                            0.0f);
         } else if (ulHigh == AGO_C_ulDrawUVAnimation) {
             if (GLI_vDrawWorldSpriteWithUVAnimation(p_vMaterial, &p_stPart->stInitialPosition, p_stPart->xSize1,
-                                                    p_stPart->xSize2, (MTH_tdxReal)p_stPart->ulUnknown04)
+                                                    p_stPart->xSize2, (MTH_tdxReal)p_stPart->ulStartFrame)
                 != 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
         } else if (ulType == AGO_C_ulTypeTrail) {
@@ -2189,7 +2189,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
             MTH_tdxReal xFrame;
 
             AGO_fn_vDisplaySpiral(p_stPart, p_stVpt, 0);
-            GLI_vSetGlobalAlpha(p_stPart->xParam70 * (MTH_tdxReal)rand() / AGO_C_xRandMax);
+            GLI_vSetGlobalAlpha(p_stPart->xAlpha * (MTH_tdxReal)rand() / AGO_C_xRandMax);
             xFrame = AGO_g_xFrameParam;
             p_stPart->stSpeed.xX = R3_FMA(p_stPart->stSpeed.xY, xFrame, p_stPart->stSpeed.xX);
             p_stPart->xSize1 = R3_FMA(p_stPart->xParam5c, xFrame, p_stPart->xSize1);
@@ -2199,9 +2199,9 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
 
             AGO_fn_vDisplaySpiral(p_stPart, p_stVpt, 1);
             xFrame = AGO_g_xFrameParam;
-            xWindX = AGO_g_stUnknownae2c.xX;
-            xWindY = AGO_g_stUnknownae2c.xY;
-            xWindZ = AGO_g_stUnknownae2c.xZ;
+            xWindX = AGO_g_stWind.xX;
+            xWindY = AGO_g_stWind.xY;
+            xWindZ = AGO_g_stWind.xZ;
             p_stPart->stSpeed.xX = R3_FMA(2.0f, p_stPart->stSpeed.xY * xFrame, p_stPart->stSpeed.xX);
             p_stPart->xSize1 = R3_FMA(3.0f, p_stPart->xParam5c * xFrame, p_stPart->xSize1);
             p_stPart->stSpeed.xY = R3_FMA(2.0f, 3.0f * xFrame, p_stPart->stSpeed.xY);
@@ -2222,7 +2222,7 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
             AGO_fn_vSet(&stB, R3_FMA(xL, xVX, stA.xX), R3_FMA(xL, xVY, stA.xY), R3_FMA(xL, xVZ, stA.xZ));
             AGO_fn_vSet(&stC, R3_FMA(xW, -xVY, stB.xX), R3_FMA(xW, xVX, stB.xY), R3_FMA(xW, 0.0f, stB.xZ));
             AGO_fn_vSet(&stD, R3_FMA(xW, -xVY, stA.xX), R3_FMA(xW, xVX, stA.xY), R3_FMA(xW, 0.0f, stA.xZ));
-            GLI_vSetGlobalAlpha(p_stPart->xParam70);
+            GLI_vSetGlobalAlpha(p_stPart->xAlpha);
             GLI_vDrawWorldQuad(p_stVpt, &stA.xX, &stB.xX, &stC.xX, &stD.xX, p_stPart->p_stMaterial);
             xFrame = AGO_g_xFrameParam;
             p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->xParam3c, p_stPart->stSpeed.xX * xFrame,
@@ -2231,36 +2231,36 @@ void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
                                                     p_stPart->stInitialPosition.xY);
             if (p_stPart->xParam40 == 1.0f) {
                 /* apparition jusqu'à xParam44, puis extinction | EN: fade-in until xParam44, then fade-out */
-                xAlpha = R3_FMA(700.0f, xFrame, p_stPart->xParam70);
-                p_stPart->xParam70 = xAlpha;
+                xAlpha = R3_FMA(700.0f, xFrame, p_stPart->xAlpha);
+                p_stPart->xAlpha = xAlpha;
                 if (!(xAlpha < p_stPart->xParam44)) {
                     p_stPart->xParam40 = 0.0f;
-                    p_stPart->xParam70 = p_stPart->xParam44;
+                    p_stPart->xAlpha = p_stPart->xParam44;
                 }
             } else {
-                xAlpha = -R3_FMS(400.0f, xFrame, p_stPart->xParam70);
-                p_stPart->xParam70 = xAlpha;
+                xAlpha = -R3_FMS(400.0f, xFrame, p_stPart->xAlpha);
+                p_stPart->xAlpha = xAlpha;
                 if (!(xAlpha > 0.0f)) {
                     p_stPart->ulFlags |= AGO_C_ulFlagDead;
-                    p_stPart->xParam70 = 0.0f;
+                    p_stPart->xAlpha = 0.0f;
                 }
             }
         } else if (ulHigh == AGO_C_ulFlagsOrthoFromSpeed) {
             if (GLI_vDrawWorldOrthoPlanarSprite(&p_stPart->stInitialPosition.xX, p_vMaterial, p_stPart->xSize1,
-                                                p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04,
+                                                p_stPart->xSize2, p_stVpt, p_stPart->ulStartFrame,
                                                 &p_stPart->stPosition, &p_stPart->stParam3c)
                 != 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
         } else if (ulHigh == AGO_C_ulDrawPlanar) {
             if (GLI_vDrawWorldPlanarSprite(&p_stPart->stInitialPosition.xX, p_vMaterial, p_stPart->xSize1,
-                                           p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04)
+                                           p_stPart->xSize2, p_stVpt, p_stPart->ulStartFrame)
                 != 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
         } else {
             if (ulFlags & AGO_C_ulFlagLiftBySize)
                 p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + p_stPart->xSize2;
             if (GLI_vDrawWorldSprite(&p_stPart->stInitialPosition.xX, p_stPart->p_stMaterial, p_stPart->xSize1,
-                                     p_stPart->xSize2, p_stVpt, p_stPart->ulUnknown04)
+                                     p_stPart->xSize2, p_stVpt, p_stPart->ulStartFrame)
                 != 0)
                 p_stPart->ulFlags |= AGO_C_ulFlagDead;
             if (p_stPart->ulFlags & AGO_C_ulFlagLiftBySize)
@@ -2315,9 +2315,9 @@ void AGO_vReDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
     GLI_v_DisplayTobies(p_stVpt);
     GLI_vEndWorldSprites();
 
-    if (AGO_g_ulUnknown21600 != 0) {
+    if (AGO_g_ulNbLights != 0) {
         GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
-        for (i = 0; i < AGO_g_ulUnknown21600; i++)
+        for (i = 0; i < AGO_g_ulNbLights; i++)
             if (LUM_g_a_cLightActive[i] != 0)
                 GLI_vDrawWorldSprite(&LUM_g_a_stLightPositions[i].xX, AGO_g_p_vLightSpriteMaterial,
                                      AGO_C_xLightSpriteSize, AGO_C_xLightSpriteSize, p_stVpt, 1);
@@ -2365,11 +2365,11 @@ void AGO_vReDisplayAllParts(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_bDisplaying2D = 0;
     AGO_g_ulUnknown28c98 = 0;
     GLI_vSetGlobalAlpha(xSavedAlpha);
-    AGO_g_bUnknownae38 = 0;
+    AGO_g_bResetRates = 0;
 }
 
 extern MTH3D_tdstVector AGO_g_stMainCharPosition;
-extern ubiU32 AGO_g_ulUnknown28cdc;
+extern ubiU32 AGO_g_bOddFrame;
 extern MTH3D_tdstVector AGO_g_stMainCharPrevPosition;
 extern MTH3D_tdstVector AGO_g_stMainCharPosition2;
 extern ubiS32 AGO_g_bSpecialCharactersMode;
@@ -2396,14 +2396,14 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
 #define AGO_C_xDefaultFrameLength 0.0166666675f
 #define AGO_C_xFootStepFadeSpeed 0.00999999978f
 #define AGO_C_ucRandomFogPeriod 10
-#define AGO_C_ulFlagLifeTime 0x00010000u      /* tuée quand l'âge dépasse xUnknown68
-                                               * EN: killed when the age exceeds xUnknown68 */
-#define AGO_C_ulFlagCountDown 0x00200000u     /* xUnknown68 décrémenté de 1 à chaque trame, tuée sous 0
-                                               * EN: xUnknown68 decremented by 1 each frame, killed below 0 */
-#define AGO_C_ulFlagKillAboveZ 0x00040000u    /* tuée quand Z initial > xUnknown68 (supposé)
-                                               * EN: killed when initial Z > xUnknown68 (assumed) */
-#define AGO_C_ulFlagKillBelowZ 0x00100000u    /* tuée quand Z initial < xUnknown68 (supposé)
-                                               * EN: killed when initial Z < xUnknown68 (assumed) */
+#define AGO_C_ulFlagLifeTime 0x00010000u      /* tuée quand l'âge dépasse xLifeParam
+                                               * EN: killed when the age exceeds xLifeParam */
+#define AGO_C_ulFlagCountDown 0x00200000u     /* xLifeParam décrémenté de 1 à chaque trame, tuée sous 0
+                                               * EN: xLifeParam decremented by 1 each frame, killed below 0 */
+#define AGO_C_ulFlagKillAboveZ 0x00040000u    /* tuée quand Z initial > xLifeParam (supposé)
+                                               * EN: killed when initial Z > xLifeParam (assumed) */
+#define AGO_C_ulFlagKillBelowZ 0x00100000u    /* tuée quand Z initial < xLifeParam (supposé)
+                                               * EN: killed when initial Z < xLifeParam (assumed) */
 #define AGO_C_ulFlagNoDrawingWorldSprite 0x04000000u
 #define AGO_C_ulFlagNoWorldSpriteFlag 0x00400000u
 #define AGO_C_ulFlagSpawnOnDeath1 0x00020000u /* les deux : une particule 68 peut naître à la mort (supposé)
@@ -2443,8 +2443,8 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     ubiU8 ucOnlySpecial;
     ubiU32 i;
 
-    if (AGO_g_ucUnknown28c7c == 0) {
-        AGO_g_ucUnknown28c7c = 1;
+    if (AGO_g_bMainCharPositionKnown == 0) {
+        AGO_g_bMainCharPositionKnown = 1;
     } else {
         AGO_g_stMainCharPrevPosition.xX = AGO_g_stMainCharPosition.xX;
         AGO_g_stMainCharPrevPosition.xY = AGO_g_stMainCharPosition.xY;
@@ -2464,17 +2464,17 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
 
     /* heure et durée de trame (nulle en pause, bornée) | EN: time and frame duration (zero when paused, clamped) */
     xTime = AGO_fn_xUpdateCurrentTime();
-    if (AGO_g_xUnknown28c8c == 0.0f) {
+    if (AGO_g_xLastFrameTime == 0.0f) {
         AGO_g_xFrameParam = 0.0f;
-        AGO_g_xUnknown28c8c = xTime;
+        AGO_g_xLastFrameTime = xTime;
     } else if (fn_bIsEngineInPause() != 0 || EngineIsFrozen() != 0) {
         AGO_g_xFrameParam = 0.0f;
-        GLI_g_xCurrentTime = AGO_g_xUnknown28c8c;
+        GLI_g_xCurrentTime = AGO_g_xLastFrameTime;
     } else {
         MTH_tdxReal xNow = GLI_g_xCurrentTime;
 
-        AGO_g_xFrameParam = xNow - AGO_g_xUnknown28c8c;
-        AGO_g_xUnknown28c8c = xNow;
+        AGO_g_xFrameParam = xNow - AGO_g_xLastFrameTime;
+        AGO_g_xLastFrameTime = xNow;
     }
     if (AGO_g_xFrameParam > AGO_C_xMaxFrameLength)
         AGO_g_xFrameParam = AGO_C_xDefaultFrameLength;
@@ -2484,11 +2484,11 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     /* passage au mode « seulement les persos spéciaux » (ou retour) : toutes les particules disparaissent
      * EN: switch to "special characters only" mode (or back): all particles disappear */
     ucOnlySpecial = SCT_g_bOnlySpecialCharacters;
-    if (ucOnlySpecial != 0 && AGO_g_bSpecialCharactersMode == 0 && AGO_g_ucUnknown28ca0 == 0) {
+    if (ucOnlySpecial != 0 && AGO_g_bSpecialCharactersMode == 0 && AGO_g_bLockSpecialCharactersMode == 0) {
         AGO_g_bSpecialCharactersMode = 1;
         AGO_g_ulNbParts = 0;
         AGO_g_lNbLimitedParts = 0;
-    } else if (ucOnlySpecial == 0 && AGO_g_bSpecialCharactersMode != 0 && AGO_g_ucUnknown28ca0 == 0) {
+    } else if (ucOnlySpecial == 0 && AGO_g_bSpecialCharactersMode != 0 && AGO_g_bLockSpecialCharactersMode == 0) {
         AGO_g_bSpecialCharactersMode = 0;
         AGO_g_ulNbParts = 0;
         AGO_g_lNbLimitedParts = 0;
@@ -2543,9 +2543,9 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
 #endif
     GLI_v_DisplayTobies(p_stVpt);
     GLI_vEndWorldSprites();
-    if (AGO_g_ulUnknown21600 != 0) {
+    if (AGO_g_ulNbLights != 0) {
         GLI_vSetGlobalAlpha(AGO_C_xMaxAlpha);
-        for (i = 0; i < AGO_g_ulUnknown21600; i++)
+        for (i = 0; i < AGO_g_ulNbLights; i++)
             if (LUM_g_a_cLightActive[i] != 0)
                 GLI_vDrawWorldSprite(&LUM_g_a_stLightPositions[i].xX, AGO_g_p_vLightSpriteMaterial,
                                      AGO_C_xLightSpriteSize, AGO_C_xLightSpriteSize, p_stVpt, 1);
@@ -2557,7 +2557,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     }
 
     /* mort des particules | EN: death of particles */
-    AGO_g_ulUnknown28cdc = AGO_g_ulUnknown28cdc == 0;
+    AGO_g_bOddFrame = AGO_g_bOddFrame == 0;
     xSavedAlpha = GLI_vGetGlobalAlpha();
     GLI_g_bWorldSpriteFlag = 1;
     for (i = 0; i < AGO_g_ulNbParts; i++) {
@@ -2567,21 +2567,21 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
         ubiU8 ucResult;
 
         if (ulFlags & AGO_C_ulFlagLifeTime) {
-            if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xUnknown68)
+            if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xLifeParam)
                 bKill = 1;
         } else if (ulFlags & AGO_C_ulFlagCountDown) {
-            p_stPart->xUnknown68 = p_stPart->xUnknown68 - 1.0f;
-            if (p_stPart->xUnknown68 < 0.0f)
+            p_stPart->xLifeParam = p_stPart->xLifeParam - 1.0f;
+            if (p_stPart->xLifeParam < 0.0f)
                 bKill = 1;
         }
         if (ulFlags & AGO_C_ulFlagKillAboveZ) {
-            if (p_stPart->stInitialPosition.xZ > p_stPart->xUnknown68)
+            if (p_stPart->stInitialPosition.xZ > p_stPart->xLifeParam)
                 bKill = 1;
         } else if (ulFlags & AGO_C_ulFlagKillBelowZ) {
-            if (p_stPart->stInitialPosition.xZ < p_stPart->xUnknown68)
+            if (p_stPart->stInitialPosition.xZ < p_stPart->xLifeParam)
                 bKill = 1;
         }
-        if (!(p_stPart->xParam70 > 0.0f))
+        if (!(p_stPart->xAlpha > 0.0f))
             bKill = 1;
         GLI_g_ucWorldSpriteResult = 0;
         if ((p_stPart->ulFlags & AGO_C_ulFlagNoDrawingWorldSprite) == 0)
@@ -2589,7 +2589,7 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
         GLI_g_xFrameLengthScale =
             AGO_M_ulType(p_stPart->ulFlags) == AGO_C_ulTypeFixedFrameScale ? 1.0f : p_stPart->xParam58;
         GLI_g_bWorldSpriteFlag = (p_stPart->ulFlags & AGO_C_ulFlagNoWorldSpriteFlag) == 0;
-        GLI_g_xWorldSpriteParam = (MTH_tdxReal)p_stPart->ulUnknown04;
+        GLI_g_xWorldSpriteParam = (MTH_tdxReal)p_stPart->ulStartFrame;
         p_stPart->ulDisplayGroup = (ubiU32)GLI_xRefreshAnimatedTextureIfNeeded(p_stPart->p_stMaterial);
         ucResult = GLI_g_ucWorldSpriteResult;
         GLI_g_bDrawingWorldSprite = 0;
@@ -2643,20 +2643,20 @@ void AGO_vProcessAllParts(GLD_tdstViewportAttributes *p_stVpt)
     AGO_g_bDisplaying2D = 0;
     AGO_g_ulUnknown28c98 = 0;
     GLI_vSetGlobalAlpha(xSavedAlpha);
-    AGO_g_bUnknownae38 = 0;
+    AGO_g_bResetRates = 0;
 }
 
 /* ==== Vague 9 : AGO_vAddParticle ========================================================================
  * EN: ==== Wave 9: AGO_vAddParticle ======================================================================== */
 
 extern ubiU32 AGO_g_bAGO2TypesRegistered;
-extern MTH_tdxReal AGO_g_xUnknown28cd4;
+extern MTH_tdxReal AGO_g_xStartFrameOffset;
 extern MTH_tdxReal AGO_g_xNextType10Time;
 extern MTH_tdxReal AGO_g_xNextType26Time;
 extern MTH_tdxReal AGO_g_xNextType27Time;
 extern MTH_tdxReal AGO_g_xNextType31Time;
 extern void *AGO_g_p_vCustomIconMaterial;
-extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern MTH_tdxReal AGO_g_xCustomIconParam;
 
 void AGO2_vFirstInitAndRegisterAGO2Types(void);
 void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *p_stPos2, void *p_stMaterial,
@@ -2688,9 +2688,9 @@ static ACP_tdxBool AGO_fn_bAlwaysCreated(ubiU32 ulType)
     return ulType == 110 || ulType == 125 || ulType == 120 || ulType == 50 || ulType == 4600 || ulType == 4601;
 }
 
-/* Type 7 : toutes les 0,2 s (sans AGO_g_bUnknownae38), une particule 0x10003100 (ou 0x10003300) le long de stVec.
+/* Type 7 : toutes les 0,2 s (sans AGO_g_bResetRates), une particule 0x10003100 (ou 0x10003300) le long de stVec.
  * Rend 0 si la cadence n'est pas atteinte.
- * EN: Type 7: every 0.2 s (without AGO_g_bUnknownae38), a 0x10003100 (or 0x10003300) particle along stVec.
+ * EN: Type 7: every 0.2 s (without AGO_g_bResetRates), a 0x10003100 (or 0x10003300) particle along stVec.
  * Returns 0 if the rate is not reached. */
 static ACP_tdxBool AGO_fn_bAddType7(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stVec, void *p_vMaterial)
 {
@@ -2698,14 +2698,14 @@ static ACP_tdxBool AGO_fn_bAddType7(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector 
 
     AGO_g_p_vType7Material = p_vMaterial;
     xTime = AGO_fn_xUpdateCurrentTime();
-    if (0.0f == AGO_g_xUnknown28c80)
-        AGO_g_xUnknown28c80 = xTime;
-    if (AGO_g_xUnknown28c80 > xTime)
+    if (0.0f == AGO_g_xType7NextTime)
+        AGO_g_xType7NextTime = xTime;
+    if (AGO_g_xType7NextTime > xTime)
         return 0;
-    AGO_g_xUnknown28c80 = 0.200000003f + xTime;
+    AGO_g_xType7NextTime = 0.200000003f + xTime;
     if (p_stVec->xX > AGO_C_xMaxSpeedX)
         p_stVec->xX = AGO_C_xClampedSpeedX;
-    AGO_vCreatePart(AGO_g_ucUnknown28c94 != 0 ? 0x10003100u : 0x10003300u, &p_stPos->xX, &p_stVec->xX, p_stVec->xX,
+    AGO_vCreatePart(AGO_g_bReducedParticles != 0 ? 0x10003100u : 0x10003300u, &p_stPos->xX, &p_stVec->xX, p_stVec->xX,
                     p_stVec->xZ, p_stVec->xZ, p_vMaterial);
     return 1;
 }
@@ -2805,7 +2805,7 @@ static ACP_tdxBool AGO_fn_bRandomTimeGate(MTH_tdxReal *p_xNext)
 {
     MTH_tdxReal xTime = AGO_fn_xUpdateCurrentTime();
 
-    if (AGO_g_bUnknownae38 != 0 || 0.0f == *p_xNext)
+    if (AGO_g_bResetRates != 0 || 0.0f == *p_xNext)
         *p_xNext = xTime;
     if (*p_xNext > xTime)
         return 0;
@@ -2957,10 +2957,10 @@ extern AGO_V4D AGO_g_stFogDirection;
 extern AGO_V4D AGO_g_stFogPosition;
 extern MTH_tdxReal AGO_g_a3_xType132Angles[3];
 extern ubiS8 GLI_g_bRandomFog;
-extern MTH_tdxReal AGO_g_xUnknown28c80;
+extern MTH_tdxReal AGO_g_xType7NextTime;
 extern AGO_tdstGauge AGO_g_a_stGauges[];
-extern ubiU8 AGO_g_ucUnknown28c94;
-extern ubiU8 AGO_g_ucUnknown28ca0;
+extern ubiU8 AGO_g_bReducedParticles;
+extern ubiU8 AGO_g_bLockSpecialCharactersMode;
 extern ubiS8 LUM_g_a_cLightActive[];
 extern MTH4D_tdstVector LUM_g_a_stLightPositions[];
 
@@ -3204,7 +3204,7 @@ static void AGO_fn_vAddType163(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_st
     p_stPart->stPosition.xX = p_stEnd->xX;
     p_stPart->stPosition.xY = p_stEnd->xY;
     p_stPart->stPosition.xZ = p_stEnd->xZ;
-    AGO_g_ucUnknown28ca0 = 1;
+    AGO_g_bLockSpecialCharactersMode = 1;
 }
 
 /* Type 175 : 12 particules 18 tirées sur un disque perpendiculaire à (vec - pos), de rayon xSize / 2 autour de
@@ -3398,22 +3398,22 @@ static ACP_tdxBool AGO_fn_bNormalizeVec(MTH3D_tdstVector *p_stVec, MTH3D_tdstVec
     return 1;
 }
 
-/* Type 4604 : comme le type 7 de AGO_vAddParticle, toutes les 0,2 s (cadence AGO_g_xUnknown28c80)
- * EN: Type 4604: like type 7 of AGO_vAddParticle, every 0.2 s (rate AGO_g_xUnknown28c80) */
+/* Type 4604 : comme le type 7 de AGO_vAddParticle, toutes les 0,2 s (cadence AGO_g_xType7NextTime)
+ * EN: Type 4604: like type 7 of AGO_vAddParticle, every 0.2 s (rate AGO_g_xType7NextTime) */
 static void AGO_fn_vAddType4604(MTH3D_tdstVector *p_stPos, MTH3D_tdstVector *p_stSpeed, void *p_vMaterial)
 {
     MTH_tdxReal xTime;
 
     AGO_g_p_vType7Material = p_vMaterial;
     xTime = AGO_fn_xUpdateCurrentTime();
-    if (0.0f == AGO_g_xUnknown28c80)
-        AGO_g_xUnknown28c80 = xTime;
-    if (AGO_g_xUnknown28c80 > xTime)
+    if (0.0f == AGO_g_xType7NextTime)
+        AGO_g_xType7NextTime = xTime;
+    if (AGO_g_xType7NextTime > xTime)
         return;
-    AGO_g_xUnknown28c80 = 0.200000003f + xTime;
+    AGO_g_xType7NextTime = 0.200000003f + xTime;
     if (p_stSpeed->xX > 300.0f)
         p_stSpeed->xX = 250.0f;
-    AGO_vCreatePart(AGO_g_ucUnknown28c94 != 0 ? 0x10003100u : 0x10001100u, &p_stPos->xX, &p_stSpeed->xX,
+    AGO_vCreatePart(AGO_g_bReducedParticles != 0 ? 0x10003100u : 0x10001100u, &p_stPos->xX, &p_stSpeed->xX,
                     p_stSpeed->xX, p_stSpeed->xZ, p_stSpeed->xZ, p_vMaterial);
 }
 
@@ -3462,7 +3462,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         xSize2 = AGO_fn_xRandomIn(xSize2, xSize2 - xSize2);
         p_stPart = AGO_vCreatePart(0x6000, &stPos.xX, NULL, 0.100000001f, xSize2, xSize2, p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 500.0f;
+            p_stPart->xAlpha = 500.0f;
         break;
     }
     case 72:
@@ -3489,7 +3489,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
             xSize = 255.0f;
         p_stPart = AGO_vCreatePart(17, &stPos.xX, &stVec.xX, xSize, 1.0f, 1.0f, p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = xSize;
+            p_stPart->xAlpha = xSize;
         break;
     }
     case 120: {
@@ -3523,7 +3523,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
 
         p_stPart = AGO_vCreatePart(0x1a003, &stPos.xX, &stVec.xX, xSize, xSize2, xSize2, p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 0.00999999978f;
+            p_stPart->xAlpha = 0.00999999978f;
         break;
     }
     case 155:
@@ -3544,7 +3544,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         AGO_fn_vAddType163(&stPos, &stVec, p_vMaterial);
         break;
     case 167:
-        AGO_g_ucUnknown28c94 = xSize > 0.00999999978f ? 1 : 0;
+        AGO_g_bReducedParticles = xSize > 0.00999999978f ? 1 : 0;
         break;
     case 175:
         AGO_fn_vAddType175(&stPos, &stVec, &stVecCopy, p_vMaterial, xSize);
@@ -3582,10 +3582,10 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         ubiU32 ulParam = (ubiU32)R3_FloatToS32(xSize);
 
         AGO_vCreateTriangle(AGO_g_a2_xIconUV1, AGO_g_a2_xIconUV2, &stPos.xX, AGO_g_p_vCustomIconMaterial, 0.0f, 0.0f,
-                            1.0f, 0.0f, 1.0f, 1.0f, AGO_g_xUnknown28cb4, ulParam);
+                            1.0f, 0.0f, 1.0f, 1.0f, AGO_g_xCustomIconParam, ulParam);
         if (ulParam & 1)
             AGO_vCreateTriangle(&stVec.xX, AGO_g_a2_xIconUV1, &stPos.xX, AGO_g_p_vCustomIconMaterial, 0.0f, 1.0f,
-                                0.0f, 0.0f, 1.0f, 1.0f, AGO_g_xUnknown28cb4, ulParam);
+                                0.0f, 0.0f, 1.0f, 1.0f, AGO_g_xCustomIconParam, ulParam);
         break;
     }
     case 1201:
@@ -3609,7 +3609,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         p_stPart = AGO_vCreatePart(0x7000f000, &stStart.xX, &stEnd.xX, 2.0f, 0.699999988f, 0.699999988f,
                                    p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 400.0f;
+            p_stPart->xAlpha = 400.0f;
         break;
     }
     case 2022: {
@@ -3626,12 +3626,12 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         xSize1 = AGO_fn_xRandomIn(xSize, xRange);
         p_stPart = AGO_vCreatePart(0x4010000, &stPos.xX, &stVec.xX, 0.150000006f, xSize1, xSize2, p_vMaterial);
         if (p_stPart != NULL) {
-            p_stPart->xParam70 = 50.0f;
-            p_stPart->ulUnknown80 = ulId;
+            p_stPart->xAlpha = 50.0f;
+            p_stPart->ulId = ulId;
         }
         p_stPart = AGO_g_a_stParts;
         for (i = 0; i < AGO_g_ulNbParts; i++, p_stPart++) {
-            if (p_stPart->ulUnknown80 == ulId)
+            if (p_stPart->ulId == ulId)
                 p_stPart->stInitialPosition = stPos;
         }
         break;
@@ -3664,7 +3664,7 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         stVec.xY = stVec.xY * xInv;
         p_stPart = AGO_vCreatePart(0x30003000, &stPos.xX, &stVec.xX, 2.0f, 0.200000003f, 1.5f, p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 255.0f;
+            p_stPart->xAlpha = 255.0f;
         break;
     }
     case 2031:
@@ -3763,10 +3763,10 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
     }
     case 3031:
         if (AGO_fn_bNormalizeVec(p_stVec, &stVec, &stVecCopy)) {
-            p_stPart = AGO_vCreatePart(0x9000f000u, &stPos.xX, &stVec.xX, AGO_g_xUnknown28cb4, xSize, xSize,
+            p_stPart = AGO_vCreatePart(0x9000f000u, &stPos.xX, &stVec.xX, AGO_g_xCustomIconParam, xSize, xSize,
                                        p_vMaterial);
             if (p_stPart != NULL)
-                R3_CopyWord(&p_stPart->xParam70, &AGO_g_a2_xIconUV1[0]);
+                R3_CopyWord(&p_stPart->xAlpha, &AGO_g_a2_xIconUV1[0]);
         }
         break;
     case 3100:
@@ -3831,28 +3831,28 @@ void AGO_vAddParticleContd(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstV
         break;
     case 4000:
         /* remise à zéro des lumières AGO | EN: reset of the AGO lights */
-        AGO_g_ulUnknown21604 = 0;
-        AGO_g_ulUnknown21600 = 0;
+        AGO_g_ulNbActiveLights = 0;
+        AGO_g_ulNbLights = 0;
         AGO_g_p_vLightSpriteMaterial = NULL;
-        AGO_g_xUnknown215fc = 4.0f;
+        AGO_g_xLightOffSqrDistance = 4.0f;
         break;
     case 4001: {
         /* nouvelle lumière AGO à la position (150 au plus) ; xSize : rayon
          * EN: new AGO light at the position (150 at most); xSize: radius */
-        ubiU32 ulLight = AGO_g_ulUnknown21600;
+        ubiU32 ulLight = AGO_g_ulNbLights;
         ubiU32 ulNbActive;
 
         if (!(ulLight < AGO_C_ulMaxLights))
             break;
-        ulNbActive = AGO_g_ulUnknown21604;
+        ulNbActive = AGO_g_ulNbActiveLights;
         LUM_g_a_stLightPositions[ulLight].xX = stPos.xX;
         LUM_g_a_stLightPositions[ulLight].xY = stPos.xY;
         LUM_g_a_stLightPositions[ulLight].xZ = stPos.xZ;
-        AGO_g_ulUnknown21600 = ulLight + 1;
+        AGO_g_ulNbLights = ulLight + 1;
         LUM_g_a_stLightPositions[ulLight].xW = 1.0f;
         LUM_g_a_cLightActive[ulLight] = 1;
-        AGO_g_ulUnknown21604 = ulNbActive + 1;
-        AGO_g_xUnknown215fc = xSize * xSize;
+        AGO_g_ulNbActiveLights = ulNbActive + 1;
+        AGO_g_xLightOffSqrDistance = xSize * xSize;
         AGO_g_p_vLightSpriteMaterial = p_vMaterial;
         break;
     }
@@ -3974,7 +3974,7 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
     AGO_tdstPart *p_stPart;
 
     GLI_g_xFrameLengthScale = 1.0f;
-    AGO_g_xUnknown28cd4 = 0.0f;
+    AGO_g_xStartFrameOffset = 0.0f;
     if (AGO_g_bAGO2TypesRegistered == 0) {
         AGO_g_bAGO2TypesRegistered = 1;
         AGO2_vFirstInitAndRegisterAGO2Types();
@@ -3983,7 +3983,7 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
         if (AGO_g_bUseCustomIconUVs != 0) {
             AGO3_vAddPart(ulType - AGO_C_ulAGO3TypeOffset, p_stPos, p_stVec, p_vMaterial, xSize,
                           (MTH3D_tdstVector *)AGO_g_a2_xIconUV1, (MTH3D_tdstVector *)AGO_g_a2_xIconUV2,
-                          AGO_g_p_vCustomIconMaterial, AGO_g_xUnknown28cb4);
+                          AGO_g_p_vCustomIconMaterial, AGO_g_xCustomIconParam);
             AGO_g_bUseCustomIconUVs = 0;
         } else {
             AGO3_vAddPart(ulType - AGO_C_ulAGO3TypeOffset, p_stPos, p_stVec, p_vMaterial, xSize, NULL, NULL, NULL,
@@ -4179,7 +4179,7 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
         p_stPart = AGO_vCreatePart(0x5a00, &stPos.xX, NULL, 255.0f, 0.699999988f * xSize, 0.699999988f * xSize,
                                    p_vMaterial);
         if (p_stPart != NULL)
-            p_stPart->xParam70 = 300.0f;
+            p_stPart->xAlpha = 300.0f;
         break;
     case 50:
         /* UV de la prochaine icône (trois réels chacune) : position et vecteur ; taille et matériau
@@ -4190,7 +4190,7 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xX = stVec.xX;
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xY = stVec.xY;
         ((MTH3D_tdstVector *)AGO_g_a2_xIconUV2)->xZ = stVec.xZ;
-        AGO_g_xUnknown28cb4 = xSize;
+        AGO_g_xCustomIconParam = xSize;
         AGO_g_p_vCustomIconMaterial = p_vMaterial;
         AGO_g_bUseCustomIconUVs = 1;
         break;
@@ -4239,11 +4239,11 @@ void AGO_vAddParticle(ubiU32 ulType, MTH3D_tdstVector *p_stPos, MTH3D_tdstVector
  * types 10 and 14, as target position); stPosition as origin (types 6 and 12) or per-frame displacement (type 18) */
 #define AGO_C_ulFlagMaskSize 0x00000F00u      /* évolution des tailles xSize1 et xSize2
                                                * EN: evolution of sizes xSize1 and xSize2 */
-#define AGO_C_ulFlagMaskAlpha 0x0000F000u     /* évolution de xParam70 (opacité, supposé)
-                                               * EN: evolution of xParam70 (opacity, assumed) */
+#define AGO_C_ulFlagMaskAlpha 0x0000F000u     /* évolution de xAlpha (opacité, supposé)
+                                               * EN: evolution of xAlpha (opacity, assumed) */
 #define AGO_C_ulAlphaFadeIn 0x7000u           /* jusqu'à 255, puis 0x8000 | EN: up to 255, then 0x8000 */
-#define AGO_C_ulAlphaHold 0x8000u             /* jusqu'à ce que l'âge dépasse xUnknown68, puis 0x3000
-                                               * EN: until the age exceeds xUnknown68, then 0x3000 */
+#define AGO_C_ulAlphaHold 0x8000u             /* jusqu'à ce que l'âge dépasse xLifeParam, puis 0x3000
+                                               * EN: until the age exceeds xLifeParam, then 0x3000 */
 #define AGO_C_xGravity (-9.81000042f)
 #define AGO_C_xMinSize 0.00999999978f
 void AGO_vDisplayPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt);
@@ -4322,10 +4322,10 @@ static void AGO_fn_vProcessType19(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
     xSize1 = -R3_FMS(xShrink, xFrame, p_stPart->xSize1);
     p_stPart->xSize1 = xSize1;
     p_stPart->xSize2 = -R3_FMS(xShrink, xFrame, p_stPart->xSize2);
-    p_stPart->xParam70 = -R3_FMS(xFade, xFrame, p_stPart->xParam70);
-    if (xSize1 > 0.0f && p_stPart->xSize2 > 0.0f && p_stPart->xParam70 > 0.0f)
+    p_stPart->xAlpha = -R3_FMS(xFade, xFrame, p_stPart->xAlpha);
+    if (xSize1 > 0.0f && p_stPart->xSize2 > 0.0f && p_stPart->xAlpha > 0.0f)
         return;
-    p_stPart->xParam70 = 0.0f;
+    p_stPart->xAlpha = 0.0f;
     p_stPart->xSize1 = AGO_C_xMinSize;
     p_stPart->xSize2 = AGO_C_xMinSize;
     AGO_fn_vKill(p_stPart);
@@ -4350,34 +4350,34 @@ static void AGO_fn_vProcessType8(AGO_tdstPart *p_stPart)
     }
 }
 
-/* Type 12 : rotation autour de stSpeed (angle xParam58, vitesse xUnknown04 qui augmente), rayon xUnknown68 qui
+/* Type 12 : rotation autour de stSpeed (angle xParam58, vitesse xRotationSpeed qui augmente), rayon xLifeParam qui
  * diminue ; tuée sous 0,01
- * EN: Type 12: rotation around stSpeed (angle xParam58, increasing speed xUnknown04), radius xUnknown68 that
+ * EN: Type 12: rotation around stSpeed (angle xParam58, increasing speed xRotationSpeed), radius xLifeParam that
  * decreases; killed below 0.01 */
 static void AGO_fn_vProcessType12(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     MTH3D_tdstVector stV2, stV3;
     MTH_tdxReal xAngle, xRadius, xSin, xCos;
 
-    p_stPart->xParam58 = R3_FMA(6.5f * xFrame, p_stPart->xUnknown04, p_stPart->xParam58);
-    p_stPart->xUnknown04 = R3_FMA(0.200000003f, xFrame, p_stPart->xUnknown04);
-    xRadius = p_stPart->xUnknown68 - xFrame;
-    p_stPart->xUnknown68 = xRadius;
+    p_stPart->xParam58 = R3_FMA(6.5f * xFrame, p_stPart->xRotationSpeed, p_stPart->xParam58);
+    p_stPart->xRotationSpeed = R3_FMA(0.200000003f, xFrame, p_stPart->xRotationSpeed);
+    xRadius = p_stPart->xLifeParam - xFrame;
+    p_stPart->xLifeParam = xRadius;
     if (!(xRadius > 0.00999999978f))
         AGO_fn_vKill(p_stPart);
     xAngle = p_stPart->xParam58;
-    xSin = p_stPart->xUnknown68 * (MTH_tdxReal)sin(xAngle);
-    xCos = p_stPart->xUnknown68 * (MTH_tdxReal)cos(xAngle);
+    xSin = p_stPart->xLifeParam * (MTH_tdxReal)sin(xAngle);
+    xCos = p_stPart->xLifeParam * (MTH_tdxReal)cos(xAngle);
     AGO_Define_OrthogonalVectors(&p_stPart->stSpeed, &stV2, &stV3);
     p_stPart->stInitialPosition.xX = R3_FMA(stV3.xX, xCos, R3_FMA(stV2.xX, xSin, p_stPart->stPosition.xX));
     p_stPart->stInitialPosition.xY = R3_FMA(stV3.xY, xCos, R3_FMA(stV2.xY, xSin, p_stPart->stPosition.xY));
     p_stPart->stInitialPosition.xZ = R3_FMA(stV3.xZ, xCos, R3_FMA(stV2.xZ, xSin, p_stPart->stPosition.xZ));
 }
 
-/* Type 6 : position = stSpeed + xUnknown68 × (rotation d'angles stPosition × heure appliquée à un vecteur fixe,
- * calcul déplié de l'original) ; xUnknown68 diminue de 4,5 par seconde, tuée sous 0,01
- * EN: Type 6: position = stSpeed + xUnknown68 × (rotation of angles stPosition × time applied to a fixed vector,
- * unrolled computation of the original); xUnknown68 decreases by 4.5 per second, killed below 0.01 */
+/* Type 6 : position = stSpeed + xLifeParam × (rotation d'angles stPosition × heure appliquée à un vecteur fixe,
+ * calcul déplié de l'original) ; xLifeParam diminue de 4,5 par seconde, tuée sous 0,01
+ * EN: Type 6: position = stSpeed + xLifeParam × (rotation of angles stPosition × time applied to a fixed vector,
+ * unrolled computation of the original); xLifeParam decreases by 4.5 per second, killed below 0.01 */
 static void AGO_fn_vProcessType6(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
 {
     const MTH_tdxReal xHalf = 0.5f, xK = 0.707000017f;
@@ -4399,12 +4399,12 @@ static void AGO_fn_vProcessType6(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
     xT7 = R3_FMS(xCosA, xT26, xSinA * xCosC);
     xT7 = R3_FMA(xHalf, xT7, R3_FMA(xK, xCosB * xSinC, xT5));
     xT4 = R3_FMA(xSinB, xK, xHalf * (xSinA * xSinB));
-    p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->xUnknown68, xT9, p_stPart->stSpeed.xX);
-    p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->xUnknown68, xT7, p_stPart->stSpeed.xY);
+    p_stPart->stInitialPosition.xX = R3_FMA(p_stPart->xLifeParam, xT9, p_stPart->stSpeed.xX);
+    p_stPart->stInitialPosition.xY = R3_FMA(p_stPart->xLifeParam, xT7, p_stPart->stSpeed.xY);
     xT4 = R3_FMA(xHalf, xCosA * xCosB, xT4);
-    p_stPart->stInitialPosition.xZ = R3_FMA(p_stPart->xUnknown68, xT4, p_stPart->stSpeed.xZ);
-    xRadius = -R3_FMS(4.5f, xFrame, p_stPart->xUnknown68);
-    p_stPart->xUnknown68 = xRadius;
+    p_stPart->stInitialPosition.xZ = R3_FMA(p_stPart->xLifeParam, xT4, p_stPart->stSpeed.xZ);
+    xRadius = -R3_FMS(4.5f, xFrame, p_stPart->xLifeParam);
+    p_stPart->xLifeParam = xRadius;
     if (!(xRadius > 0.00999999978f))
         AGO_fn_vKill(p_stPart);
 }
@@ -4451,8 +4451,8 @@ static void AGO_fn_vProcessMove(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
         p_stPart->stInitialPosition.xX = p_stPart->stInitialPosition.xX + p_stPart->stPosition.xX;
         p_stPart->stInitialPosition.xY = p_stPart->stInitialPosition.xY + p_stPart->stPosition.xY;
         p_stPart->stInitialPosition.xZ = p_stPart->stInitialPosition.xZ + p_stPart->stPosition.xZ;
-        xCount = p_stPart->xUnknown68 + 1.0f;
-        p_stPart->xUnknown68 = xCount;
+        xCount = p_stPart->xLifeParam + 1.0f;
+        p_stPart->xLifeParam = xCount;
         if (!(xCount < 8.0f))
             AGO_fn_vKill(p_stPart);
         break;
@@ -4587,11 +4587,11 @@ static void AGO_fn_vProcessSize(AGO_tdstPart *p_stPart, MTH_tdxReal xFrame)
     }
 }
 
-/* Évolution de l'opacité xParam70 (champ AGO_C_ulFlagMaskAlpha) : apparition (0x7000) puis tenue (0x8000) puis
+/* Évolution de l'opacité xAlpha (champ AGO_C_ulFlagMaskAlpha) : apparition (0x7000) puis tenue (0x8000) puis
  * extinction (0x3000) ; extinctions à vitesse fixe ou xFadeSpeed (0xC000), scintillement (0x9000), montée
  * (0xA000), décroissance avec l'âge (0xB000) ; 0xF000 : tuée dès que la trame change. Tuée sous 0 (sauf en
  * apparition).
- * EN: Evolution of opacity xParam70 (AGO_C_ulFlagMaskAlpha field): fade-in (0x7000) then hold (0x8000) then
+ * EN: Evolution of opacity xAlpha (AGO_C_ulFlagMaskAlpha field): fade-in (0x7000) then hold (0x8000) then
  * fade-out (0x3000); fade-outs at fixed speed or xFadeSpeed (0xC000), twinkling (0x9000), rise
  * (0xA000), decrease with age (0xB000); 0xF000: killed as soon as the frame changes. Killed below 0 (except
  * during fade-in). */
@@ -4601,63 +4601,63 @@ static void AGO_fn_vProcessAlpha(AGO_tdstPart *p_stPart, MTH_tdxReal *p_xFrame)
 
     switch (ulFlags & AGO_C_ulFlagMaskAlpha) {
     case AGO_C_ulAlphaHold:
-        if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xUnknown68)
+        if (GLI_g_xCurrentTime - p_stPart->xBirthTime > p_stPart->xLifeParam)
             p_stPart->ulFlags = (ulFlags & ~AGO_C_ulFlagMaskAlpha) | 0x3000;
         break;
     case AGO_C_ulAlphaFadeIn: {
-        MTH_tdxReal xAlpha = R3_FMA(350.0f, *p_xFrame, p_stPart->xParam70);
+        MTH_tdxReal xAlpha = R3_FMA(350.0f, *p_xFrame, p_stPart->xAlpha);
 
-        p_stPart->xParam70 = xAlpha;
+        p_stPart->xAlpha = xAlpha;
         if (!(xAlpha < 255.0f)) {
-            p_stPart->xParam70 = 255.0f;
+            p_stPart->xAlpha = 255.0f;
             p_stPart->ulFlags = (p_stPart->ulFlags & ~AGO_C_ulFlagMaskAlpha) | AGO_C_ulAlphaHold;
             p_stPart->xBirthTime = GLI_g_xCurrentTime;
         }
         break;
     }
     case 0x1000:
-        p_stPart->xParam70 = -R3_FMS(100.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(100.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0x2000:
-        p_stPart->xParam70 = -R3_FMS(160.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(160.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0x3000:
-        p_stPart->xParam70 = -R3_FMS(260.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(260.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0x4000:
-        p_stPart->xParam70 = -R3_FMS(350.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(350.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0x5000:
-        p_stPart->xParam70 = -R3_FMS(850.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(850.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0x6000:
-        p_stPart->xParam70 = -R3_FMS(2500.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(2500.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0xF000:
         if (p_stPart->ulTimeStamp != AGO_g_ulTimerPrevious) {
             p_stPart->ulFlags = ulFlags | AGO_C_ulFlagDead;
-            p_stPart->xParam70 = 0.0f;
+            p_stPart->xAlpha = 0.0f;
         }
         break;
     case 0x9000:
-        p_stPart->xParam70 = AGO_fn_xRandomIn(100.0f, 155.0f);
+        p_stPart->xAlpha = AGO_fn_xRandomIn(100.0f, 155.0f);
         break;
     case 0xA000:
-        p_stPart->xParam70 = R3_FMA(100.0f, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = R3_FMA(100.0f, *p_xFrame, p_stPart->xAlpha);
         break;
     case 0xB000:
-        p_stPart->xParam70 =
-            255.0f * (1.0f - (GLI_g_xCurrentTime - p_stPart->xBirthTime) / p_stPart->xUnknown68);
+        p_stPart->xAlpha =
+            255.0f * (1.0f - (GLI_g_xCurrentTime - p_stPart->xBirthTime) / p_stPart->xLifeParam);
         break;
     case 0xC000:
-        p_stPart->xParam70 = -R3_FMS(p_stPart->xFadeSpeed, *p_xFrame, p_stPart->xParam70);
+        p_stPart->xAlpha = -R3_FMS(p_stPart->xFadeSpeed, *p_xFrame, p_stPart->xAlpha);
         break;
     default:
         break;
     }
-    if (p_stPart->xParam70 < 0.0f && (p_stPart->ulFlags & AGO_C_ulFlagMaskAlpha) != AGO_C_ulAlphaFadeIn) {
+    if (p_stPart->xAlpha < 0.0f && (p_stPart->ulFlags & AGO_C_ulFlagMaskAlpha) != AGO_C_ulAlphaFadeIn) {
         p_stPart->ulFlags = p_stPart->ulFlags | AGO_C_ulFlagDead;
-        p_stPart->xParam70 = 0.0f;
+        p_stPart->xAlpha = 0.0f;
     }
 }
 
@@ -4675,19 +4675,19 @@ void AGO_vProcessPart(ubiU32 ulIndex, GLD_tdstViewportAttributes *p_stVpt)
     if (AGO_M_ulType(p_stPart->ulFlags) <= 24)
         AGO_fn_vProcessMove(p_stPart, AGO_g_xFrameParam);
 
-    /* éclaboussure : la particule descendue sous Z = xUnknown68 devient une particule 0x10003100
-     * EN: splash: the particle that has gone below Z = xUnknown68 becomes a 0x10003100 particle */
+    /* éclaboussure : la particule descendue sous Z = xLifeParam devient une particule 0x10003100
+     * EN: splash: the particle that has gone below Z = xLifeParam becomes a 0x10003100 particle */
     ulFlags = p_stPart->ulFlags;
     if ((ulFlags & AGO_C_ulFlagSpawnOnDeath1) && AGO_g_p_vType7Material != NULL
-        && !(ulFlags & AGO_C_ulFlagSpawnOnDeath2) && !(p_stPart->stInitialPosition.xZ > p_stPart->xUnknown68)) {
+        && !(ulFlags & AGO_C_ulFlagSpawnOnDeath2) && !(p_stPart->stInitialPosition.xZ > p_stPart->xLifeParam)) {
         void *p_vMaterial = AGO_g_p_vType7Material;
 
-        p_stPart->stInitialPosition.xZ = p_stPart->xUnknown68;
+        p_stPart->stInitialPosition.xZ = p_stPart->xLifeParam;
         p_stPart->ulFlags = 0x10003100u;
         p_stPart->xSize1 = 0.100000001f;
         p_stPart->xSize2 = 0.100000001f;
         p_stPart->xBirthTime = GLI_g_xCurrentTime;
-        p_stPart->xParam70 = 250.0f;
+        p_stPart->xAlpha = 250.0f;
         p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vMaterial;
     }
     AGO_fn_vProcessSize(p_stPart, AGO_g_xFrameParam);
@@ -4718,7 +4718,7 @@ ubiU32 AGO_g_bDisplaying2D;   /* données+0x28c9c */
 ubiU8 AGO_g_bKeepBitmapSurfaces = 0x1u;   /* données+0x43e8 */
 ubiS32 AGO_g_bSpecialCharactersMode;   /* données+0x441c */
 ubiS32 AGO_g_bTimeFrozen;   /* données+0x4420 */
-ubiU32 AGO_g_bUnknownae38 = 0x1u;   /* données+0xae38 */
+ubiU32 AGO_g_bResetRates = 0x1u;   /* données+0xae38 */
 ubiS8 AGO_g_bUseCustomIconUVs;   /* données+0x28cb8 */
 HIE_tdstSuperObject *AGO_g_hParticleOwner;   /* données+0x16bb28 */
 HIE_tdstSuperObject *AGO_g_hUnknown25eb0;   /* données+0x25eb0 */
@@ -4735,22 +4735,22 @@ AGO_V4D AGO_g_stFogPosition;   /* données+0x25e98 */
 MTH3D_tdstVector AGO_g_stMainCharPosition;   /* données+0x28c70 */
 MTH3D_tdstVector AGO_g_stMainCharPosition2;   /* données+0x28c58 */
 MTH3D_tdstVector AGO_g_stMainCharPrevPosition;   /* données+0x28c64 */
-MTH3D_tdstVector AGO_g_stUnknownae2c = {-0x1.0000000000000p-1f, 0x1.0000000000000p-1f};   /* données+0xae2c */
+MTH3D_tdstVector AGO_g_stWind = {-0x1.0000000000000p-1f, 0x1.0000000000000p-1f};   /* données+0xae2c */
 ubiU8 AGO_g_ucCurrentViewportId;   /* données+0x1f0965 */
-ubiU8 AGO_g_ucUnknown28c7c;   /* données+0x28c7c */
-ubiU8 AGO_g_ucUnknown28c94;   /* données+0x28c94 */
-ubiU8 AGO_g_ucUnknown28ca0;   /* données+0x28ca0 */
+ubiU8 AGO_g_bMainCharPositionKnown;   /* données+0x28c7c */
+ubiU8 AGO_g_bReducedParticles;   /* données+0x28c94 */
+ubiU8 AGO_g_bLockSpecialCharactersMode;   /* données+0x28ca0 */
 ubiU32 AGO_g_ulNbFootSteps;   /* données+0x20010 */
 ubiU32 AGO_g_ulNbParts;   /* données+0x429e4 */
 ubiU32 AGO_g_ulNbTriangles;   /* données+0x22004 */
 ubiU32 AGO_g_ulTimerCurrent;   /* données+0x429f0 */
 ubiU32 AGO_g_ulTimerPrevious;   /* données+0x429ec */
 ubiU32 AGO_g_ulTriangleTimeStamp;   /* données+0x22000 */
-ubiU32 AGO_g_ulUnknown21600;   /* données+0x21600 */
-ubiU32 AGO_g_ulUnknown21604;   /* données+0x21604 */
+ubiU32 AGO_g_ulNbLights;   /* données+0x21600 */
+ubiU32 AGO_g_ulNbActiveLights;   /* données+0x21604 */
 ubiU32 AGO_g_ulUnknown28c98;   /* données+0x28c98 */
 ubiU32 AGO_g_ulUnknown28ca4;   /* données+0x28ca4 */
-ubiU32 AGO_g_ulUnknown28cdc;   /* données+0x28cdc */
+ubiU32 AGO_g_bOddFrame;   /* données+0x28cdc */
 MTH_tdxReal AGO_g_xFrameParam;   /* données+0x28c88 */
 MTH_tdxReal AGO_g_xFrozenTime;   /* données+0x4424 */
 MTH_tdxReal AGO_g_xNextType10Time;   /* données+0x4404 */
@@ -4762,11 +4762,11 @@ MTH_tdxReal AGO_g_xNextType31Time;   /* données+0x43f8 */
 MTH_tdxReal AGO_g_xNextType67Time;   /* données+0x4410 */
 MTH_tdxReal AGO_g_xNextType83Time;   /* données+0x440c */
 MTH_tdxReal AGO_g_xType21Phase;   /* données+0x4418 */
-MTH_tdxReal AGO_g_xUnknown215fc;   /* données+0x215fc */
-MTH_tdxReal AGO_g_xUnknown28c80;   /* données+0x28c80 */
-MTH_tdxReal AGO_g_xUnknown28c8c;   /* données+0x28c8c */
-MTH_tdxReal AGO_g_xUnknown28cb4;   /* données+0x28cb4 */
-MTH_tdxReal AGO_g_xUnknown28cd4;   /* données+0x28cd4 */
+MTH_tdxReal AGO_g_xLightOffSqrDistance;   /* données+0x215fc */
+MTH_tdxReal AGO_g_xType7NextTime;   /* données+0x28c80 */
+MTH_tdxReal AGO_g_xLastFrameTime;   /* données+0x28c8c */
+MTH_tdxReal AGO_g_xCustomIconParam;   /* données+0x28cb4 */
+MTH_tdxReal AGO_g_xStartFrameOffset;   /* données+0x28cd4 */
 ubiS32 GAM_g_lFixClippingParam = -1;   /* données+0xae3c */
 MTH_tdxReal GLI_g_xCurrentTime;   /* données+0x28c90 */
 #endif /* R3_NATIVE */

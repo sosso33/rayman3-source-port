@@ -135,11 +135,11 @@ AGO2_tdstPart *AGO2_vCreatePart(ubiU32 ulType, AGO_V4D *p_stV1, AGO_V4D *p_stV2,
     p_stPart->stPosition.xX = p_stV1->xX;
     p_stPart->stPosition.xY = p_stV1->xY;
     p_stPart->stPosition.xZ = p_stV1->xZ;
-    R3_CopyWord(&p_stPart->ulUnknown44, &p_stV1->xW);
+    R3_CopyWord(&p_stPart->ulPositionW, &p_stV1->xW);
     p_stPart->stEnd.xX = p_stV2->xX;
     p_stPart->stEnd.xY = p_stV2->xY;
     p_stPart->stEnd.xZ = p_stV2->xZ;
-    R3_CopyWord(&p_stPart->ulUnknown54, &p_stV2->xW);
+    R3_CopyWord(&p_stPart->ulEndW, &p_stV2->xW);
     p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_vParam1;
     p_stPart->p_vMaterial2 = p_vParam2;
     p_stPart->a_p_vCallbacks[0] = (void *)p_stType->p_fnDisplay;
@@ -170,7 +170,7 @@ extern ubiU32 AGO3_g_ulTransitionHandle;
 extern AGO3_tdstDigitalScoreSlot AGO3_g_stDigitalScore;
 extern ubiS8 AGO_g_bUseCustomIconUVs;
 extern MTH_tdxReal AGO_g_a2_xIconUV1[3];
-extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern MTH_tdxReal AGO_g_xCustomIconParam;
 extern ubiU32 AGO3_g_a10_ulSphericalRadianceHandles[10];
 extern ubiU32 AGO3_g_ulSwirlingBubblesHandle;
 extern ubiU32 AGO3_g_ulFistSmokeHandle;
@@ -180,9 +180,9 @@ extern ubiU32 AGO3_g_ulWaveEnvelopedFist2Handle;
 extern ubiU32 AGO3_g_ulUnknown169580;
 extern ubiU32 AGO3_g_ulLinkChainComputingHandle;
 extern MTH_tdxReal AGO3_g_xScoreSizeReference;
-extern MTH_tdxReal AGO3_g_xScoreUnknown1693f8;
-extern MTH_tdxReal AGO3_g_xScoreUnknown1693fc;
-extern ubiU32 AGO3_g_ulScoreUnknown1694a0;
+extern MTH_tdxReal AGO3_g_xScoreRow1InvDuration;
+extern MTH_tdxReal AGO3_g_xScoreRow1Duration;
+extern ubiU32 AGO3_g_bScoreFrozen;
 extern char AGO3_g_szTransitionDots[];
 
 /* Tables des méthodes virtuelles des classes AGO3 (données du fragment ; le constructeur pose d'abord celle de la
@@ -326,20 +326,20 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize);
 
 /* Réels (code+0x296304) | EN: Floats (code+0x296304) */
 #define AGO3_C_xRandMax 32767.0f
-#define AGO3_C_xFireBallUnknown30Min -5.0f
-#define AGO3_C_xFireBallUnknown30Range 10.0f
-#define AGO3_C_xFireBallUnknown2cMin 0.5f
-#define AGO3_C_xFireBallUnknown2cRange 0.5f
-#define AGO3_C_xFireBallUnknown20Min 0.5f
-#define AGO3_C_xFireBallUnknown20Range 1.5f
-#define AGO3_C_xWaveFistSpeed 0.0166666694f
-#define AGO3_C_xWaveFist2Speed 0.00740740821f
-#define AGO3_C_xFistSmokeSpeed 0.0148148164f
-#define AGO3_C_xCanRippleUnknown20 0.400000006f
+#define AGO3_C_xFireBallRotationSpeedMin -5.0f
+#define AGO3_C_xFireBallRotationSpeedRange 10.0f
+#define AGO3_C_xFireBallLifeTimeMin 0.5f
+#define AGO3_C_xFireBallLifeTimeRange 0.5f
+#define AGO3_C_xFireBallSizeMin 0.5f
+#define AGO3_C_xFireBallSizeRange 1.5f
+#define AGO3_C_xWaveFistSize 0.0166666694f
+#define AGO3_C_xWaveFist2Size 0.00740740821f
+#define AGO3_C_xFistSmokeSize 0.0148148164f
+#define AGO3_C_xCanRippleSizeScale 0.400000006f
 #define AGO3_C_xScoreDefaultSize 16.25f
-#define AGO3_C_xSnowUnknown20 0.200000003f
-#define AGO3_C_xSnowUnknown24 2.0f
-#define AGO3_C_xSnowUnknown28 1.22173059f     /* 70 degrés | EN: 70 degrees */
+#define AGO3_C_xSnowOrientX 0.200000003f
+#define AGO3_C_xSnowOrientY 2.0f
+#define AGO3_C_xSnowOrientZ 1.22173059f      /* 70 degrés | EN: 70 degrees */
 #define AGO3_C_xOrientedTargetAngle 0.523598790f /* 30 degrés | EN: 30 degrees */
 #define AGO3_C_xTransitionMessageDelay 2.0f
 
@@ -347,16 +347,16 @@ ubiU32 AGO2_MEM_Alloc(ubiU32 ulSize);
  * EN: ---- object views (fields set by the inline constructors of AGO3_vAddPart) ---- */
 typedef struct AGO3_tdstGrowingFireBall {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xUnknown20;                   /* +0x20 0,5 à 2 au hasard | EN: +0x20 random 0.5 to 2 */
+    MTH_tdxReal xSize;                        /* +0x20 0,5 à 2 au hasard | EN: +0x20 random 0.5 to 2 */
     ubiU8 aUnknown24[0x2c - 0x24];
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0,5 à 1 au hasard | EN: +0x2c random 0.5 to 1 */
-    MTH_tdxReal xUnknown30;                   /* +0x30 -5 à 5 au hasard | EN: +0x30 random -5 to 5 */
+    MTH_tdxReal xLifeTime;                    /* +0x2c 0,5 à 1 au hasard | EN: +0x2c random 0.5 to 1 */
+    MTH_tdxReal xRotationSpeed;               /* +0x30 -5 à 5 au hasard | EN: +0x30 random -5 to 5 */
 } AGO3_tdstGrowingFireBall;
 
 typedef struct AGO3_tdstWaveFist {          /* AGO3_WaveEnvelopedFist et AGO3_WaveEnvelopedFist2
                                              * EN: AGO3_WaveEnvelopedFist and AGO3_WaveEnvelopedFist2 */
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
+    MTH_tdxReal xInitialSize;                 /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x3c - 0x24];
     ubiU32 a6_ulUnknown3c[6];                 /* +0x3c remis à zéro | EN: +0x3c reset to zero */
 } AGO3_tdstWaveFist;
@@ -364,7 +364,7 @@ typedef struct AGO3_tdstWaveFist {          /* AGO3_WaveEnvelopedFist et AGO3_Wa
 typedef struct AGO3_tdstFistSmoke {         /* AGO3_FistSmoke et AGO3_TurningFistSmoke
                                              * EN: AGO3_FistSmoke and AGO3_TurningFistSmoke */
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
+    MTH_tdxReal xInitialSize;                 /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x28 - 0x24];
     ubiU32 a6_ulUnknown28[6];                 /* +0x28 remis à zéro | EN: +0x28 reset to zero */
     ubiU8 a_ucSprites[1];                     /* +0x40 100 sprites */
@@ -372,26 +372,26 @@ typedef struct AGO3_tdstFistSmoke {         /* AGO3_FistSmoke et AGO3_TurningFis
 
 typedef struct AGO3_tdstCanRippleRing {
     ubiU8 aUnknown00[0x0c];
-    ubiU32 bUnknown0c;                        /* +0x0c 0 pour le premier anneau, 1 pour les autres
+    ubiU32 ulState;                           /* +0x0c 0 pour le premier anneau, 1 pour les autres
                                                * EN: +0x0c 0 for the first ring, 1 for the others */
 } AGO3_tdstCanRippleRing;
 typedef struct AGO3_tdstCanRipple {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xUnknown20;                   /* +0x20 */
-    MTH_tdxReal xUnknown24;                   /* +0x24 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 */
+    MTH_tdxReal xSizeScale;                   /* +0x20 */
+    MTH_tdxReal xCycleTime;                   /* +0x24 */
+    MTH_tdxReal xModeTime;                    /* +0x28 */
     AGO3_tdstCanRippleRing a4_stRings[AGO3_C_ulCanRippleNbRings]; /* +0x2c */
     ubiU8 aUnknown6c[0x70 - 0x6c];
-    ubiU32 ulUnknown70;                       /* +0x70 */
+    ubiU32 ulFirstRing;                       /* +0x70 */
     ubiU8 aUnknown74[0x8c - 0x74];
-    ubiU32 ulUnknown8c;                       /* +0x8c */
+    ubiU32 ulMode;                            /* +0x8c */
 } AGO3_tdstCanRipple;
 
 typedef struct AGO3_tdstSwirlingBubbles {
     AGO3_tdstObject stPart;
     ubiU8 aUnknown20[0x2c - 0x20];
-    MTH_tdxReal a3_xUnknown2c[3];             /* +0x2c */
-    MTH_tdxReal xUnknown38;                   /* +0x38 */
+    MTH_tdxReal a3_xPrevPosition[3];          /* +0x2c */
+    MTH_tdxReal xAngle;                       /* +0x38 */
     ubiU32 a5_ulUnknown3c[5];                 /* +0x3c */
 } AGO3_tdstSwirlingBubbles;
 
@@ -409,35 +409,35 @@ typedef struct AGO3_tdstLightExplosion {
                                                * EN: +0x20 (pointer: following fields are offset on native) */
     MTH3D_tdstVector stCenter;                /* +0x24 */
     MTH_tdxReal xSize;                        /* +0x30 */
-    MTH_tdxReal xUnknown34;                   /* +0x34 */
+    MTH_tdxReal xTime;                        /* +0x34 */
     ubiU8 aUnknown38[0x3c - 0x38];
-    ubiU32 ulUnknown3c;                       /* +0x3c */
+    ubiU32 ulFrame;                           /* +0x3c */
 } AGO3_tdstLightExplosion;
 
 typedef struct AGO3_tdstDigitalScoreView {  /* AGO3_DigitalScoreDisplay (vue d'AGO3_vAddPart)
                                              * EN: AGO3_DigitalScoreDisplay (view of AGO3_vAddPart) */
     AGO3_tdstObject stPart;
-    ubiU32 ulUnknown20;                       /* +0x20 1 à la création | EN: +0x20 1 at creation */
-    ubiU32 ulUnknown24;                       /* +0x24 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 */
+    ubiU32 bReset;                            /* +0x20 1 à la création | EN: +0x20 1 at creation */
+    ubiU32 ulRolledInt;                       /* +0x24 */
+    MTH_tdxReal xRolled;                      /* +0x28 */
     ubiU8 aUnknown2c[0x40 - 0x2c];
-    ubiU32 ulUnknown40;                       /* +0x40 */
-    ubiU32 ulUnknown44;                       /* +0x44 */
+    ubiU32 ulLastCarryUp;                     /* +0x40 */
+    ubiU32 ulLastBorrowDown;                  /* +0x44 */
     ubiU8 aUnknown48[0x54 - 0x48];
-    MTH_tdxReal xUnknown54;                   /* +0x54 */
+    MTH_tdxReal xRow1Direction;               /* +0x54 */
     ubiU32 ulScoreIndex;                      /* +0x58 0 ou 1 : case de AGO3_g_stDigitalScore
                                                * EN: +0x58 0 or 1: slot of AGO3_g_stDigitalScore */
 } AGO3_tdstDigitalScoreView;
 
 typedef struct AGO3_tdstSnowEffect {
     AGO3_tdstObject stPart;
-    MTH_tdxReal a3_xUnknown20[3];             /* +0x20 */
+    MTH_tdxReal a3_xOrient[3];                /* +0x20 */
     AGO_tdstMaterial_ *p_stCustomMaterial;    /* +0x2c (pointeur : les champs suivants sont décalés en natif)
                                                * EN: +0x2c (pointer: following fields are offset on native) */
     ubiU8 aUnknown30[0x954 - 0x30];
     ubiU32 a4_ulUnknown954[4];                /* +0x954 */
     ubiU8 aUnknown964[0x978 - 0x964];
-    ubiU32 ulUnknown978;                      /* +0x978 1 à la création | EN: +0x978 1 at creation */
+    ubiU32 bFirstInit;                        /* +0x978 1 à la création | EN: +0x978 1 at creation */
     MTH_tdxReal a3_xUnknown97c[3];            /* +0x97c */
 } AGO3_tdstSnowEffect;
 
@@ -450,14 +450,14 @@ typedef struct AGO3_tdstOrientedTarget {
 typedef struct AGO3_tdstTransitionView {    /* AGO3_Transition (vue d'AGO3_vAddPart ; voir aussi ago3_v11.c)
                                              * EN: AGO3_Transition (view of AGO3_vAddPart; see also ago3_v11.c) */
     AGO3_tdstObject stPart;
-    MTH_tdxReal xUnknown20;                   /* +0x20 1 à la création ; AGO_g_a2_xIconUV1[0] s'il est imposé
+    MTH_tdxReal xFadeLength;                  /* +0x20 1 à la création ; AGO_g_a2_xIconUV1[0] s'il est imposé
                                                * EN: +0x20 1 at creation; AGO_g_a2_xIconUV1[0] if it is forced */
-    MTH_tdxReal xMessageDelay;                /* +0x24 2 à la création ; AGO_g_a2_xIconUV1[1] + xUnknown20 s'il est
+    MTH_tdxReal xMessageDelay;                /* +0x24 2 à la création ; AGO_g_a2_xIconUV1[1] + xFadeLength s'il est
                                                  imposé (délai du message de chargement, ago3_v11.c)
-                                                 EN: +0x24 2 at creation; AGO_g_a2_xIconUV1[1] + xUnknown20 if it is
+                                                 EN: +0x24 2 at creation; AGO_g_a2_xIconUV1[1] + xFadeLength if it is
                                                  forced (delay of the loading message, ago3_v11.c) */
     MTH_tdxReal xElapsed;                     /* +0x28 */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c */
+    MTH_tdxReal xDotTimer;                    /* +0x2c */
     ubiU8 aUnknown30[0x68 - 0x30];
     ubiU32 ulNbDots;                          /* +0x68 longueur de « ... » | EN: +0x68 length of "..." */
 } AGO3_tdstTransitionView;
@@ -469,20 +469,20 @@ typedef struct AGO3_tdstLinkChainComputing {
     void *p_vMaterial2;                       /* +0x44 (pointeur : les champs suivants sont décalés en natif)
                                                * EN: +0x44 (pointer: following fields are offset on native) */
     ubiU8 aUnknown48[0x75c - 0x48];
-    MTH_tdxReal xUnknown75c;                  /* +0x75c */
+    MTH_tdxReal xCustomU1Timer;               /* +0x75c */
 } AGO3_tdstLinkChainComputing;
 
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
-R3_CHECK_OFFSET(AGO3_tdstCanRipple, ulUnknown8c, 0x8c);
+R3_CHECK_OFFSET(AGO3_tdstCanRipple, ulMode, 0x8c);
 R3_CHECK_OFFSET(AGO3_tdstSwirlingBubbles, a5_ulUnknown3c, 0x3c);
 R3_CHECK_OFFSET(AGO3_tdstDigitalScoreView, ulScoreIndex, 0x58);
 R3_CHECK_OFFSET(AGO3_tdstSnowEffect, a3_xUnknown97c, 0x97c);
-R3_CHECK_OFFSET(AGO3_tdstLightExplosion, ulUnknown3c, 0x3c);
-R3_CHECK_OFFSET(AGO3_tdstLinkChainComputing, xUnknown75c, 0x75c);
+R3_CHECK_OFFSET(AGO3_tdstLightExplosion, ulFrame, 0x3c);
+R3_CHECK_OFFSET(AGO3_tdstLinkChainComputing, xCustomU1Timer, 0x75c);
 R3_CHECK_OFFSET(AGO3_tdstTransitionView, ulNbDots, 0x68);
 R3_CHECK_OFFSET(AGO3_tdstFistSmoke, a_ucSprites, 0x40);
 R3_CHECK_OFFSET(AGO3_tdstWaveFist, a6_ulUnknown3c, 0x3c);
-R3_CHECK_OFFSET(AGO3_tdstGrowingFireBall, xUnknown30, 0x30);
+R3_CHECK_OFFSET(AGO3_tdstGrowingFireBall, xRotationSpeed, 0x30);
 #endif
 
 /* Emplacement d'un nouvel objet AGO3. Hors réinitialisation : bloc AGO2_MEM de ulSize octets (*p_bNew = 1 : à
@@ -555,7 +555,7 @@ static void AGO3_fn_vInitBasePart(AGO3_tdstObject *p_stObject, MTH3D_tdstVector 
     p_stObject->stPosition.xX = p_stPos->xX;
     p_stObject->stPosition.xY = p_stPos->xY;
     p_stObject->stPosition.xZ = p_stPos->xZ;
-    p_stObject->xUnknown10 = 1.0f;
+    p_stObject->xPositionW = 1.0f;
     p_stObject->p_stMaterial = (AGO_tdstMaterial_ *)p_stMaterial;
     p_stObject->xBirthTime = GLI_g_xCurrentTime;
 }
@@ -566,18 +566,18 @@ static MTH_tdxReal AGO3_fn_xRandom(MTH_tdxReal xMin, MTH_tdxReal xRange)
     return xMin + xRange * (MTH_tdxReal)rand() / AGO3_C_xRandMax;
 }
 
-/* Vitesse des poings ondulants, réduite par AGO_g_xUnknown28cb4 quand les UV d'icône sont imposées
- * EN: Velocity of the waving fists, reduced by AGO_g_xUnknown28cb4 when the icon UVs are forced */
-static void AGO3_fn_vInitWaveFist(AGO3_tdstWaveFist *p_stFist, AGO3_tdstVTable *p_stVtbl, MTH_tdxReal xSpeed)
+/* Taille des ondes des poings, multipliée par AGO_g_xCustomIconParam quand les UV d'icône sont imposées
+ * EN: Size of the fist waves, multiplied by AGO_g_xCustomIconParam when the icon UVs are forced */
+static void AGO3_fn_vInitWaveFist(AGO3_tdstWaveFist *p_stFist, AGO3_tdstVTable *p_stVtbl, MTH_tdxReal xSize)
 {
     ubiU32 i;
 
     p_stFist->stPart.p_stVTable = p_stVtbl;
     for (i = 0; i < 6; i++)
         p_stFist->a6_ulUnknown3c[i] = 0;
-    p_stFist->xSpeed = xSpeed;
+    p_stFist->xInitialSize = xSize;
     if (AGO_g_bUseCustomIconUVs != 0)
-        p_stFist->xSpeed = p_stFist->xSpeed * AGO_g_xUnknown28cb4;
+        p_stFist->xInitialSize = p_stFist->xInitialSize * AGO_g_xCustomIconParam;
 }
 
 /* Compteur à chiffres (types 28 et 29) : constructeur en ligne
@@ -587,15 +587,15 @@ static void AGO3_fn_vConstructDigitalScore(AGO3_tdstDigitalScoreView *p_stScore)
     p_stScore->stPart.p_stVTable = &AGO3_g_stVtblDigitalScoreDisplay;
     if (AGO3_g_xScoreSizeReference == 0.0f)
         AGO3_DigitalScoreDisplay_vSetSizes(p_stScore, AGO3_C_xScoreDefaultSize);
-    p_stScore->ulUnknown20 = 1;
-    AGO3_g_xScoreUnknown1693fc = 0.0f;
-    AGO3_g_xScoreUnknown1693f8 = 1.0f;
-    p_stScore->ulUnknown24 = 0;
-    p_stScore->xUnknown28 = 0.0f;
-    p_stScore->ulUnknown44 = 0;
-    p_stScore->ulUnknown40 = 0;
-    AGO3_g_ulScoreUnknown1694a0 = 0;
-    p_stScore->xUnknown54 = 0.0f;
+    p_stScore->bReset = 1;
+    AGO3_g_xScoreRow1Duration = 0.0f;
+    AGO3_g_xScoreRow1InvDuration = 1.0f;
+    p_stScore->ulRolledInt = 0;
+    p_stScore->xRolled = 0.0f;
+    p_stScore->ulLastBorrowDown = 0;
+    p_stScore->ulLastCarryUp = 0;
+    AGO3_g_bScoreFrozen = 0;
+    p_stScore->xRow1Direction = 0.0f;
 }
 
 /* Compteur à chiffres ulIndex (0 : type 28, 1 : type 29) : créé s'il n'existe pas, puis initialisé
@@ -632,17 +632,17 @@ static void AGO3_fn_vAddDigitalScore(ubiU32 ulIndex, ubiU32 *p_ulScoreHandle, ub
 }
 
 /* Réels imposés par AGO_g_bUseCustomIconUVs (les « UV d'icône » servent ici de paramètres de la transition) :
- * [0] remplace xUnknown20 s'il est non nul, [1] + xUnknown20 remplace le délai du message si [1] est non nul
+ * [0] remplace xFadeLength s'il est non nul, [1] + xFadeLength remplace le délai du message si [1] est non nul
  * EN: Floats forced by AGO_g_bUseCustomIconUVs (the "icon UVs" serve here as transition parameters):
- * [0] replaces xUnknown20 if nonzero, [1] + xUnknown20 replaces the message delay if [1] is nonzero */
+ * [0] replaces xFadeLength if nonzero, [1] + xFadeLength replaces the message delay if [1] is nonzero */
 static void AGO3_fn_vTransitionCustomUVs(AGO3_tdstTransitionView *p_stTransition)
 {
     if (AGO_g_bUseCustomIconUVs == 0)
         return;
     if (AGO_g_a2_xIconUV1[0] != 0.0f)
-        p_stTransition->xUnknown20 = AGO_g_a2_xIconUV1[0];
+        p_stTransition->xFadeLength = AGO_g_a2_xIconUV1[0];
     if (AGO_g_a2_xIconUV1[1] != 0.0f)
-        p_stTransition->xMessageDelay = AGO_g_a2_xIconUV1[1] + p_stTransition->xUnknown20;
+        p_stTransition->xMessageDelay = AGO_g_a2_xIconUV1[1] + p_stTransition->xFadeLength;
 }
 
 /* 0x22530 : crée (ou, pendant AGO3_ReInit, réinitialise) l'effet AGO3 du type donné dans la première place libre des
@@ -689,10 +689,11 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
 
         if (p_stBall == NULL)
             return;
-        p_stBall->xUnknown30 = AGO3_fn_xRandom(AGO3_C_xFireBallUnknown30Min, AGO3_C_xFireBallUnknown30Range);
-        p_stBall->xUnknown2c = AGO3_fn_xRandom(AGO3_C_xFireBallUnknown2cMin, AGO3_C_xFireBallUnknown2cRange);
+        p_stBall->xRotationSpeed = AGO3_fn_xRandom(AGO3_C_xFireBallRotationSpeedMin,
+                                                 AGO3_C_xFireBallRotationSpeedRange);
+        p_stBall->xLifeTime = AGO3_fn_xRandom(AGO3_C_xFireBallLifeTimeMin, AGO3_C_xFireBallLifeTimeRange);
         AGO3_fn_vInitBasePart(&p_stBall->stPart, p_stPos1, p_stMaterial);
-        p_stBall->xUnknown20 = AGO3_fn_xRandom(AGO3_C_xFireBallUnknown20Min, AGO3_C_xFireBallUnknown20Range);
+        p_stBall->xSize = AGO3_fn_xRandom(AGO3_C_xFireBallSizeMin, AGO3_C_xFireBallSizeRange);
         return;
     }
 
@@ -733,9 +734,9 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             if (bNew) {
                 if (p_stFist != NULL) {
                     if (bFirst)
-                        AGO3_fn_vInitWaveFist(p_stFist, &AGO3_g_stVtblWaveEnvelopedFist, AGO3_C_xWaveFistSpeed);
+                        AGO3_fn_vInitWaveFist(p_stFist, &AGO3_g_stVtblWaveEnvelopedFist, AGO3_C_xWaveFistSize);
                     else
-                        AGO3_fn_vInitWaveFist(p_stFist, &AGO3_g_stVtblWaveEnvelopedFist2, AGO3_C_xWaveFist2Speed);
+                        AGO3_fn_vInitWaveFist(p_stFist, &AGO3_g_stVtblWaveEnvelopedFist2, AGO3_C_xWaveFist2Size);
                 }
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }
@@ -779,7 +780,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                     AGO3_g_p_vTurningFistSmoke = p_stSmoke;
                     for (i = 0; i < 6; i++)
                         p_stSmoke->a6_ulUnknown28[i] = 0;
-                    p_stSmoke->xSpeed = AGO3_C_xFistSmokeSpeed;
+                    p_stSmoke->xInitialSize = AGO3_C_xFistSmokeSize;
                 }
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }
@@ -807,7 +808,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                     AGO3_g_ulFistSmokeHandle = 0;
                     for (i = 0; i < 6; i++)
                         p_stSmoke->a6_ulUnknown28[i] = 0;
-                    p_stSmoke->xSpeed = AGO3_C_xFistSmokeSpeed;
+                    p_stSmoke->xInitialSize = AGO3_C_xFistSmokeSize;
                 }
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }
@@ -900,13 +901,13 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                 ubiU32 i;
 
                 p_stRipple->stPart.p_stVTable = &AGO3_g_stVtblCanRipple;
-                p_stRipple->xUnknown20 = AGO3_C_xCanRippleUnknown20;
-                p_stRipple->xUnknown24 = 0.0f;
-                p_stRipple->xUnknown28 = 0.0f;
-                p_stRipple->ulUnknown8c = 1;
-                p_stRipple->ulUnknown70 = 0;
+                p_stRipple->xSizeScale = AGO3_C_xCanRippleSizeScale;
+                p_stRipple->xCycleTime = 0.0f;
+                p_stRipple->xModeTime = 0.0f;
+                p_stRipple->ulMode = 1;
+                p_stRipple->ulFirstRing = 0;
                 for (i = 0; i < AGO3_C_ulCanRippleNbRings; i++)
-                    p_stRipple->a4_stRings[i].bUnknown0c = i != 0;
+                    p_stRipple->a4_stRings[i].ulState = i != 0;
             }
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
@@ -927,11 +928,11 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                     ubiU32 i;
 
                     p_stBubbles->stPart.p_stVTable = &AGO3_g_stVtblSwirlingBubbles;
-                    p_stBubbles->xUnknown38 = 0.0f;
+                    p_stBubbles->xAngle = 0.0f;
                     for (i = 0; i < 5; i++)
                         p_stBubbles->a5_ulUnknown3c[i] = 0;
                     for (i = 0; i < 3; i++)
-                        p_stBubbles->a3_xUnknown2c[i] = 0.0f;
+                        p_stBubbles->a3_xPrevPosition[i] = 0.0f;
                 }
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }
@@ -990,8 +991,8 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         if (bNew) {
             if (p_stExplosion != NULL) {
                 p_stExplosion->stPart.p_stVTable = &AGO3_g_stVtblLightExplosion;
-                p_stExplosion->xUnknown34 = 0.0f;
-                p_stExplosion->ulUnknown3c = 0;
+                p_stExplosion->xTime = 0.0f;
+                p_stExplosion->ulFrame = 0;
             }
             AGO3_fn_vRegisterPart(ulSlot, ulHandle);
         }
@@ -1025,10 +1026,10 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
                 ubiU32 i;
 
                 p_stSnow->stPart.p_stVTable = &AGO3_g_stVtblSnowboardSnowEffect;
-                p_stSnow->a3_xUnknown20[0] = AGO3_C_xSnowUnknown20;
-                p_stSnow->a3_xUnknown20[1] = AGO3_C_xSnowUnknown24;
-                p_stSnow->a3_xUnknown20[2] = AGO3_C_xSnowUnknown28;
-                p_stSnow->ulUnknown978 = 1;
+                p_stSnow->a3_xOrient[0] = AGO3_C_xSnowOrientX;
+                p_stSnow->a3_xOrient[1] = AGO3_C_xSnowOrientY;
+                p_stSnow->a3_xOrient[2] = AGO3_C_xSnowOrientZ;
+                p_stSnow->bFirstInit = 1;
                 for (i = 0; i < 3; i++)
                     p_stSnow->a3_xUnknown97c[i] = 0.0f;
                 for (i = 0; i < 4; i++)
@@ -1080,9 +1081,9 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
         if (bNew) {
             if (p_stTransition != NULL) {
                 p_stTransition->stPart.p_stVTable = &AGO3_g_stVtblTransition;
-                p_stTransition->xUnknown20 = 1.0f;
+                p_stTransition->xFadeLength = 1.0f;
                 p_stTransition->xMessageDelay = AGO3_C_xTransitionMessageDelay;
-                p_stTransition->xUnknown2c = 0.0f;
+                p_stTransition->xDotTimer = 0.0f;
                 p_stTransition->xElapsed = 0.0f;
                 p_stTransition->ulNbDots = 0;
                 p_stTransition->ulNbDots = (ubiU32)strlen(AGO3_g_szTransitionDots);   /* champ de 32 bits de l objet
@@ -1106,7 +1107,7 @@ void AGO3_vAddPart(ubiU32 ulType, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVector *
             if (bNew) {
                 if (p_stChain != NULL) {
                     ((AGO3_tdstObject *)p_stChain)->p_stVTable = &AGO3_g_stVtblLinkChainComputing;
-                    p_stChain->xUnknown75c = 0.0f;
+                    p_stChain->xCustomU1Timer = 0.0f;
                 }
                 AGO3_fn_vRegisterPart(ulSlot, ulHandle);
             }

@@ -40,9 +40,9 @@ void CHEAP_DisplayAllAuras(GLD_tdstViewportAttributes *p_stVpt)
         return;
     for (ulList = 0, p_stList = HIE_g_a_stCheapCharacterLists; ulList < HIE_g_ulNbCheapCharacterLists;
          ulList++, p_stList++) {
-        if (p_stList->hAuraMaterial == NULL || p_stList->ulUnknown544 == 0)
+        if (p_stList->hAuraMaterial == NULL || p_stList->bSentThisFrame == 0)
             continue;
-        p_stList->ulUnknown544 = 0;
+        p_stList->bSentThisFrame = 0;
         for (ulI = 0; ulI < p_stList->ulNbInstances; ulI++) {
             if (p_stList->a_stInstances[ulI].cActive == 0)
                 continue;

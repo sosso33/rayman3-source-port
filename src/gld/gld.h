@@ -30,10 +30,10 @@ typedef struct GLD_tdstSpecificAttributes {
  * EN: Attributes of a rendering viewport (112 bytes; partial view from the code of GAM, GLI, AGO and the AI).
  * Height at +0x08 and width at +0x0c: the height multiplies the ordinates (AGO, AI), as in Rayman 2's GLD. */
 typedef struct GLD_tdstViewportAttributes_ {
-    ubiU32 ulUnknown00;                                 /* +0x00 (lu comme une hauteur par GLI, supposé)
-                                                         * EN: +0x00 (read as a height by GLI, assumed) */
-    ubiU32 ulUnknown04;                                 /* +0x04 copie de ulWidth à la création (supposé)
-                                                         * EN: +0x04 copy of ulWidth at creation (assumed) */
+    ubiU32 ulInitialHeight;                             /* +0x00 copie de ulHeight à la création
+                                                         * EN: +0x00 copy of ulHeight at creation */
+    ubiU32 ulInitialWidth;                              /* +0x04 copie de ulWidth à la création
+                                                         * EN: +0x04 copy of ulWidth at creation */
     ubiU32 ulHeight;                                    /* +0x08 hauteur en pixels | EN: +0x08 height in pixels */
     ubiU32 ulWidth;                                     /* +0x0c largeur en pixels | EN: +0x0c width in pixels */
     ubiU32 ulTopInPix;                                  /* +0x10 */
@@ -116,9 +116,9 @@ typedef struct GLD_tdstDeviceAttributes_ {
                                                          * EN: +0x20 copied into ulWidth (assumed) */
     ubiU32 ulBitsPerPixel;                              /* +0x24 16 (fn_b_WinMain_CreateEngineView ; supposé)
                                                          * EN: +0x24 16 (fn_b_WinMain_CreateEngineView; assumed) */
-    void *ulUnknown28;                                  /* +0x28 } fenêtre (HWND) du périphérique ; nul : prend
+    void *hWindow1;                                     /* +0x28 } fenêtre (HWND) du périphérique ; nul : prend
                                                          * EN: +0x28 } window (HWND) of the device; null: takes */
-    void *ulUnknown2c;                                  /* +0x2c } la valeur de l'autre
+    void *hWindow2;                                     /* +0x2c } la valeur de l'autre
                                                          * EN: +0x2c } the value of the other */
     ubiS32 bExclusive;                                  /* +0x30 un seul périphérique peut l'avoir (supposé)
                                                          * EN: +0x30 only one device can have it (assumed) */

@@ -434,7 +434,7 @@ DNM_stDynamics *DNM_p_stDynamicsCameraParsing(DNM_stDynamics *p_stDyn, HIE_tdstS
 
     (void)p_vUnused;
     DNM_M_CopyVector(&stCurrent, (MTH3D_tdstVector *)&p_stGlobal->stTransformMatrix.stCol_3);
-    DNM_M_CopyVector(&stMove, &p_stCam->stUnknown10);
+    DNM_M_CopyVector(&stMove, &p_stCam->stMove);
     xSpeed = p_stCam->xLinearSpeed * xDT;
     DNM_M_CopyVector(&stA, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear);
     DNM_M_CopyVector(&stB, &p_stParsing->stPosition);
@@ -503,7 +503,8 @@ DNM_stDynamics *DNM_p_stDynamicsCameraParsing(DNM_stDynamics *p_stDyn, HIE_tdstS
         stA.xY = p_stParsing->stPosition.xY - stCurrent.xY;
         stA.xZ = p_stParsing->stPosition.xZ - stCurrent.xZ;
         stA.xX = p_stParsing->stPosition.xX - stCurrent.xX;
-        DNM_fn_vDynamicsTakeCareOfLastMove(&stA, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear, p_stCam->xUnknown64);
+        DNM_fn_vDynamicsTakeCareOfLastMove(&stA, &p_stReport->m_stAbsolutePrevSpeed.m_stLinear,
+                                           p_stCam->xPositionTurnDivisor);
         p_stParsing->stPosition.xX = stA.xX + stCurrent.xX;
         p_stParsing->stPosition.xY = stA.xY + stCurrent.xY;
         p_stParsing->stPosition.xZ = stA.xZ + stCurrent.xZ;
@@ -537,7 +538,7 @@ DNM_stDynamics *DNM_p_stDynamicsCameraParsing(DNM_stDynamics *p_stDyn, HIE_tdstS
                                               (ubiS8)(uwFlags & CAM_C_uwDNMFlag_20), &stCurrent, &stMove, &stB,
                                               &stMoveOut);
         DNM_fn_vDynamicsTakeCareOfLastMove(&stMoveOut, &p_stReport->m_stAbsolutePrevPosition.m_stLinear,
-                                           p_stCam->xUnknown74);
+                                           p_stCam->xTargetTurnDivisor);
         p_stParsing->stVector.xX = stMoveOut.xX + stCurrent.xX;
         p_stParsing->stVector.xY = stMoveOut.xY + stCurrent.xY;
         p_stParsing->stVector.xZ = stMoveOut.xZ + stCurrent.xZ;

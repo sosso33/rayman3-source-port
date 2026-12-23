@@ -440,8 +440,8 @@ ubiS8 GAM_MultiVP_fn_bWriteFrameToViewPort(ubiU8 ucViewport)
 
 #define GAM_C_xFullPercent 100.0f
 #define GAM_C_ulFullPercent 100
-#define GAM_C_ucStretchedViewports 1          /* ucUnknown0d6 : fenêtres étirées sur tout l'écran (supposé)
-                                               * EN: ucUnknown0d6: viewports stretched over the whole screen
+#define GAM_C_ucStretchedViewports 1          /* ucAspectRatio : fenêtres étirées sur tout l'écran (supposé)
+                                               * EN: ucAspectRatio: viewports stretched over the whole screen
                                                * (assumed) */
 #define GAM_C_ulChangeSize 1                  /* modes de fn_vChangeViewPortPercent
                                                * EN: modes of fn_vChangeViewPortPercent */
@@ -479,9 +479,9 @@ void GAM_MultiVP_fn_vChangeOneVPSizeAndPositionPercent(ubiU8 ucViewport, ubiU32 
     }
 }
 
-/* 0x1b25b0 — répartit ucNbPlayers fenêtres sur ucNbColumns colonnes : cases étirées (ucUnknown0d6 = 1) ou
+/* 0x1b25b0 — répartit ucNbPlayers fenêtres sur ucNbColumns colonnes : cases étirées (ucAspectRatio = 1) ou
  * carrées et centrées ; si toutes les fenêtres suivent le même joueur, la première occupe tout l'écran
- * EN: distributes ucNbPlayers viewports over ucNbColumns columns: cells stretched (ucUnknown0d6 = 1) or square
+ * EN: distributes ucNbPlayers viewports over ucNbColumns columns: cells stretched (ucAspectRatio = 1) or square
  * and centered; if all viewports follow the same player, the first takes the whole screen */
 void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNbColumns)
 {
@@ -492,7 +492,7 @@ void GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(ubiU8 ucNbPlayers, ubiU8 ucNb
 
     if (ucNbPlayers % ucNbColumns != 0)
         ucNbRows = (ubiU8)(ucNbRows + 1);
-    if (p_stEngine->ucUnknown0d6 == GAM_C_ucStretchedViewports) {
+    if (p_stEngine->ucAspectRatio == GAM_C_ucStretchedViewports) {
         uwWidth = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbColumns);
         uwHeight = (ubiU16)R3_FloatToS32(GAM_C_xFullPercent / (MTH_tdxReal)ucNbRows);
     } else if (ucNbRows > ucNbColumns) {
@@ -609,8 +609,8 @@ void GAM_MultiVP_fn_vSetAspectRatio(ubiU8 ucAspectRatio)
 {
     tdstEngineStructure *p_stEngine = &GAM_g_stEngineStructure;
 
-    if (ucAspectRatio != p_stEngine->ucUnknown0d6) {
-        p_stEngine->ucUnknown0d6 = ucAspectRatio;
+    if (ucAspectRatio != p_stEngine->ucAspectRatio) {
+        p_stEngine->ucAspectRatio = ucAspectRatio;
         GAM_MultiVP_fn_vAdjustViewPortSizeAndPosition(p_stEngine->ucNumberOfPlayers, p_stEngine->ucNumberOfColumns);
     }
 }

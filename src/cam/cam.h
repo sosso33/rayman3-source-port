@@ -43,7 +43,8 @@
 typedef struct CAM_tdstCameraMechanics_ {
     MTH_tdxReal xAngleTheta;              /* +0x00 */
     MTH3D_tdstVector stTarget;            /* +0x04 */
-    MTH3D_tdstVector stUnknown10;         /* +0x10 */
+    MTH3D_tdstVector stMove;              /* +0x10 position calculée - position de la caméra
+                                           * EN: +0x10 computed position - camera position */
     MTH_tdxReal xTargetSpeed;             /* +0x1c */
     MTH_tdxReal xTargetIncreaseSpeed;     /* +0x20 */
     MTH_tdxReal xTargetDecreaseSpeed;     /* +0x24 */
@@ -59,14 +60,15 @@ typedef struct CAM_tdstCameraMechanics_ {
     ubiU8 ucPad55;
     ubiU16 uwDNMFlags;                    /* +0x56 */
     MTH3D_tdstVector stReferencePoint;    /* +0x58 */
-    MTH_tdxReal xUnknown64;               /* +0x64 */
+    MTH_tdxReal xPositionTurnDivisor;     /* +0x64 divise la rotation du déplacement (1 : aucun effet)
+                                           * EN: +0x64 divides the rotation of the displacement (1: no effect) */
     MTH3D_tdstVector stRefAxisZ;          /* +0x68 */
-    MTH_tdxReal xUnknown74;               /* +0x74 */
+    MTH_tdxReal xTargetTurnDivisor;       /* +0x74 idem pour le point visé | EN: +0x74 same for the target point */
     ubiU8 bUnknown78;                     /* +0x78 */
 } CAM_tdstCameraMechanics_;
 R3_CHECK_OFFSET(CAM_tdstCameraMechanics_, xLinearSpeed, 0x38);
 R3_CHECK_OFFSET(CAM_tdstCameraMechanics_, uwDNMFlags, 0x56);
-R3_CHECK_OFFSET(CAM_tdstCameraMechanics_, xUnknown74, 0x74);
+R3_CHECK_OFFSET(CAM_tdstCameraMechanics_, xTargetTurnDivisor, 0x74);
 
 /* uwDNMFlags (rôles inconnus ; 0x40 : la caméra prend le secteur de l'acteur visé)
  * EN: uwDNMFlags (unknown roles; 0x40: the camera takes the sector of the aimed actor) */
@@ -130,11 +132,13 @@ typedef struct CAM_tdstUpdateCamera {
                                            * EN: +0x7c signed difference between bounded alpha and computed alpha */
     ubiS8 bKeepInertia;                   /* +0x80 nul : la mécanique repart sans inertie (supposé)
                                            * EN: +0x80 zero: the mechanics restarts without inertia (assumed) */
-    MTH3D_tdstVector stUnknown84;         /* +0x84 */
-    ubiU8 bUnknown90;                     /* +0x90 */
-    MTH3D_tdstVector stUnknown94;         /* +0x94 */
+    MTH3D_tdstVector stTargetAverageSpeed; /* +0x84 vitesse moyenne de la cible
+                                            * EN: +0x84 average speed of the target */
+    ubiU8 bTargetMoving;                  /* +0x90 stTargetMove dépasse xMovingSpeedThreshold
+                                           * EN: +0x90 stTargetMove exceeds xMovingSpeedThreshold */
+    MTH3D_tdstVector stTargetMove;        /* +0x94 déplacement de la cible | EN: +0x94 displacement of the target */
     MTH3D_tdstVector stTarget;            /* +0xa0 cible | EN: +0xa0 target */
-    MTH3D_tdstVector stUnknownAc;         /* +0xac transmis à la mécanique | EN: +0xac passed to the mechanics */
+    MTH3D_tdstVector stMove;              /* +0xac transmis à la mécanique | EN: +0xac passed to the mechanics */
     MTH3D_tdstVector stRefAxisZ;          /* +0xb8 axe de référence (supposé) | EN: +0xb8 reference axis (assumed) */
     MTH_tdxReal xLinearSpeed;             /* +0xc4 transmis à la mécanique (supposé)
                                            * EN: +0xc4 passed to the mechanics (assumed) */
@@ -200,9 +204,9 @@ typedef struct CAM_tdstCameraConstants {
     MTH_tdxReal xMaxAngleGap;             /* +0x70 écart d'angle au-delà duquel l'angle borné se rapproche par pas (supposé)
                                            * EN: +0x70 angle difference beyond which the bounded angle gets closer by
                                            * steps (assumed) */
-    MTH_tdxReal xMechanicsUnknown64;      /* +0x74 recopié dans la mécanique (+0x64)
+    MTH_tdxReal xPositionTurnDivisor;     /* +0x74 recopié dans la mécanique (+0x64)
                                            * EN: +0x74 copied into the mechanics (+0x64) */
-    MTH_tdxReal xMechanicsUnknown74;      /* +0x78 recopié dans la mécanique (+0x74)
+    MTH_tdxReal xTargetTurnDivisor;       /* +0x78 recopié dans la mécanique (+0x74)
                                            * EN: +0x78 copied into the mechanics (+0x74) */
     ubiS16 swFlags;                       /* +0x7c CAM_C_swConstFlag… */
     ubiU8 aUnknown7e[2];

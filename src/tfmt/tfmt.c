@@ -110,7 +110,7 @@ static void TFMT_fn_vCopyStatus(stTfmtStatus *p_stDst, const stTfmtStatus *p_stS
     p_stDst->xScale = p_stSrc->xScale;
     p_stDst->xScaledAdvance = p_stSrc->xScaledAdvance;
     p_stDst->hLetterTable = p_stSrc->hLetterTable;
-    p_stDst->ucUnknown2c = p_stSrc->ucUnknown2c;
+    p_stDst->ucAlignment = p_stSrc->ucAlignment;
 }
 
 /* 0x1b9dd0 : nombre de caractères de szText qui tiennent sur une ligne, et leur largeur (*p_xWidth) ;
@@ -264,7 +264,7 @@ void RDN_fn_vSetRandomSeed(ubiU32 ulChannel, ubiS32 lSeed);
 
 #define TFMT_C_xThousandth 1000.0f
 #define TFMT_C_xDefaultScale 1.0f
-#define TFMT_C_ucLowerCase 'c'
+#define TFMT_C_ucAlignCentered 'c'
 
 /* Millièmes lus en décimal | EN: Thousandths read in decimal */
 static MTH_tdxReal TFMT_fn_xReadThousandths(char *szValue)
@@ -295,7 +295,7 @@ ubiS32 TFMT_lProcessFormater(stTfmtStatus *p_stStatus, char *szCommand, ubiU8 *p
     switch (szCommand[0]) {
     case 'C':
     case 'c':
-        p_stStatus->ucUnknown2c = TFMT_C_ucLowerCase;
+        p_stStatus->ucAlignment = TFMT_C_ucAlignCentered;
         break;
     case 'H':
     case 'h':
@@ -410,7 +410,7 @@ char *TFMT_pszReadNextChar(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *hSO, c
         case 'J':
         case 'j':
             p_cNext++;
-            p_stStatus->ucUnknown2c = (ubiU8)*p_cNext;
+            p_stStatus->ucAlignment = (ubiU8)*p_cNext;
             break;
         case 'R':
         case 'r':
@@ -699,7 +699,7 @@ static void TFMT_fn_vInitStatus(stTfmtStatus *p_stStatus, HIE_tdstSuperObject *h
     p_stStatus->xLineHeight = TFMT_g_stDefaultCharacter.xLineHeight;
     p_stStatus->xSize = TFMT_g_stDefaultCharacter.xSize;
     p_stStatus->xScale = 0.0f;
-    p_stStatus->ucUnknown2c = TFMT_C_ucAlignDefault;
+    p_stStatus->ucAlignment = TFMT_C_ucAlignDefault;
     p_stStatus->hLetterTable = fn_hGetObjectsTableOfFamilyByIndex(M_hEngineObject(hSO)->h_3dData->h_Family, 0);
     p_stStatus->xRandom = 0.0f;
 }
@@ -799,7 +799,7 @@ ubiS16 TFMT_wPositionModulesAccordingToText(stTfmtStatus *p_stStatus, HIE_tdstSu
         MTH_tdxReal xOffset;
         ubiS16 wNbChars = (ubiS16)TFMT_uwGetNbCharsFillingALine(p_stStatus, hSO, szText, &xOffset);
 
-        switch ((signed char)p_stStatus->ucUnknown2c) {
+        switch ((signed char)p_stStatus->ucAlignment) {
         case TFMT_C_cAlignRight:
             xOffset = p_stStatus->xMaxLineWidth - xOffset;
             break;

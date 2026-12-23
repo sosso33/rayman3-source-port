@@ -30,13 +30,13 @@
 #define C_ucSoundTypeMenu 4
 
 /* Événement de cinématique : la valeur va dans la cinématique de l'acteur en cours du personnage
- * (CINE_tdstCineActor_.p_stCine, +0x174 ; CINE_tdstCine_.ulUnknown1c, +0x1c), que l'IA lit et remet à zéro
+ * (CINE_tdstCineActor_.p_stCine, +0x174 ; CINE_tdstCine_.ulLastEvent, +0x1c), que l'IA lit et remet à zéro
  * (fonction 239, fn_p_stCINEGetGenerateEvent). Vraies structures (src/cine/cine.h) : l'ancienne vue partielle
  * (0x174 octets inconnus puis le pointeur) gardait les décalages 32 bits ; en natif elle lisait le « pointeur » dans
  * les comportements de fin de l'acteur, et l'événement n'atteignait jamais la cinématique.
  *
  * EN: Cinematic event: the value goes into the cinematic of the character's current actor
- * (CINE_tdstCineActor_.p_stCine, +0x174; CINE_tdstCine_.ulUnknown1c, +0x1c), which the AI reads and resets
+ * (CINE_tdstCineActor_.p_stCine, +0x174; CINE_tdstCine_.ulLastEvent, +0x1c), which the AI reads and resets
  * (function 239, fn_p_stCINEGetGenerateEvent). Real structures (src/cine/cine.h): the old partial view
  * (0x174 unknown bytes then the pointer) kept the 32-bit offsets; on native it read the "pointer" in the
  * end behaviors of the actor, and the event never reached the cinematic. */
@@ -119,7 +119,7 @@ void fn_vPlayEvent(tdstEvent *p_stEvent, ubiU8 ucMode, HIE_tdstSuperObject *hSO)
 
         if (p_stActor == NULL || p_stActor->p_stCine == NULL)
             return;
-        p_stActor->p_stCine->ulUnknown1c = (ubiU32)p_stDesc->lValue;
+        p_stActor->p_stCine->ulLastEvent = (ubiU32)p_stDesc->lValue;
         break;
     }
     case C_ucEventUser: {

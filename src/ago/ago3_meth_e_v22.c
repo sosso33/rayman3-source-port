@@ -105,9 +105,9 @@ typedef struct AGO3_tdstLinkChain {
                                                                 * EN: +0x4f8 wavy path, drawn as a ribbon */
     ubiU32 ulNbLinks;                         /* +0x750 */
     ubiU32 ulNbPoints2;                       /* +0x754 */
-    MTH_tdxReal xCustomU1;                    /* +0x758 période du compte à rebours xUnknown75c
-                                               * EN: +0x758 period of the countdown xUnknown75c */
-    MTH_tdxReal xUnknown75c;                  /* +0x75c compte à rebours, relancé de xCustomU1 sous 0
+    MTH_tdxReal xCustomU1;                    /* +0x758 période du compte à rebours xCustomU1Timer
+                                               * EN: +0x758 period of the countdown xCustomU1Timer */
+    MTH_tdxReal xCustomU1Timer;               /* +0x75c compte à rebours, relancé de xCustomU1 sous 0
                                                * EN: +0x75c countdown, restarted from xCustomU1 below 0 */
     ubiU32 bCustomU1;                         /* +0x760 */
 } AGO3_tdstLinkChain;
@@ -118,9 +118,9 @@ R3_CHECK_OFFSET(AGO3_tdstLinkChain, bCustomU1, 0x760);
 #endif
 
 /* 0x24890 Process__23AGO3_LinkChainComputingFv : note si l'objet a reçu un Init cette trame, fait tourner le
- * compte à rebours xUnknown75c (relancé de xCustomU1 quand il passe sous 0)
+ * compte à rebours xCustomU1Timer (relancé de xCustomU1 quand il passe sous 0)
  * EN: Process__23AGO3_LinkChainComputingFv: notes whether the object received an Init this frame, runs the
- * countdown xUnknown75c (restarted from xCustomU1 when it goes below 0) */
+ * countdown xCustomU1Timer (restarted from xCustomU1 when it goes below 0) */
 void AGO3_LinkChainComputing_vProcess(void *p_vThis)
 {
     AGO3_tdstLinkChain *p_stThis = (AGO3_tdstLinkChain *)p_vThis;
@@ -128,10 +128,10 @@ void AGO3_LinkChainComputing_vProcess(void *p_vThis)
 
     p_stThis->bInitLastFrame = p_stThis->bInitThisFrame;
     if (p_stThis->bCustomU1 != 0) {
-        xValue = p_stThis->xUnknown75c - AGO_g_xFrameParam;
-        p_stThis->xUnknown75c = xValue;
+        xValue = p_stThis->xCustomU1Timer - AGO_g_xFrameParam;
+        p_stThis->xCustomU1Timer = xValue;
         if (xValue < 0.0f)
-            p_stThis->xUnknown75c = p_stThis->xUnknown75c + p_stThis->xCustomU1;
+            p_stThis->xCustomU1Timer = p_stThis->xCustomU1Timer + p_stThis->xCustomU1;
     }
     p_stThis->bInitThisFrame = 0;
 }
@@ -289,14 +289,14 @@ typedef struct AGO3_tdstCustomRipple {
     MTH_tdxReal xLength;                      /* +0x760 */
     ubiU32 bActive;                           /* +0x764 */
     MTH_tdxReal xSpacing;                     /* +0x768 distance entre anneaux | EN: +0x768 distance between rings */
-    MTH_tdxReal xUnknown76c;                  /* +0x76c */
+    MTH_tdxReal xSizeGrowth;                  /* +0x76c */
     MTH_tdxReal xSizeStep;                    /* +0x770 croissance de taille d'un anneau au suivant
                                                * EN: +0x770 size growth from one ring to the next */
     MTH_tdxReal xCycleDuration;               /* +0x774 */
     MTH_tdxReal xFadeOutStart;                /* +0x778 longueur - xFadeLength | EN: +0x778 length - xFadeLength */
     MTH_tdxReal xFadeLength;                  /* +0x77c distance de fondu à chaque bout
                                                * EN: +0x77c fade distance at each end */
-    MTH_tdxReal xUnknown780;                  /* +0x780 */
+    MTH_tdxReal xInvFadeLength;               /* +0x780 */
     MTH_tdxReal xLifeDuration;                /* +0x784 0 : sans fin | EN: +0x784 0: endless */
     MTH_tdxReal xLastCycleTime;               /* +0x788 plus de nouveau cycle au-delà
                                                * EN: +0x788 no more new cycles beyond */
@@ -650,24 +650,24 @@ static void AGO3_fn_vHurricaneUpdate(AGO3_tdstHurricaneUpper *p_stThis)
     MTH_tdxReal xRatio, xNew, xOld, xFade, xZ, xTop, xAlpha;
     ubiU32 bFading, ulLevel, i;
 
-    p_stThis->xUnknown48c = p_stThis->xUnknown48c + AGO_g_xFrameParam;
-    bFading = p_stThis->ulUnknown478 == 0;   /* pas d'Init depuis le dernier Process
+    p_stThis->xStepTimer = p_stThis->xStepTimer + AGO_g_xFrameParam;
+    bFading = p_stThis->bInitThisFrame == 0;   /* pas d'Init depuis le dernier Process
                                               * EN: no Init since the last Process */
-    xRatio = p_stThis->xUnknown48c / AGO3_C_xHurricaneStepTime;
+    xRatio = p_stThis->xStepTimer / AGO3_C_xHurricaneStepTime;
     xNew = xRatio > 1.0f ? 1.0f : xRatio;
     xOld = 1.0f - xNew;
     xFade = 1.0f;
     if (bFading) {
-        if (0.0f == p_stThis->xUnknown490) {
-            p_stThis->xUnknown490 = AGO3_C_xHurricaneFadeTime;
-        } else if (p_stThis->xUnknown490 > 0.0f) {
-            p_stThis->xUnknown490 = p_stThis->xUnknown490 - AGO_g_xFrameParam;
+        if (0.0f == p_stThis->xFadeTimer) {
+            p_stThis->xFadeTimer = AGO3_C_xHurricaneFadeTime;
+        } else if (p_stThis->xFadeTimer > 0.0f) {
+            p_stThis->xFadeTimer = p_stThis->xFadeTimer - AGO_g_xFrameParam;
         } else {
             p_stThis->bLevelsInitialized = 0;
-            p_stThis->xUnknown490 = 0.0f;
+            p_stThis->xFadeTimer = 0.0f;
             p_stThis->xAngle = 0.0f;
         }
-        xFade = p_stThis->xUnknown490 / AGO3_C_xHurricaneFadeTime;
+        xFade = p_stThis->xFadeTimer / AGO3_C_xHurricaneFadeTime;
         if (xFade > 1.0f)
             xFade = 1.0f;
     }
@@ -675,7 +675,7 @@ static void AGO3_fn_vHurricaneUpdate(AGO3_tdstHurricaneUpper *p_stThis)
     p_stThis->xAngle = R3_FMA(AGO3_C_xTwoPi, AGO3_C_xHurricaneSpin * AGO_g_xFrameParam, p_stThis->xAngle);
     xZ = p_stThis->stBase.xZ;
     xTop = 1.0f;
-    ulLevel = p_stThis->ulUnknown21c;
+    ulLevel = p_stThis->ulFirstLevel;
     for (i = 0; i < AGO3_C_ulHurricaneNbLevels; i++) {
         p_stLevel = &p_stThis->a25_stLevels[ulLevel];
         if (0.0f != p_stLevel->xAlpha) {
@@ -704,14 +704,14 @@ static void AGO3_fn_vHurricaneUpdate(AGO3_tdstHurricaneUpper *p_stThis)
         xTop = xTop - AGO3_C_xHurricaneFadeLevel;
     }
 
-    if (!bFading && !(p_stThis->xUnknown48c < AGO3_C_xHurricaneStepTime)) {
-        p_stThis->xUnknown48c = p_stThis->xUnknown48c - AGO3_C_xHurricaneStepTime;
+    if (!bFading && !(p_stThis->xStepTimer < AGO3_C_xHurricaneStepTime)) {
+        p_stThis->xStepTimer = p_stThis->xStepTimer - AGO3_C_xHurricaneStepTime;
         xNew = xRatio - 1.0f;
         xOld = 1.0f - xNew;
         /* sic : (premier + 24) & 0x18 et non (premier + 24) % 25 : le premier étage ne prend que 0, 8, 16, 24
          * EN: sic: (first + 24) & 0x18 and not (first + 24) % 25: the first tier only takes 0, 8, 16, 24 */
-        ulLevel = (p_stThis->ulUnknown21c + AGO3_C_ulHurricaneLastLevel) & AGO3_C_ulHurricaneShiftMask;
-        p_stThis->ulUnknown21c = ulLevel;
+        ulLevel = (p_stThis->ulFirstLevel + AGO3_C_ulHurricaneLastLevel) & AGO3_C_ulHurricaneShiftMask;
+        p_stThis->ulFirstLevel = ulLevel;
         p_stLevel = &p_stThis->a25_stLevels[ulLevel];
         p_stLevel->xRadius = p_stThis->xScale * R3_FMA((MTH_tdxReal)AGO3_a26_lHurricaneRadii[0], xOld,
                                                         (MTH_tdxReal)AGO3_a26_lHurricaneRadii[1] * xNew);
@@ -724,7 +724,7 @@ static void AGO3_fn_vHurricaneUpdate(AGO3_tdstHurricaneUpper *p_stThis)
             ulLevel = AGO3_fn_ulHurricaneNextLevel(ulLevel);
         }
     }
-    p_stThis->ulUnknown478 = 0;
+    p_stThis->bInitThisFrame = 0;
 }
 
 /* 0x2b460 Process__19AGO3_HurricaneUpperFv : pas de la tornade si ses étages sont posés

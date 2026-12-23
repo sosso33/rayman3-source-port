@@ -63,10 +63,10 @@ extern ubiS32 M2D_g_lMenuContext;
 extern ubiS32 M2D_g_lPageInGame;
 extern ubiS32 M2D_g_lPagePhoto;
 extern ubiS32 M2D_g_lPageEndOfGameRecap;
-extern ubiS32 M2D_g_bStartFlag280;
-extern ubiS32 M2D_g_bStartFlag284;
-extern ubiS32 M2D_g_bStartFlag288;
-extern ubiS32 M2D_g_bStartFlag28c;
+extern ubiS32 M2D_g_bForbidInGamePage;
+extern ubiS32 M2D_g_bForbidBonusPage;
+extern ubiS32 M2D_g_bForbidPreviousEnvironment;
+extern ubiS32 M2D_g_bForbidNextEnvironment;
 extern ubiS32 M2D_g_bInGameMenuActive;
 extern ubiS32 M2D_g_lPageAnimState;
 extern ubiS32 M2D_g_lSubMenuDepth;
@@ -108,10 +108,10 @@ void GLI_vDraw2DSpriteWithPercentAndUVs(GLD_tdstViewportAttributes *p_stVpt, flo
  * background, menu sounds without pausing the game */
 static void M2D_fn_vOpenSpecialMenu(ubiS32 lContext, ubiS32 lPage)
 {
-    M2D_g_bStartFlag28c = 1;
-    M2D_g_bStartFlag288 = 1;
-    M2D_g_bStartFlag284 = 1;
-    M2D_g_bStartFlag280 = 1;
+    M2D_g_bForbidNextEnvironment = 1;
+    M2D_g_bForbidPreviousEnvironment = 1;
+    M2D_g_bForbidBonusPage = 1;
+    M2D_g_bForbidInGamePage = 1;
     M2D_g_lMenuContext = lContext;
     M2D_g_lCurrentPage = lPage;
     M2D_g_a_stPages[M2D_g_lPageInGame].a_cGrayed[M2D_C_ulLineInGame2] = 0;

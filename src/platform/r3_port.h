@@ -450,22 +450,22 @@ ubiU8 R3_IdxIsInMode(ubiU32 eMode);
  * EN: Video options of the port (VideoOptions, 24 bytes according to the callers' stack; fields only read) */
 typedef struct R3_tdstVideoOptions {
     ubiU32 ulUnknown00;
-    ubiU32 ulWidth;                           /* +0x04 (supposé) recopié de R3_tdstResInfo.ulUnknown08
-                                               * EN: +0x04 (assumed) copied from R3_tdstResInfo.ulUnknown08 */
-    ubiU32 ulHeight;                          /* +0x08 (supposé) recopié de R3_tdstResInfo.ulUnknown04
-                                               * EN: +0x08 (assumed) copied from R3_tdstResInfo.ulUnknown04 */
+    ubiU32 ulWidth;                           /* +0x04 (supposé) recopié de R3_tdstResInfo.ulWidth
+                                               * EN: +0x04 (assumed) copied from R3_tdstResInfo.ulWidth */
+    ubiU32 ulHeight;                          /* +0x08 (supposé) recopié de R3_tdstResInfo.ulHeight
+                                               * EN: +0x08 (assumed) copied from R3_tdstResInfo.ulHeight */
     ubiU32 ulBitDepth;                        /* +0x0c 32 ou 16 | EN: +0x0c 32 or 16 */
     ubiU32 ulUnknown10;
-    ubiU32 ulUnknown14;                       /* +0x14 première valeur de la page des options vidéo
-                                               * EN: +0x14 first value of the video options page */
+    ubiU32 ulVideoMode;                       /* +0x14 mode vidéo choisi (M2D_C_lVideoModeValue)
+                                               * EN: +0x14 chosen video mode (M2D_C_lVideoModeValue) */
 } R3_tdstVideoOptions;
 /* Résolution (ResInfo ; taille inconnue, au plus 72 octets d'après la pile de SaveMacVideoOptions)
  * EN: Resolution (ResInfo; size unknown, at most 72 bytes according to the stack of SaveMacVideoOptions) */
 typedef struct R3_tdstResInfo {
     ubiU32 ulUnknown00;
-    ubiU32 ulUnknown04;                       /* recopié dans R3_tdstVideoOptions.ulHeight
+    ubiU32 ulHeight;                          /* recopié dans R3_tdstVideoOptions.ulHeight
                                                * EN: copied into R3_tdstVideoOptions.ulHeight */
-    ubiU32 ulUnknown08;                       /* recopié dans R3_tdstVideoOptions.ulWidth
+    ubiU32 ulWidth;                           /* recopié dans R3_tdstVideoOptions.ulWidth
                                                * EN: copied into R3_tdstVideoOptions.ulWidth */
     ubiU8 aUnknown0c[72 - 0x0c];
 } R3_tdstResInfo;
@@ -514,7 +514,7 @@ R3_CMacGame *R3_GetMacGame(void);
  * code linked to the game). */
 typedef struct R3_tdstWStringRep {
     ubiU32 ulSize;                            /* +0x00 nombre de caractères | EN: +0x00 number of characters */
-    ubiU32 ulUnknown04;
+    ubiU32 ulCapacity;                        /* +0x04 capacité (supposé) | EN: +0x04 capacity (assumed) */
     ubiU32 ulRefCount;                        /* +0x08 références (0 compté comme 1)
                                                * EN: +0x08 references (0 counted as 1) */
     const ubiU16 *p_wData;                    /* +0x0c caractères | EN: +0x0c characters */

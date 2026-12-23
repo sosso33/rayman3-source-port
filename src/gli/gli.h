@@ -508,8 +508,14 @@ struct GLI_tdstZNode_ {
     ubiU8 a12_ucFogParams[12];               /* +0x84 */
     void *p_stRLI;                           /* +0x90 éclairage précalculé | EN: +0x90 precomputed lighting */
     ubiU32 ulDrawMask;                       /* +0x94 */
-    ubiS32 lFakeInstance2;                   /* +0x98 HIE_g_lFakeInstanceUnknown2 */
-    ubiS32 lFakeInstance1;                   /* +0x9c HIE_g_lFakeInstanceUnknown1 */
+    ubiS32 lFakeInstanceTexture;             /* +0x98 n° de l'image figée de la texture animée
+                                              * (HIE_g_lFakeInstanceTexture)
+                                              * EN: +0x98 number of the frozen frame of the animated texture
+                                              * (HIE_g_lFakeInstanceTexture) */
+    ubiS32 lFakeInstanceMaterial;            /* +0x9c matériau à texture animée, 0 : aucun
+                                              * (HIE_g_lFakeInstanceMaterial)
+                                              * EN: +0x9c material with animated texture, 0: none
+                                              * (HIE_g_lFakeInstanceMaterial) */
     ubiS32 lType;                            /* +0xa0 */
     GLI_tdstZNode *p_stNextSorted;           /* +0xa4 liste triée par lSortKey croissante
                                               * EN: +0xa4 list sorted by increasing lSortKey */
@@ -772,9 +778,10 @@ typedef struct GLI_tdstPicture_ {
     ubiU8 aUnknown6[2];
     ubiU32 ulWidth;                          /* +0x08 */
     ubiU32 ulHeight;                         /* +0x0c */
-    ubiU32 ulUnknown10;                      /* +0x10 */
+    ubiU32 ulFormat;                         /* +0x10 format des pixels en décimal (FIL_tdstPictureDesc_)
+                                              * EN: +0x10 pixel format in decimal (FIL_tdstPictureDesc_) */
 } GLI_tdstPicture;
-R3_CHECK_OFFSET(GLI_tdstPicture, ulUnknown10, 0x10);
+R3_CHECK_OFFSET(GLI_tdstPicture, ulFormat, 0x10);
 
 
 #define GLI_C_lMaxTextures 1024
@@ -841,8 +848,10 @@ typedef struct GLI_tdstInternalGlobalValues_ {
     MTH_tdxReal *d_xRLILightMapU;            /* +0x5a588 coordonnées U de carte d'éclairage, objet suivant
                                               * EN: +0x5a588 lightmap U coordinates, next object */
     GLI_tdstTexture *p_stLightMap;           /* +0x5a58c */
-    ubiU32 ulUnknown5a590;                   /* +0x5a590 remis à 0 au choix du matériau multitexture
-                                              * EN: +0x5a590 reset to 0 on multitexture material selection */
+    ubiU32 bLightMapSent;                    /* +0x5a590 passe de la carte d'éclairage faite ;
+                                              * 0 au choix du matériau multitexture
+                                              * EN: +0x5a590 lightmap pass done;
+                                              * 0 on multitexture material selection */
     GLI_tdstTexture *p_stTexture5a594;       /* +0x5a594 texture (rôle inconnu) : pointeur relogé lu au curseur
                                                 (PLD_fn_vLoadLevel, zone de transition)
                                                 EN: +0x5a594 texture (role unknown): relocated pointer read at the
@@ -974,7 +983,7 @@ extern ubiU8 GLI_g_ucSinusEffectFlag;
 extern ubiU8 GLI_g_ucSinusEffectState;
 extern void *GLI_g_hTextureForRendering;
 extern GLI_tdstPicture GLI_g_stPicture;
-extern ubiU32 GLI_g_ulTextReadUnknown;
+extern ubiU32 GLI_g_ulTextReadNbTextures;
 extern MTH_tdxReal GLI_g_xFrameLengthScale;
 extern GLI_tdstVertex3D *GLI_g_d_stVB3D;
 extern ubiS32 GLI_g_lNbVerticesInVB3D;

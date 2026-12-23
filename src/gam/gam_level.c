@@ -370,7 +370,7 @@ void fn_vInitDeadLoop(void)
             fn_vReinitTheMap();
             fn_vInitAllObjectsWhenMapJustLoaded();
         }
-        if (M_stEngine.ucUnknown1b3d != 0) {
+        if (M_stEngine.bRestoreSavedMatrices != 0) {
             /* les matrices de départ du personnage et de la caméra remplacent celles enregistrées
              * EN: the start matrices of the character and camera replace the recorded ones */
             if (hMainChar != NULL)
@@ -383,7 +383,7 @@ void fn_vInitDeadLoop(void)
                                GAM_C_uwSaiWhenMatrix),
                            &M_stEngine.stMatrix674, sizeof(MAT_tdstTransformation));
         }
-        M_stEngine.ucUnknown1b3d = 0;
+        M_stEngine.bRestoreSavedMatrices = 0;
         GAM_g_a_hMainCharOldSector[0] = NULL;
         GAM_g_a_hMainCharOldSector[1] = NULL;
         GAM_g_a_hMainCharOldSector[2] = NULL;

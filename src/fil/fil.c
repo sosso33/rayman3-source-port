@@ -74,7 +74,7 @@ void FIL_fn_vFreePicture(FIL_tdstPictureDesc_ *p_stPicture)
     p_stPicture->p_ucData = NULL;
     p_stPicture->ucBytesPerPixel = 0;
     p_stPicture->ucNbLevels = 0;
-    p_stPicture->ulUnknown10 = 0;
+    p_stPicture->ulFormat = 0;
     p_stPicture->ulHeight = 0;
     p_stPicture->ulWidth = 0;
 }
@@ -392,8 +392,8 @@ void FIL_fn_vCloseFileInConcatFile(FIL_tdstFileInConcatFile_ **p_p_stFile)
 {
     FIL_tdstFileInConcatFile_ *p_stFile = *p_p_stFile;
 
-    if (p_stFile->ucUnknown01 != 0 && p_stFile->ulUnknown18 == p_stFile->ulUnknown14 && p_stFile->ulUnknown20 != 0
-        && p_stFile->ulUnknown2c != p_stFile->ulUnknown20) {
+    if (p_stFile->bCheckOnClose != 0 && p_stFile->ulEndPos == p_stFile->ulReadPos && p_stFile->ulExpectedChecksum != 0
+        && p_stFile->ulChecksum != p_stFile->ulExpectedChecksum) {
         Erm_fn_ClearLastError(0);
         Erm_fn_v_UpdateLastError(6, FIL_g_ucModuleId, 0, FIL_C_ulErrConcatFileReadIncomplete, -1, 255, 255, NULL);
     }
@@ -447,31 +447,31 @@ ubiU32 FIL_fn_ulReadFromFileToCacheInConcatFile(FIL_tdstFileInConcatFile_ *p_stF
 {
     ubiU32 ulMisalignment = 0;
     ubiU32 ulRead, ulNbWords, i;
-    ubiU32 ulPadding = (p_stFile->ulUnknown14 - p_stFile->ulBeginPos) & 3;
+    ubiU32 ulPadding = (p_stFile->ulReadPos - p_stFile->ulBeginPos) & 3;
 
     if (ulPadding != 0) {
-        p_stFile->ulUnknown14 -= ulPadding;
+        p_stFile->ulReadPos -= ulPadding;
         ulMisalignment = ulPadding;
     }
-    fseek((R3_FILE *)p_stFile->p_vHandle, p_stFile->ulUnknown14, 0);
-    if (p_stFile->ulUnknown14 + p_stFile->ulCacheSize > p_stFile->ulUnknown18)
-        ulRead = (ubiU32)fread(p_stFile->p_vCache, 1, p_stFile->ulUnknown18 - p_stFile->ulUnknown14,
+    fseek((R3_FILE *)p_stFile->p_vHandle, p_stFile->ulReadPos, 0);
+    if (p_stFile->ulReadPos + p_stFile->ulCacheSize > p_stFile->ulEndPos)
+        ulRead = (ubiU32)fread(p_stFile->p_vCache, 1, p_stFile->ulEndPos - p_stFile->ulReadPos,
                                (R3_FILE *)p_stFile->p_vHandle);
     else
         ulRead = (ubiU32)fread(p_stFile->p_vCache, 1, p_stFile->ulCacheSize, (R3_FILE *)p_stFile->p_vHandle);
-    p_stFile->ulUnknown14 += ulRead;
+    p_stFile->ulReadPos += ulRead;
     p_stFile->ulCachePos = ulMisalignment;
     p_stFile->ulCacheSize = ulRead;
     p_stFile->bCacheToFill = 0;
-    if (p_stFile->ulXorKey != 0 || p_stFile->ulUnknown20 != 0) {
+    if (p_stFile->ulXorKey != 0 || p_stFile->ulExpectedChecksum != 0) {
         ulNbWords = ulRead >> 2;
         for (i = 0; i < ulNbWords; i++) {
             if (p_stFile->ulXorKey != 0)
                 ((ubiU32 *)p_stFile->p_vCache)[i] ^= p_stFile->ulXorKey;
-            if (p_stFile->ulUnknown20 != 0) {
+            if (p_stFile->ulExpectedChecksum != 0) {
                 ubiU8 *p_ucWord = (ubiU8 *)p_stFile->p_vCache + 4 * i;
 
-                p_stFile->ulUnknown2c += (ubiU32)p_ucWord[0] | ((ubiU32)p_ucWord[1] << 8)
+                p_stFile->ulChecksum += (ubiU32)p_ucWord[0] | ((ubiU32)p_ucWord[1] << 8)
                                          | ((ubiU32)p_ucWord[2] << 16) | ((ubiU32)p_ucWord[3] << 24);
             }
         }
@@ -497,7 +497,7 @@ ubiS32 FIL_fn_lReadFileInConcatFile(void *p_vDst, ubiS32 lSize, ubiS32 lCount, F
     ulTotal = lSize * lCount;
     if ((ubiS32)ulTotal <= 0)
         return 0;
-    ulAvailable = (p_stFile->ulCacheSize - p_stFile->ulCachePos) + (p_stFile->ulUnknown18 - p_stFile->ulUnknown14);
+    ulAvailable = (p_stFile->ulCacheSize - p_stFile->ulCachePos) + (p_stFile->ulEndPos - p_stFile->ulReadPos);
     if (ulTotal > ulAvailable)
         ulTotal = ulAvailable;
     lNbRead = (ubiS32)ulTotal / lSize;
@@ -720,22 +720,22 @@ FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_s
             p_stFile = (FIL_tdstFileInConcatFile_ *)HMU_fn_p_vMalloc(sizeof(FIL_tdstFileInConcatFile_),
                                                                      FIL_C_ucMemoryChannel);
             p_stFile->bInMemory = 1;
-            p_stFile->ucUnknown01 = 1;
+            p_stFile->bCheckOnClose = 1;
             p_stFile->bCacheToFill = 1;
             p_stFile->p_vHandle = p_stConcatFile->p_stFile;
             p_stFile->ulSize = p_stConcatFile->d_stEntries[i].ulSize;
             p_stFile->ulBeginPos = p_stConcatFile->d_stEntries[i].ulBeginPos;
             p_stFile->ulCurrentPos = p_stConcatFile->d_stEntries[i].ulBeginPos;
-            p_stFile->ulUnknown14 = p_stConcatFile->d_stEntries[i].ulBeginPos;
-            p_stFile->ulUnknown18 = p_stConcatFile->d_stEntries[i].ulBeginPos + p_stConcatFile->d_stEntries[i].ulSize;
+            p_stFile->ulReadPos = p_stConcatFile->d_stEntries[i].ulBeginPos;
+            p_stFile->ulEndPos = p_stConcatFile->d_stEntries[i].ulBeginPos + p_stConcatFile->d_stEntries[i].ulSize;
             if (p_stConcatFile->bXorEncoded == 0 && p_stConcatFile->bChecksum == 0) {
                 p_stFile->ulXorKey = 0;
-                p_stFile->ulUnknown20 = 0;
+                p_stFile->ulExpectedChecksum = 0;
             } else {
                 p_stFile->ulXorKey = p_stConcatFile->d_stEntries[i].ulXorKey;
-                p_stFile->ulUnknown20 = p_stConcatFile->d_stEntries[i].ulChecksum;
+                p_stFile->ulExpectedChecksum = p_stConcatFile->d_stEntries[i].ulChecksum;
             }
-            p_stFile->ulUnknown2c = 0;
+            p_stFile->ulChecksum = 0;
             FIL_fn_vAllocConcatCache(p_stFile, p_stConcatFile->d_stEntries[i].ulSize);
         }
     }
@@ -750,16 +750,16 @@ FIL_tdstFileInConcatFile_ *FIL_fn_hOpenFileInConcatFile(FIL_tdstConcatFile_ *p_s
             p_stFile = (FIL_tdstFileInConcatFile_ *)HMU_fn_p_vMalloc(sizeof(FIL_tdstFileInConcatFile_),
                                                                      FIL_C_ucMemoryChannel);
             p_stFile->bInMemory = 0;
-            p_stFile->ucUnknown01 = 1;
+            p_stFile->bCheckOnClose = 1;
             p_stFile->bCacheToFill = 1;
             p_stFile->p_vHandle = p_stDiskFile;
             p_stFile->ulBeginPos = 0;
             p_stFile->ulCurrentPos = 0;
-            p_stFile->ulUnknown14 = 0;
-            p_stFile->ulUnknown18 = ulSize;
+            p_stFile->ulReadPos = 0;
+            p_stFile->ulEndPos = ulSize;
             p_stFile->ulXorKey = 0;
-            p_stFile->ulUnknown20 = 0;
-            p_stFile->ulUnknown2c = 0;
+            p_stFile->ulExpectedChecksum = 0;
+            p_stFile->ulChecksum = 0;
             FIL_fn_vAllocConcatCache(p_stFile, ulSize);
         }
     }
@@ -789,7 +789,7 @@ static void FIL_fn_vClearPicture(FIL_tdstPictureDesc_ *p_stPicture)
     p_stPicture->ucBytesPerPixel = 0;
     p_stPicture->ulWidth = 0;
     p_stPicture->ulHeight = 0;
-    p_stPicture->ulUnknown10 = 0;
+    p_stPicture->ulFormat = 0;
 }
 
 /* 0xa25d0 : charge une image GF (en-tête, palette éventuelle, puis chaque composante compressée par répétitions :
@@ -821,7 +821,7 @@ void FIL_fn_vLoadGFFromFileWithoutInvertPicture(char *p_szPath, char *p_szName, 
     p_stPicture->ucBytesPerPixel = stHeader.ucBytesPerPixel;
     p_stPicture->ulWidth = stHeader.ulWidth;
     p_stPicture->ulHeight = stHeader.ulHeight;
-    p_stPicture->ulUnknown10 = stHeader.ulFormat;
+    p_stPicture->ulFormat = stHeader.ulFormat;
     ulSize = FIL_fn_ulComputeSizeOfData(p_stPicture);
     ulPalette = FIL_fn_ulPaletteSize(p_stPicture->ucBytesPerPixel);
     p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(ulPalette + ulSize * p_stPicture->ucBytesPerPixel, FIL_C_ucMemoryChannel);
@@ -869,8 +869,8 @@ void sub_2900B0(jmp_buf a_ulEnv, int iValue);
 
 #define FIL_C_lJpegPoolImage 1              /* JPOOL_IMAGE : mémoire libérée avec l'image
                                              * EN: JPOOL_IMAGE: memory freed with the image */
-#define FIL_C_ulFormat888 888               /* ulUnknown10 : format des pixels (voir FIL_fn_vLoadGFFromFile…)
-                                             * EN: ulUnknown10: pixel format (see FIL_fn_vLoadGFFromFile…) */
+#define FIL_C_ulFormat888 888               /* ulFormat : format des pixels (voir FIL_fn_vLoadGFFromFile…)
+                                             * EN: ulFormat: pixel format (see FIL_fn_vLoadGFFromFile…) */
 
 /* Gestionnaire d'erreur passé à la libjpeg : sa structure, suivie du point de reprise
  * EN: Error manager passed to libjpeg: its structure, followed by the recovery point */
@@ -949,7 +949,7 @@ void FIL_fn_vLoadJPGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
             p_stPicture->ucBytesPerPixel = (ubiU8)stInfo.output_components;
             p_stPicture->ulWidth = stInfo.image_width;
             p_stPicture->ulHeight = stInfo.image_height;
-            p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+            p_stPicture->ulFormat = FIL_C_ulFormat888;
             p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(stInfo.output_components * (stInfo.image_width * stInfo.image_height),
                                                  FIL_C_ucMemoryChannel);
             lStride = (ubiS32)(stInfo.output_width * stInfo.output_components);
@@ -1000,7 +1000,7 @@ void FIL_fn_vSaveGFInFile(char *p_szName, FIL_tdstPictureDesc_ *p_stPicture)
     stHeader.ulWidth = p_stPicture->ulWidth;
     stHeader.ulHeight = p_stPicture->ulHeight;
     stHeader.ucBytesPerPixel = p_stPicture->ucBytesPerPixel;
-    stHeader.ulFormat = p_stPicture->ulUnknown10;
+    stHeader.ulFormat = p_stPicture->ulFormat;
     stHeader.ucNbLevels = p_stPicture->ucNbLevels;
     ulSize = FIL_fn_ulComputeSizeOfData(p_stPicture);
     p_ucSavedData = p_stPicture->p_ucData;
@@ -1136,9 +1136,9 @@ void FIL_fn_vLoadPNGFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
         p_stPicture->ulWidth = ulWidth;
         p_stPicture->ulHeight = ulHeight;
         if (ulChannels == 3)
-            p_stPicture->ulUnknown10 = 888;
+            p_stPicture->ulFormat = 888;
         else if (ulChannels == 4)
-            p_stPicture->ulUnknown10 = 8888;
+            p_stPicture->ulFormat = 8888;
         FIL_fn_vInvertRedAndBlue(p_stPicture);
     }
     png_destroy_read_struct(&p_stPng, &p_stInfo, NULL);
@@ -1199,8 +1199,8 @@ char *GAM_fn_p_szGetFullPathTexturesCntNameUsed(void);
 #define FIL_C_uwBMPType 0x4D42                /* « BM » | EN: "BM" */
 #define FIL_C_ulBMPFileHeaderSize 14
 #define FIL_C_ulBMPInfoHeaderSize 40
-#define FIL_C_ulFormat8 8                     /* ulUnknown10 d'une image à palette
-                                               * EN: ulUnknown10 of a paletted image */
+#define FIL_C_ulFormat8 8                     /* ulFormat d'une image à palette
+                                               * EN: ulFormat of a paletted image */
 #define FIL_C_ulFormat888 888
 
 /* En-têtes d'un BMP, tels qu'ils sont dans le fichier (champs non alignés)
@@ -1245,7 +1245,7 @@ void FIL_fn_vLoadGFFromConcatFileWithoutInvertPicture(FIL_tdstConcatFile_ *p_stC
         p_stPicture->ucBytesPerPixel = stHeader.ucBytesPerPixel;
         p_stPicture->ulWidth = stHeader.ulWidth;
         p_stPicture->ulHeight = stHeader.ulHeight;
-        p_stPicture->ulUnknown10 = stHeader.ulFormat;
+        p_stPicture->ulFormat = stHeader.ulFormat;
         ulSize = FIL_fn_ulComputeSizeOfData(p_stPicture);
         ulPalette = FIL_fn_ulPaletteSize(p_stPicture->ucBytesPerPixel);
         p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(ulPalette + ulSize * p_stPicture->ucBytesPerPixel, FIL_C_ucMemoryChannel);
@@ -1309,9 +1309,9 @@ void FIL_fn_vLoadBMPFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     p_stPicture->ulWidth = stHeaders.ulWidth;
     p_stPicture->ulHeight = stHeaders.ulHeight;
     if (stHeaders.uwBitCount == 8)
-        p_stPicture->ulUnknown10 = FIL_C_ulFormat8;
+        p_stPicture->ulFormat = FIL_C_ulFormat8;
     else if (stHeaders.uwBitCount == 24)
-        p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+        p_stPicture->ulFormat = FIL_C_ulFormat888;
     ulPalette = stHeaders.uwBitCount == 8 ? FIL_C_ulPaletteSize : 0;
     p_ucData = (ubiU8 *)HMU_fn_p_vMalloc(ulPalette + p_stPicture->ucBytesPerPixel *
                                                          (p_stPicture->ulWidth * p_stPicture->ulHeight),
@@ -1585,11 +1585,11 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
     p_stPicture->ulWidth = stHeader.uwWidth;
     p_stPicture->ulHeight = stHeader.uwHeight;
     if (stHeader.ucBitsPerPixel == 8)
-        p_stPicture->ulUnknown10 = FIL_C_ulFormat8;
+        p_stPicture->ulFormat = FIL_C_ulFormat8;
     else if (stHeader.ucBitsPerPixel == 24)
-        p_stPicture->ulUnknown10 = FIL_C_ulFormat888;
+        p_stPicture->ulFormat = FIL_C_ulFormat888;
     else if (stHeader.ucBitsPerPixel == 32)
-        p_stPicture->ulUnknown10 = FIL_C_ulFormat8888;
+        p_stPicture->ulFormat = FIL_C_ulFormat8888;
 
     if (stHeader.ucImageType == FIL_C_ucTGAColorMapped) {
         if (stHeader.ucBitsPerPixel != 8 || stHeader.ucColorMapEntrySize != 24) {
@@ -1628,7 +1628,7 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
         FIL_fn_vSeekSet(&stFile, stHeader.ucIdLength + stHeader.uwColorMapLength + FIL_C_ulTGAHeaderSize);
         FIL_fn_xReadFile(p_ucData, p_stPicture->ucBytesPerPixel, p_stPicture->ulWidth * p_stPicture->ulHeight,
                          &stFile);
-        if (p_stPicture->ulUnknown10 == FIL_C_ulFormat8888) {
+        if (p_stPicture->ulFormat == FIL_C_ulFormat8888) {
             /* BGRA → ARGB : octets de chaque pixel retournés | EN: BGRA → ARGB: bytes of each pixel reversed */
             for (ulI = 0, p_ucPixel = p_ucData; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight;
                  ulI++, p_ucPixel += 4) {
@@ -1639,7 +1639,7 @@ void FIL_fn_vLoadTGAFromFileWithoutInvertPicture(char *p_szPath, char *p_szName,
                 p_ucPixel[1] = p_ucPixel[2];
                 p_ucPixel[2] = ucTemp;
             }
-        } else if (p_stPicture->ulUnknown10 == FIL_C_ulFormat888) {
+        } else if (p_stPicture->ulFormat == FIL_C_ulFormat888) {
             for (ulI = 0; ulI < p_stPicture->ulWidth * p_stPicture->ulHeight * 3; ulI += 3) {
                 ucTemp = p_ucData[ulI];
                 p_ucData[ulI] = p_ucData[ulI + 2];
@@ -1745,7 +1745,7 @@ static ubiU8 FIL_fn_ucAverage8(ubiU8 ucA, ubiU8 ucB)
 static void FIL_fn_vCopyPicture(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_ *p_stSrc)
 {
     p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
-    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulFormat = p_stSrc->ulFormat;
     p_stDst->ulHeight = p_stSrc->ulHeight;
     p_stDst->ulWidth = p_stSrc->ulWidth;
     p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * (p_stSrc->ulWidth * p_stSrc->ulHeight),
@@ -1773,14 +1773,14 @@ void FIL_vDivideBitmapBy2InY(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_
         return;
     }
     p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
-    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulFormat = p_stSrc->ulFormat;
     p_stDst->ulHeight = p_stSrc->ulHeight >> 1;
     p_stDst->ulWidth = p_stSrc->ulWidth;
     p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * (p_stSrc->ulWidth * (p_stSrc->ulHeight >> 1)),
                                          FIL_C_ucMemoryChannel);
     p_ucDst = p_stDst->p_ucData;
     p_ucSrc = p_stSrc->p_ucData;
-    ulFormat = p_stSrc->ulUnknown10;
+    ulFormat = p_stSrc->ulFormat;
     /* chaque pixel est moyenné avec celui de la ligne suivante (largeur relue), puis la ligne suivante est sautée
      * EN: each pixel is averaged with that of the next line (width reread), then the next line is skipped */
     if (ulFormat == FIL_C_ulFormat888) {
@@ -1845,14 +1845,14 @@ void FIL_vDivideBitmapBy2InX(FIL_tdstPictureDesc_ *p_stDst, FIL_tdstPictureDesc_
         return;
     }
     p_stDst->ucBytesPerPixel = p_stSrc->ucBytesPerPixel;
-    p_stDst->ulUnknown10 = p_stSrc->ulUnknown10;
+    p_stDst->ulFormat = p_stSrc->ulFormat;
     p_stDst->ulHeight = p_stSrc->ulHeight;
     p_stDst->ulWidth = p_stSrc->ulWidth >> 1;
     p_stDst->p_ucData = HMU_fn_p_vMalloc(p_stSrc->ucBytesPerPixel * ((p_stSrc->ulWidth >> 1) * p_stSrc->ulHeight),
                                          FIL_C_ucMemoryChannel);
     p_ucDst = p_stDst->p_ucData;
     p_ucSrc = p_stSrc->p_ucData;
-    ulFormat = p_stSrc->ulUnknown10;
+    ulFormat = p_stSrc->ulFormat;
     if (ulFormat == FIL_C_ulFormat888) {
         for (p_ucEnd = p_ucDst + p_stSrc->ucBytesPerPixel * ulNbPixels; p_ucDst < p_ucEnd; p_ucDst += 3) {
             p_ucDst[0] = FIL_fn_ucAverage8(p_ucSrc[0], p_ucSrc[3]);

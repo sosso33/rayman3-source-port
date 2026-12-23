@@ -89,7 +89,7 @@ donc pas toujours échangeables) :
 | 0xb0 | `RevisitEnvScore` | u32 | `M2D_g_ulInitRevisitScore` (relu dans le score de revisite et sa valeur initiale) |
 | 0xb4 | `RevisitGlobalScore` | u32 | `M2D_g_ulInitTotalScore` (relu dans le score total et sa valeur initiale) |
 | 0xb8 | `RevisitEnvironment` | s32 | `M2D_g_ulRevisitEnvironmentNumber` (relu aussi dans `M2D_g_lCurrentEnvNumber`) |
-| 0xbc | `RevisitOriginEnvironment` | s32 | `M2D_g_ulUnknown2572a0` |
+| 0xbc | `RevisitOriginEnvironment` | s32 | `M2D_g_ulRevisitOriginEnvironment` |
 | 0xc0 | `szLevelName[20]` | texte | **niveau chargé à la reprise** (`GAM_g_szSaveLevelName` ; `fn_vSpecificManageMenu2D` le passe à `GAM_fn_vAskToChangeLevel`) |
 | 0xd4 | `szLevelNameAfterRevisit[20]` | texte | `GAM_g_szPlayerGameName` |
 

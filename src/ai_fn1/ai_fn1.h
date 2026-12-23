@@ -102,9 +102,9 @@ typedef struct AI_tdstCine {
     void *a3_pvUnknown0c[3];
     ubiU8 a4_ucUnknown18[4];
 #endif
-    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) = CINE_tdstCine_.ulUnknown1c
+    ubiS32 lGeneratedEvent;                        /* +0x1c événement généré (supposé) = CINE_tdstCine_.ulLastEvent
                                                     * EN: +0x1c generated event (assumed) =
-                                                    * CINE_tdstCine_.ulUnknown1c */
+                                                    * CINE_tdstCine_.ulLastEvent */
 } AI_tdstCine;
 
 /* Méta-action (20 octets) | EN: Meta-action (20 bytes) */

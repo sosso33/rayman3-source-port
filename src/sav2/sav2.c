@@ -660,7 +660,7 @@ extern ubiU32 M2D_g_a4_ulEndCodeInfo[4];
 extern ubiU32 M2D_g_ulEndOfGame;
 extern ubiS32 M2D_g_lMaxEnvNumber;
 extern ubiU32 M2D_g_ulRevisitEnvironmentNumber;
-extern ubiU32 M2D_g_ulUnknown2572a0;
+extern ubiU32 M2D_g_ulRevisitOriginEnvironment;
 extern ubiS32 M2D_g_bInRevisitMode;
 extern ubiU32 M2D_g_ulInitRevisitScore;
 extern ubiU32 M2D_g_ulInitTotalScore;
@@ -734,7 +734,7 @@ void SAV2_fn_vActualizeMenuOptionsAfterLoad(void)
         M2D_g_ulEndOfGame = ulEndOfGame;
         M2D_g_lMaxEnvNumber = lMaxEnv;
         M2D_g_ulRevisitEnvironmentNumber = (ubiU32)lCurrentEnv;
-        M2D_g_ulUnknown2572a0 = ulUnknownBc;
+        M2D_g_ulRevisitOriginEnvironment = ulUnknownBc;
         M2D_g_bInRevisitMode = bRevisit;
         M2D_g_ulInitRevisitScore = ulRevisitScore;
         M2D_g_ulInitTotalScore = ulTotalScore;
@@ -1321,7 +1321,7 @@ ACP_tdxBool SAV2_fn_bSaveAllOnDisk(char *p_szName)
     p_stHeader->ulEndOfGame = M2D_g_ulEndOfGame;
     p_stHeader->lMaxEnvNumber = M2D_g_lMaxEnvNumber;
     p_stHeader->lCurrentEnvNumber = (ubiS32)M2D_g_ulRevisitEnvironmentNumber;
-    p_stHeader->ulRevisitOriginEnvironment = M2D_g_ulUnknown2572a0;
+    p_stHeader->ulRevisitOriginEnvironment = M2D_g_ulRevisitOriginEnvironment;
     p_stHeader->bInRevisitMode = M2D_g_bInRevisitMode;
     p_stHeader->ulRevisitScore = M2D_g_ulInitRevisitScore;
     p_stHeader->ulTotalScore = M2D_g_ulInitTotalScore;
@@ -1460,7 +1460,7 @@ ACP_tdxBool SAV2_fn_bRemoveSaveFromDisk(char *p_szName)
 static const int r3d_189d8[1] = {1};   /* données+0x189d8, sans nom (taille supposée) */
 static const int r3d_18aa0[1] = {1};   /* données+0x18aa0, sans nom (taille supposée) */
 char GAM_g_szPlayerGameName[20];   /* données+0x24c4d0 */
-ubiU32 M2D_g_ulUnknown2572a0;   /* données+0x2572a0 */
+ubiU32 M2D_g_ulRevisitOriginEnvironment;   /* données+0x2572a0 */
 ubiU8 SAV2_g_a_ucTypeSize[8];   /* données+0x24c4fc */
 ubiU8 SAV2_g_bKeyReady;   /* données+0x24c4c8 */
 ubiS32 SAV2_g_bVibrationsEnabled = 1;   /* données+0x1248c */

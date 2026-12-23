@@ -55,9 +55,11 @@ typedef struct AGO_tdstPart {
     ubiU32 ulFlags;                           /* +0x00 type (octet bas) et drapeaux AGO_C_ulFlag…
                                                * EN: +0x00 type (low byte) and AGO_C_ulFlag… flags */
     union {
-        ubiU32 ulUnknown04;                   /* +0x04 entier converti en réel par AGO_vProcessAllParts
-                                               * EN: +0x04 integer converted to float by AGO_vProcessAllParts */
-        MTH_tdxReal xUnknown04;               /* réel pour le type 12 (vitesse de rotation, AGO_vProcessPart)
+        ubiU32 ulStartFrame;                  /* +0x04 image de départ de la texture animée, convertie en
+                                               * réel par AGO_vProcessAllParts
+                                               * EN: +0x04 starting frame of the animated texture, converted
+                                               * to float by AGO_vProcessAllParts */
+        MTH_tdxReal xRotationSpeed;           /* réel pour le type 12 (vitesse de rotation, AGO_vProcessPart)
                                                * EN: float for type 12 (rotation speed, AGO_vProcessPart) */
     };
     MTH_tdxReal xBirthTime;                   /* +0x08 instant de création (la plus petite = la plus ancienne)
@@ -90,16 +92,21 @@ typedef struct AGO_tdstPart {
     MTH_tdxReal xParam60;                     /* +0x60 */
     MTH_tdxReal xFadeSpeed;                   /* +0x64 vitesse d'extinction (supposé)
                                                * EN: +0x64 fade-out speed (assumed) */
-    MTH_tdxReal xUnknown68;                   /* +0x68 */
+    MTH_tdxReal xLifeParam;                   /* +0x68 selon les drapeaux : durée de vie, compte à rebours,
+                                               * Z de disparition, rayon (types 6 et 12)
+                                               * EN: +0x68 depending on the flags: lifetime, countdown,
+                                               * Z of disappearance, radius (types 6 and 12) */
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x6c */
-    MTH_tdxReal xParam70;                     /* +0x70 */
+    MTH_tdxReal xAlpha;                       /* +0x70 opacité (0 à 255, plus pour rester opaque) ; tuée à 0
+                                               * EN: +0x70 opacity (0 to 255, more to stay opaque); killed at 0 */
     ubiU32 ulTimeStamp;                       /* +0x74 alpha 0xF000 : tuée quand il diffère de AGO_g_ulTimerPrevious
                                                * EN: +0x74 alpha 0xF000: killed when it differs from
                                                * AGO_g_ulTimerPrevious */
     ubiU32 ulDisplayGroup;                    /* +0x78 particules affichées ensemble (AGO_vReDisplayAllParts)
                                                * EN: +0x78 particles displayed together (AGO_vReDisplayAllParts) */
     ubiU32 bDisplayed;                        /* +0x7c */
-    ubiU32 ulUnknown80;                       /* +0x80 */
+    ubiU32 ulId;                              /* +0x80 identifiant donné à la création, 0 : aucun (supposé)
+                                               * EN: +0x80 identifier given at creation, 0: none (assumed) */
 } AGO_tdstPart;
 R3_CHECK_OFFSET(AGO_tdstPart, ulDisplayGroup, 0x78);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
@@ -254,9 +261,10 @@ typedef struct AGO2_Part_ {
     MTH_tdxReal xZValue;                      /* +0x30 */
     ubiU32 ulUnknown34;                       /* +0x34 */
     MTH3D_tdstVector stPosition;              /* +0x38 */
-    ubiU32 ulUnknown44;                       /* +0x44 */
+    ubiU32 ulPositionW;                       /* +0x44 W de la position reçue | EN: +0x44 W of the received position */
     MTH3D_tdstVector stEnd;                   /* +0x48 autre extrémité (éclair) | EN: +0x48 other end (lightning) */
-    ubiU32 ulUnknown54;                       /* +0x54 */
+    ubiU32 ulEndW;                            /* +0x54 W du second vecteur reçu
+                                               * EN: +0x54 W of the second received vector */
     MTH_tdxReal xAlpha;                       /* +0x58 */
     MTH_tdxReal xFadeSpeed;                   /* +0x5c vitesse d'extinction (feu, flot ; supposé)
                                                * EN: +0x5c fade-out speed (fire, stream; assumed) */
@@ -410,7 +418,8 @@ struct AGO3_tdstObject {
     MTH_tdxReal xBirthTime;                   /* +0x00 GLI_g_xCurrentTime à la création (supposé)
                                                * EN: +0x00 GLI_g_xCurrentTime at creation (assumed) */
     MTH3D_tdstVector stPosition;              /* +0x04 */
-    MTH_tdxReal xUnknown10;                   /* +0x10 1 à la création | EN: +0x10 1 at creation */
+    MTH_tdxReal xPositionW;                   /* +0x10 W de stPosition, 1 à la création
+                                               * EN: +0x10 W of stPosition, 1 at creation */
     AGO_tdstMaterial_ *p_stMaterial;          /* +0x14 */
     ubiU8 bDead;                              /* +0x18 à détruire par AGO3_vBurryDiedParts
                                                * EN: +0x18 to be destroyed by AGO3_vBurryDiedParts */
@@ -481,9 +490,9 @@ void *__dt__8C_VectorFv(void *p_vThis, ubiS16 wFlags);
                                                * EN: ring 0 around the point, then up to 5 intermediate rings */
 #define AGO3_C_ulFistNbRingPoints 6
 typedef struct AGO3_tdstFSSpriteData {
-    MTH_tdxReal xSpeed;                       /* +0x00 recopie de la vitesse de l'objet (supposé)
-                                               * EN: +0x00 copy of the object's velocity (assumed) */
-    MTH_tdxReal xUnknown04;                   /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
+    MTH_tdxReal xSize;                        /* +0x00 recopie de xInitialSize de l'objet
+                                               * EN: +0x00 copy of the object's xInitialSize */
+    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
     MTH3D_tdstVector stCenter;                /* +0x08 point du poing | EN: +0x08 fist point */
     MTH3D_tdstVector a6_a6_stRings[AGO3_C_ulFistNbRings][AGO3_C_ulFistNbRingPoints]; /* +0x14 */
     ubiU32 a6_bBelow[AGO3_C_ulFistNbRings];   /* +0x1c4 dernier point de l'anneau sous son centre (décalage Z < 0)
@@ -497,8 +506,8 @@ typedef struct AGO3_tdstFSSpriteData {
 /* Sprite de fumée des poings tournants (AGO3_TFS_SpriteData, 572 octets) : 100 dans AGO3_TurningFistSmoke
  * EN: Turning fists smoke sprite (AGO3_TFS_SpriteData, 572 bytes): 100 in AGO3_TurningFistSmoke */
 typedef struct AGO3_tdstTFSSpriteData {
-    MTH_tdxReal xSpeed;                       /* +0x00 */
-    MTH_tdxReal xUnknown04;                   /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
+    MTH_tdxReal xSize;                        /* +0x00 */
+    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
     MTH3D_tdstVector stCenter;                /* +0x08 */
     MTH3D_tdstVector a6_stRing[AGO3_C_ulFistNbRingPoints]; /* +0x14 */
     ubiU8 aUnknown5c[0x1c4 - 0x5c];
@@ -530,35 +539,35 @@ typedef struct AGO3_tdstHurricaneUpper {
     MTH_tdxReal xAngle;                       /* +0x24 augmenté de 2π × 5 × AGO_g_xFrameParam à chaque Init
                                                * EN: +0x24 increased by 2π × 5 × AGO_g_xFrameParam at each Init */
     AGO3_tdstHurricaneLevel a25_stLevels[AGO3_C_ulHurricaneNbLevels]; /* +0x28 */
-    ubiU32 ulUnknown21c;                      /* +0x21c */
+    ubiU32 ulFirstLevel;                      /* +0x21c */
     MTH3D_tdstVector a25_stOrtho1[AGO3_C_ulHurricaneNbLevels]; /* +0x220 */
     MTH3D_tdstVector a25_stOrtho2[AGO3_C_ulHurricaneNbLevels]; /* +0x34c */
-    ubiU32 ulUnknown478;                      /* +0x478 1 (constructeur et Init)
+    ubiU32 bInitThisFrame;                    /* +0x478 1 (constructeur et Init)
                                                * EN: +0x478 1 (constructor and Init) */
     ubiU32 bLevelsInitialized;                /* +0x47c étages posés par le premier Init
                                                * EN: +0x47c tiers laid by the first Init */
     MTH3D_tdstVector stBase;                  /* +0x480 point reçu, Z abaissé de 1,5
                                                * EN: +0x480 point received, Z lowered by 1.5 */
-    MTH_tdxReal xUnknown48c;                  /* +0x48c */
-    MTH_tdxReal xUnknown490;                  /* +0x490 */
+    MTH_tdxReal xStepTimer;                   /* +0x48c */
+    MTH_tdxReal xFadeTimer;                   /* +0x490 */
 } AGO3_tdstHurricaneUpper;
 
 /* AGO3_WaveEnvelopedFist et AGO3_WaveEnvelopedFist2 (21596 octets) : deux côtés de 64 entrées
  * EN: AGO3_WaveEnvelopedFist and AGO3_WaveEnvelopedFist2 (21596 bytes): two sides of 64 entries */
 #define AGO3_C_ulWaveFistNbEntries 64
 typedef struct AGO3_tdstWaveFistEntry {
-    MTH_tdxReal xSpeed;                       /* +0x00 */
-    MTH_tdxReal xUnknown04;                   /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
+    MTH_tdxReal xSize;                        /* +0x00 */
+    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
     MTH3D_tdstVector stPosition;              /* +0x08 */
     MTH3D_tdstVector stOrtho1;                /* +0x14 } orthogonaux à la direction reçue
                                                * EN: +0x14 } orthogonal to the received direction */
     MTH3D_tdstVector stOrtho2;                /* +0x20 } */
-    ubiU32 ulUnknown2c;                       /* +0x2c 0 à l'ajout | EN: +0x2c 0 at add time */
+    ubiU32 ulNbSteps;                         /* +0x2c 0 à l'ajout | EN: +0x2c 0 at add time */
     ubiU8 aUnknown30[0xa8 - 0x30];
 } AGO3_tdstWaveFistEntry;
 typedef struct AGO3_tdstWaveEnvelopedFist {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
+    MTH_tdxReal xInitialSize;                 /* +0x20 (supposé) | EN: +0x20 (assumed) */
     MTH3D_tdstVector a2_stLastPosition[2];    /* +0x24 dernier point reçu de chaque côté
                                                * EN: +0x24 last point received on each side */
     ubiU32 a2_ulCount[2];                     /* +0x3c points reçus de chaque côté

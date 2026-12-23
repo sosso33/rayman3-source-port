@@ -62,7 +62,7 @@ void TXT_vAfficheSimple(GLD_tdstViewportAttributes *p_stVpt, char *p_szText, MTH
     /* champs que l'original laisse indéfinis : mis à 0 (pile remise à zéro par le banc)
      * EN: fields the original leaves undefined: set to 0 (stack zeroed by the test bench) */
     stString.ucUnknown19 = 0;
-    stString.ulUnknown1c = 0;
+    stString.ulFrameValue = 0;
     stString.ucViewport = 0;
     stString.bDrawDuringPauseGame = 0;
     stString.bDrawDuringPauseInventory = 0;
@@ -193,7 +193,7 @@ void TXT_vInit(void)
         p_stString->ucTransparence = 0;
         p_stString->ucUnknown19 = 0;
         p_stString->ucMode = 0;
-        p_stString->ulUnknown1c = 0;
+        p_stString->ulFrameValue = 0;
         p_stString->bDrawDuringPauseGame = 0;
         p_stString->bDrawDuringPauseInventory = 0;
     }
@@ -288,8 +288,8 @@ void TXT_fn_vLoadInit(void)
 #define JFFTXT_C_lSetMode80 8
 #define JFFTXT_C_lLastCommand 8
 
-#define TXT_C_ucModeFrameValue 0x04         /* cadre de valeur _JFFTXT.ulUnknown1c (supposé)
-                                             * EN: frame of value _JFFTXT.ulUnknown1c (assumed) */
+#define TXT_C_ucModeFrameValue 0x04         /* cadre de valeur _JFFTXT.ulFrameValue (supposé)
+                                             * EN: frame of value _JFFTXT.ulFrameValue (assumed) */
 #define TXT_C_ucModeShadow 0x10             /* (supposé) */
 #define TXT_C_ucMode80 0x80                 /* (rôle inconnu) | EN: (role unknown) */
 #define TXT_C_ucMode3D 0x60                 /* texte 3D (MJ_JFFTXT_vAddText3D) | EN: 3D text (MJ_JFFTXT_vAddText3D) */
@@ -342,7 +342,7 @@ void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue)
             p_stString->ucMode &= ~TXT_C_ucModeFrameValue;
         } else {
             p_stString->ucMode |= TXT_C_ucModeFrameValue;
-            p_stString->ulUnknown1c = (ubiU32)lValue;
+            p_stString->ulFrameValue = (ubiU32)lValue;
         }
         break;
     case JFFTXT_C_lSetFrameMode:
@@ -355,10 +355,10 @@ void JFFTXT_vExtendText(ubiS32 lString, ubiS32 lCommand, MTH_tdxReal xValue)
         lValue = R3_FloatToS32(xValue);
         if (lValue == 0) {
             p_stString->ucMode &= ~TXT_C_ucModeShadow;
-            p_stString->ucUnknown20 = 0;
+            p_stString->ucShadow = 0;
         } else if (lValue >= 1 && lValue <= 3) {
             p_stString->ucMode |= TXT_C_ucModeShadow;
-            p_stString->ucUnknown20 = (ubiU8)lValue;
+            p_stString->ucShadow = (ubiU8)lValue;
         }
         break;
     case JFFTXT_C_lSetMode80:

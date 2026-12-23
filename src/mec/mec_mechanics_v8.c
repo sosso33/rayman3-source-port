@@ -80,8 +80,8 @@
 extern ubiS32 MEC_g_bGravityAfterSpeeds;
 extern ubiU8 MEC_g_ucUnknown1ef1b8;
 extern MTH_tdxReal MEC_g_xClimbSpeedLimit;
-extern MTH_tdxReal MEC_g_xMechanicParam327;
-extern MTH_tdxReal MEC_g_xMechanicParam328;
+extern MTH_tdxReal MEC_g_xBaseSubstepRate;
+extern MTH_tdxReal MEC_g_xGroundSubstepRate;
 
 ACP_tdxBool fn_bGetCharacterForceCollisionWhenNotMoving(HIE_tdstSuperObject *hSO);
 ubiU8 fn_ucCollSetGetCollComputeFrequencySO(HIE_tdstSuperObject *hCharacter);
@@ -111,7 +111,7 @@ static void MEC_fn_vBaseCollisionSteps(DNM_stDynamics *p_stDyn, HIE_tdstSuperObj
 {
     ubiS32 lNb, i;
 
-    lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xMechanicParam327);
+    lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xBaseSubstepRate);
     MEC_fn_vSlowMode(p_stDyn, lNb);
     MEC_fn_vBaseObstacleManagement(p_stDyn, hSO, xDT);
     for (i = 1; i < lNb; i++) {
@@ -162,7 +162,7 @@ static void MEC_fn_vObstacleManagement(DNM_stDynamics *p_stDyn, HIE_tdstSuperObj
     } else if (ulFlags & MEC_C_ulFlagGroundCollision) {
         ubiS32 lNb, i;
 
-        lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xMechanicParam328);
+        lNb = MEC_fn_lComputeCall(p_stDyn, hSO, xDT, MEC_g_xGroundSubstepRate);
         MEC_fn_vSlowMode(p_stDyn, lNb);
         MEC_fn_vGroundObstacleManagement(p_stDyn, hSO, xDT);
         for (i = 1; i < lNb; i++) {

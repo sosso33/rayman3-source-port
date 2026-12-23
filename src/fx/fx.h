@@ -169,7 +169,8 @@ typedef struct FX_tdstFireFx {
     void *d_vParticles;                       /* +0x1c 30 particules de 48 octets
                                                * EN: +0x1c 30 particles of 48 bytes */
     ubiU32 ulNbParticles;                     /* +0x20 */
-    ubiU32 ulUnknown24;                       /* +0x24 mis à 1 à la création | EN: +0x24 set to 1 at creation */
+    ubiU32 bToInitialize;                     /* +0x24 1 à la création : particules à placer au premier affichage
+                                               * EN: +0x24 1 at creation: particles to be placed at first display */
     MTH_tdxReal xLastTime;                    /* +0x28 heure du moteur à la création (supposé)
                                                * EN: +0x28 engine time at creation (assumed) */
 } FX_tdstFireFx;

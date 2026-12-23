@@ -24,7 +24,7 @@ extern MTH_tdxReal GLI_g_xCurrentTime;
 extern ubiS8 AGO_g_bUseCustomIconUVs;
 extern MTH_tdxReal AGO_g_a2_xIconUV1[3];
 extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
-extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern MTH_tdxReal AGO_g_xCustomIconParam;
 extern void *AGO_g_p_vCustomIconMaterial;
 extern MTH_tdxReal *AGO3_g_p_xCosTable;
 extern AGO3_tdstVTable AGO3_g_stVtblPart;
@@ -82,7 +82,7 @@ static void AGO3_fn_vInitPart(AGO3_tdstObject *p_stPart, MTH3D_tdstVector *p_stP
     p_stPart->stPosition.xX = p_stPos->xX;
     p_stPart->stPosition.xY = p_stPos->xY;
     p_stPart->stPosition.xZ = p_stPos->xZ;
-    p_stPart->xUnknown10 = 1.0f;
+    p_stPart->xPositionW = 1.0f;
     p_stPart->p_stMaterial = (AGO_tdstMaterial_ *)p_stMaterial;
     p_stPart->xBirthTime = GLI_g_xCurrentTime;
 }
@@ -142,8 +142,8 @@ typedef struct AGO3_tdstLinkChain {
     AGO3_tdstObject stPart;                   /* +0x00 */
     MTH3D_tdstVector a2_stEnds[2];            /* +0x20 extrémité lissée ([1] : taille négative) (supposé)
                                                * EN: +0x20 smoothed end ([1]: negative size) (assumed) */
-    ubiU32 ulUnknown38;                       /* +0x38 1 à chaque Init | EN: +0x38 1 at each Init */
-    ubiU32 ulUnknown3c;                       /* +0x3c */
+    ubiU32 bInitThisFrame;                    /* +0x38 1 à chaque Init | EN: +0x38 1 at each Init */
+    ubiU32 bInitLastFrame;                    /* +0x3c */
     ubiU32 bCustom;                           /* +0x40 UV d'icône imposées à l'Init : points du tracé gardés
                                                * EN: +0x40 icon UVs imposed at Init: path points kept */
     void *p_vMaterial2;                       /* +0x44 AGO_g_p_vCustomIconMaterial */
@@ -153,13 +153,13 @@ typedef struct AGO3_tdstLinkChain {
     ubiU32 ulNbLinks;                         /* +0x750 */
     ubiU32 ulNbPoints2;                       /* +0x754 */
     MTH_tdxReal xCustomU1;                    /* +0x758 AGO_g_a2_xIconUV1[0] */
-    MTH_tdxReal xUnknown75c;                  /* +0x75c 0 sans UV imposées | EN: +0x75c 0 without imposed UVs */
+    MTH_tdxReal xCustomU1Timer;               /* +0x75c 0 sans UV imposées | EN: +0x75c 0 without imposed UVs */
     ubiU32 bCustomU1;                         /* +0x760 AGO_g_a2_xIconUV1[0] non nul
                                                * EN: +0x760 AGO_g_a2_xIconUV1[0] non-zero */
 } AGO3_tdstLinkChain;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(AGO3_tdstLinkChain, a_stPoints2, 0x4f8);
-R3_CHECK_OFFSET(AGO3_tdstLinkChain, xUnknown75c, 0x75c);
+R3_CHECK_OFFSET(AGO3_tdstLinkChain, xCustomU1Timer, 0x75c);
 _Static_assert(sizeof(AGO3_tdstLinkChain) == 1892, "AGO3_tdstLinkChain");
 #endif
 
@@ -256,7 +256,7 @@ void AGO3_LinkChainComputing_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
     MTH_tdxReal xEndDX, xEndDY, xEndDZ, xCustomU1;
     ubiU32 ulEnd, ulNbLinks, ulLinksLeft, bNotFirst;
 
-    p_stThis->ulUnknown38 = 1;
+    p_stThis->bInitThisFrame = 1;
     if (AGO_g_bUseCustomIconUVs != 0) {
         p_stThis->p_vMaterial2 = AGO_g_p_vCustomIconMaterial;
         xCustomU1 = AGO_g_a2_xIconUV1[0];
@@ -266,7 +266,7 @@ void AGO3_LinkChainComputing_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
     } else {
         p_stThis->bCustom = 0;
         p_stThis->bCustomU1 = 0;
-        p_stThis->xUnknown75c = 0.0f;
+        p_stThis->xCustomU1Timer = 0.0f;
     }
     ulEnd = xSize < 0.0f;
     p_stEnd = &p_stThis->a2_stEnds[ulEnd];
@@ -341,8 +341,8 @@ void AGO3_LinkChainComputing_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
  * EN: ==== AGO3_CustomRipple: concentric waves along an axis ================================================= */
 
 #define AGO3_C_ulCustomRippleMaxRings 64
-#define AGO3_C_ulRippleRingFlagMask 2u        /* bit des drapeaux (ulFlags) qui laisse xUnknown788 inchangé
-                                               * EN: flag bit (ulFlags) that leaves xUnknown788 unchanged */
+#define AGO3_C_ulRippleRingFlagMask 2u        /* bit des drapeaux (ulFlags) qui laisse xLastCycleTime inchangé
+                                               * EN: flag bit (ulFlags) that leaves xLastCycleTime unchanged */
 #define AGO3_C_ulRippleRingStateFirst 0       /* état donné au premier anneau à xSize = 2, 2 aux suivants
                                                * EN: state given to the first ring at xSize = 2, 2 to the following
                                                * ones */
@@ -356,11 +356,11 @@ typedef struct AGO3_tdstCustomRippleRing {
 
 typedef struct AGO3_tdstCustomRipple {
     AGO3_tdstObject stPart;                   /* +0x00 */
-    MTH_tdxReal xUnknown20;                   /* +0x20 0,4 ; V1 imposée | EN: +0x20 0.4; V1 imposed */
-    MTH_tdxReal xUnknown24;                   /* +0x24 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 copie de xUnknown24 à xSize = 0
-                                               * EN: +0x28 copy of xUnknown24 at xSize = 0 */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c */
+    MTH_tdxReal xSizeScale;                   /* +0x20 0,4 ; V1 imposée | EN: +0x20 0.4; V1 imposed */
+    MTH_tdxReal xCycleTime;                   /* +0x24 */
+    MTH_tdxReal xModeTime;                    /* +0x28 copie de xCycleTime à xSize = 0
+                                               * EN: +0x28 copy of xCycleTime at xSize = 0 */
+    MTH_tdxReal xLifeTime;                    /* +0x2c */
     AGO3_tdstCustomRippleRing a64_stRings[AGO3_C_ulCustomRippleMaxRings]; /* +0x30 */
     ubiU32 ulFirstRing;                       /* +0x730 */
     MTH3D_tdstVector stAxis;                  /* +0x734 p_stPos2 normé | EN: +0x734 p_stPos2 normalized */
@@ -374,16 +374,16 @@ typedef struct AGO3_tdstCustomRipple {
                                                * EN: +0x764 1 at construction; 0: Init only does the base */
     MTH_tdxReal xSpacing;                     /* +0x768 U1 imposée, puis longueur / (n - 1)
                                                * EN: +0x768 imposed U1, then length / (n - 1) */
-    MTH_tdxReal xUnknown76c;                  /* +0x76c */
-    MTH_tdxReal xUnknown770;                  /* +0x770 */
-    MTH_tdxReal xUnknown774;                  /* +0x774 */
-    MTH_tdxReal xUnknown778;                  /* +0x778 */
-    MTH_tdxReal xUnknown77c;                  /* +0x77c */
-    MTH_tdxReal xUnknown780;                  /* +0x780 1 / xUnknown77c */
-    MTH_tdxReal xUnknown784;                  /* +0x784 */
-    MTH_tdxReal xUnknown788;                  /* +0x788 */
-    ubiU32 ulFlags;                           /* +0x78c AGO_g_xUnknown28cb4 en entier
-                                               * EN: +0x78c AGO_g_xUnknown28cb4 as integer */
+    MTH_tdxReal xSizeGrowth;                  /* +0x76c */
+    MTH_tdxReal xSizeStep;                    /* +0x770 */
+    MTH_tdxReal xCycleDuration;               /* +0x774 */
+    MTH_tdxReal xFadeOutStart;                /* +0x778 */
+    MTH_tdxReal xFadeLength;                  /* +0x77c */
+    MTH_tdxReal xInvFadeLength;               /* +0x780 1 / xFadeLength */
+    MTH_tdxReal xLifeDuration;                /* +0x784 */
+    MTH_tdxReal xLastCycleTime;               /* +0x788 */
+    ubiU32 ulFlags;                           /* +0x78c AGO_g_xCustomIconParam en entier
+                                               * EN: +0x78c AGO_g_xCustomIconParam as integer */
 } AGO3_tdstCustomRipple;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(AGO3_tdstCustomRipple, ulFirstRing, 0x730);
@@ -398,21 +398,21 @@ void *AGO3_CustomRipple_p_vConstruct(void *p_vThis)
 
     p_stThis->stPart.p_stVTable = &AGO3_g_stVtblPart;         /* constructeur de la base | EN: base constructor */
     p_stThis->stPart.p_stVTable = &AGO3_g_stVtblCustomRipple;
-    p_stThis->xUnknown20 = 0.4000000059604645f;
-    p_stThis->xUnknown2c = 0.0f;
-    p_stThis->xUnknown28 = 0.0f;
-    p_stThis->xUnknown24 = 0.0f;
+    p_stThis->xSizeScale = 0.4000000059604645f;
+    p_stThis->xLifeTime = 0.0f;
+    p_stThis->xModeTime = 0.0f;
+    p_stThis->xCycleTime = 0.0f;
     p_stThis->ulMode = 1;
     p_stThis->ulNbRings = 0;
     p_stThis->ulFirstRing = 0;
     p_stThis->bActive = 1;
-    p_stThis->xUnknown770 = 1.0f;
+    p_stThis->xSizeStep = 1.0f;
     p_stThis->xSpacing = 1.0f;
-    p_stThis->xUnknown774 = 0.5f;
-    p_stThis->xUnknown77c = 1.0f;
-    p_stThis->xUnknown780 = 1.0f;
-    p_stThis->xUnknown788 = 0.0f;
-    p_stThis->xUnknown784 = 0.0f;
+    p_stThis->xCycleDuration = 0.5f;
+    p_stThis->xFadeLength = 1.0f;
+    p_stThis->xInvFadeLength = 1.0f;
+    p_stThis->xLastCycleTime = 0.0f;
+    p_stThis->xLifeDuration = 0.0f;
     p_stThis->ulFlags = 0;
     return p_vThis;
 }
@@ -434,7 +434,7 @@ void AGO3_CustomRipple_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
     AGO3_fn_vInitPart(&p_stThis->stPart, p_stPos1, p_stMaterial);
     if (0.0f == xSize) {
         p_stThis->ulMode = 0;
-        p_stThis->xUnknown28 = p_stThis->xUnknown24;
+        p_stThis->xModeTime = p_stThis->xCycleTime;
     } else if (1.0f == xSize) {
         p_stThis->ulMode = 1;
     }
@@ -444,17 +444,17 @@ void AGO3_CustomRipple_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
     if (AGO_g_bUseCustomIconUVs != 0) {
         p_stThis->xSpacing = AGO_g_a2_xIconUV1[0];
         xValue = AGO_g_a2_xIconUV1[1];
-        p_stThis->xUnknown20 = xValue;
+        p_stThis->xSizeScale = xValue;
         if (0.0f == xValue)
-            p_stThis->xUnknown20 = AGO3_C_xRippleMinValue;
+            p_stThis->xSizeScale = AGO3_C_xRippleMinValue;
         xValue = AGO_g_a2_xIconUV1[2];
-        p_stThis->xUnknown76c = xValue;
+        p_stThis->xSizeGrowth = xValue;
         if (0.0f == xValue)
-            p_stThis->xUnknown76c = AGO3_C_xRippleMinValue;
-        p_stThis->xUnknown76c = p_stThis->xUnknown76c / p_stThis->xUnknown20;
-        p_stThis->xUnknown77c = AGO_g_a2_xIconUV2[0];
-        p_stThis->xUnknown784 = AGO_g_a2_xIconUV2[2];
-        p_stThis->ulFlags = AGO3_fn_ulFloatToU32(AGO_g_xUnknown28cb4);
+            p_stThis->xSizeGrowth = AGO3_C_xRippleMinValue;
+        p_stThis->xSizeGrowth = p_stThis->xSizeGrowth / p_stThis->xSizeScale;
+        p_stThis->xFadeLength = AGO_g_a2_xIconUV2[0];
+        p_stThis->xLifeDuration = AGO_g_a2_xIconUV2[2];
+        p_stThis->ulFlags = AGO3_fn_ulFloatToU32(AGO_g_xCustomIconParam);
     }
 
     xValue = R3_FMA(p_stPos2->xZ, p_stPos2->xZ, R3_FMA(p_stPos2->xX, p_stPos2->xX, p_stPos2->xY * p_stPos2->xY));
@@ -472,15 +472,15 @@ void AGO3_CustomRipple_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
     else
         xStep = 1.0f;
     p_stThis->xSpacing = p_stThis->xLength * xStep;
-    p_stThis->xUnknown770 = p_stThis->xUnknown76c * xStep;
-    p_stThis->xUnknown778 = p_stThis->xLength - p_stThis->xUnknown77c;
-    if (p_stThis->xUnknown77c != 0.0f)
-        p_stThis->xUnknown780 = 1.0f / p_stThis->xUnknown77c;
+    p_stThis->xSizeStep = p_stThis->xSizeGrowth * xStep;
+    p_stThis->xFadeOutStart = p_stThis->xLength - p_stThis->xFadeLength;
+    if (p_stThis->xFadeLength != 0.0f)
+        p_stThis->xInvFadeLength = 1.0f / p_stThis->xFadeLength;
     if (AGO_g_bUseCustomIconUVs != 0)
-        p_stThis->xUnknown774 = p_stThis->xLength * xStep / AGO_g_a2_xIconUV2[1];
-    xValue = p_stThis->xUnknown784;
+        p_stThis->xCycleDuration = p_stThis->xLength * xStep / AGO_g_a2_xIconUV2[1];
+    xValue = p_stThis->xLifeDuration;
     if (0.0f != xValue && (p_stThis->ulFlags & AGO3_C_ulRippleRingFlagMask) == 0)
-        p_stThis->xUnknown788 = xValue - p_stThis->xUnknown774 * (MTH_tdxReal)p_stThis->ulNbRings;
+        p_stThis->xLastCycleTime = xValue - p_stThis->xCycleDuration * (MTH_tdxReal)p_stThis->ulNbRings;
 
     /* sic : l'original teste trois fois la seule composante X (le test d'un vecteur nul, X, Y et Z, était sans
      * doute voulu) : un axe (0, y, z) tue l'effet
@@ -511,9 +511,9 @@ void AGO3_CustomRipple_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
 typedef struct AGO3_tdstSpriteDurationFade2 {
     AGO3_tdstObject stPart;                   /* +0x00 */
     MTH3D_tdstVector stPos2;                  /* +0x20 */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
+    MTH_tdxReal xElapsed;                     /* +0x2c 0 */
     MTH_tdxReal xAlpha;                       /* +0x30 255 (supposé) | EN: +0x30 255 (assumed) */
-    MTH_tdxReal xUnknown34;                   /* +0x34 0 */
+    MTH_tdxReal xFadeElapsed;                 /* +0x34 0 */
     MTH3D_tdstVector stStart;                 /* +0x38 p_stPos1 abaissé de xSize
                                                * EN: +0x38 p_stPos1 lowered by xSize */
     MTH_tdxReal xUnknown44;                   /* +0x44 1 */
@@ -538,7 +538,7 @@ void AGO3_SpriteDurationFade2_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
     p_stThis->stPart.stPosition.xY = xY;
     xZ = p_stPos1->xZ;
     p_stThis->stPart.stPosition.xZ = xZ;
-    p_stThis->stPart.xUnknown10 = 1.0f;
+    p_stThis->stPart.xPositionW = 1.0f;
     p_stThis->stPart.p_stMaterial = (AGO_tdstMaterial_ *)p_stMaterial;
     p_stThis->stPart.xBirthTime = GLI_g_xCurrentTime;
 
@@ -549,8 +549,8 @@ void AGO3_SpriteDurationFade2_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
     p_stThis->stPos2.xX = p_stPos2->xX;
     p_stThis->stPos2.xY = p_stPos2->xY;
     p_stThis->stPos2.xZ = p_stPos2->xZ;
-    p_stThis->xUnknown2c = 0.0f;
-    p_stThis->xUnknown34 = 0.0f;
+    p_stThis->xElapsed = 0.0f;
+    p_stThis->xFadeElapsed = 0.0f;
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
 }
 
@@ -586,9 +586,9 @@ typedef struct AGO3_tdstLightExplosion {
                                                * EN: +0x20 AGO_g_p_vCustomIconMaterial if the UVs are imposed */
     MTH3D_tdstVector stCenter;                /* +0x24 p_stPos2 */
     MTH_tdxReal xSize;                        /* +0x30 */
-    MTH_tdxReal xUnknown34;                   /* +0x34 */
-    ubiU32 ulUnknown38;                       /* +0x38 1 à l'Init | EN: +0x38 1 at Init */
-    ubiU32 ulUnknown3c;                       /* +0x3c */
+    MTH_tdxReal xTime;                        /* +0x34 */
+    ubiU32 bFirstFrame;                       /* +0x38 1 à l'Init | EN: +0x38 1 at Init */
+    ubiU32 ulFrame;                           /* +0x3c */
     AGO3_tdstLightRay a12_stRays[AGO3_C_ulLightNbRays];    /* +0x40 */
     AGO3_tdstLightRay a20_stRays2[AGO3_C_ulLightNbRays2];  /* +0x1f0 */
     ubiU32 a20_ulRays2Group[AGO3_C_ulLightNbRays2];        /* +0x4c0 */
@@ -669,7 +669,7 @@ void AGO3_LightExplosion_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
     p_stThis->stCenter.xY = p_stPos2->xY;
     p_stThis->stCenter.xZ = p_stPos2->xZ;
     p_stThis->xSize = xSize;
-    p_stThis->ulUnknown38 = 1;
+    p_stThis->bFirstFrame = 1;
 
     xTime = GLI_g_xCurrentTime;
     xParam = R3_FMA(AGO3_C_xLightTimeScale, xTime - (MTH_tdxReal)AGO3_fn_ulFloatToU32(xTime), AGO3_C_xLightTimeBase);
@@ -705,24 +705,24 @@ void AGO3_LightExplosion_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
 /* ==== AGO3_SphericalRadiance ============================================================================= */
 
 #define AGO3_C_ulRadianceMaxRays 25
-#define AGO3_C_xRadianceDefault53c 3.0f
+#define AGO3_C_xRadianceDefaultOuterRadius 3.0f
 
 typedef struct AGO3_tdstSphericalRadiance {
     AGO3_tdstObject stPart;                   /* +0x00 */
     ubiU8 aUnknown20[0x510 - 0x20];
-    MTH3D_tdstVector stUnknown510;            /* +0x510 AGO_g_a2_xIconUV2, sinon (0, 0, 1) ; Z ramené selon le mode
+    MTH3D_tdstVector stCurve;                 /* +0x510 AGO_g_a2_xIconUV2, sinon (0, 0, 1) ; Z ramené selon le mode
                                                * EN: +0x510 AGO_g_a2_xIconUV2, otherwise (0, 0, 1); Z brought back
                                                * according to the mode */
     ubiU32 ulMode;                            /* +0x51c 0, 1, 2 selon Z (0 ; 0,5 ; 1), sinon 3
                                                * EN: +0x51c 0, 1, 2 according to Z (0; 0.5; 1), otherwise 3 */
-    MTH_tdxReal xUnknown520;                  /* +0x520 */
-    MTH_tdxReal xUnknown524;                  /* +0x524 AGO_g_xUnknown28cb4, sinon 1
-                                               * EN: +0x524 AGO_g_xUnknown28cb4, otherwise 1 */
-    MTH_tdxReal xUnknown528;                  /* +0x528 1 / xUnknown524 */
+    MTH_tdxReal xElapsed;                     /* +0x520 */
+    MTH_tdxReal xRemaining;                   /* +0x524 AGO_g_xCustomIconParam, sinon 1
+                                               * EN: +0x524 AGO_g_xCustomIconParam, otherwise 1 */
+    MTH_tdxReal xInvDuration;                 /* +0x528 1 / xRemaining */
     ubiU8 aUnknown52c[0x534 - 0x52c];
     ubiU32 ulNbRays;                          /* +0x534 25 au plus (supposé) | EN: +0x534 25 at most (assumed) */
-    MTH_tdxReal xUnknown538;                  /* +0x538 */
-    MTH_tdxReal xUnknown53c;                  /* +0x53c */
+    MTH_tdxReal xInnerRadius;                 /* +0x538 */
+    MTH_tdxReal xOuterRadius;                 /* +0x53c */
     ubiU32 bCustomU1;                         /* +0x540 AGO_g_a2_xIconUV1[0] non nul
                                                * EN: +0x540 AGO_g_a2_xIconUV1[0] non-zero */
     ubiU32 ulIndex;                           /* +0x544 rang (AGO3_vAddPart) | EN: +0x544 rank (AGO3_vAddPart) */
@@ -749,7 +749,7 @@ void AGO3_SphericalRadiance_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH
     p_stThis->stPart.stPosition.xX = p_stPos1->xX;
     p_stThis->stPart.stPosition.xY = p_stPos1->xY;
     p_stThis->stPart.stPosition.xZ = p_stPos1->xZ;
-    p_stThis->stPart.xUnknown10 = 1.0f;
+    p_stThis->stPart.xPositionW = 1.0f;
     p_stThis->stPart.p_stMaterial = (AGO_tdstMaterial_ *)p_stMaterial;
     xValue = p_stPos2->xX;
     if (!(xValue < 0.0f)) {
@@ -760,10 +760,10 @@ void AGO3_SphericalRadiance_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH
     }
     xValue = p_stPos2->xY;
     if (!(xValue < 0.0f))
-        p_stThis->xUnknown538 = xValue;
+        p_stThis->xInnerRadius = xValue;
     xValue = p_stPos2->xZ;
     if (!(xValue < 0.0f))
-        p_stThis->xUnknown53c = xValue;
+        p_stThis->xOuterRadius = xValue;
 }
 
 /* 0x2a400 __ct__22AGO3_SphericalRadianceFv : constructeur (paramètres imposés par les UV d'icône)
@@ -776,23 +776,23 @@ void *AGO3_SphericalRadiance_p_vConstruct(void *p_vThis)
     p_stThis->stPart.p_stVTable = &AGO3_g_stVtblPart;         /* constructeur de la base | EN: base constructor */
     p_stThis->stPart.p_stVTable = &AGO3_g_stVtblSphericalRadiance;
     p_stThis->ulNbRays = AGO3_C_ulRadianceMaxRays;
-    p_stThis->xUnknown538 = 1.0f;
-    p_stThis->xUnknown53c = AGO3_C_xRadianceDefault53c;
+    p_stThis->xInnerRadius = 1.0f;
+    p_stThis->xOuterRadius = AGO3_C_xRadianceDefaultOuterRadius;
     if (AGO_g_bUseCustomIconUVs != 0) {
-        p_stThis->xUnknown524 = AGO_g_xUnknown28cb4;
+        p_stThis->xRemaining = AGO_g_xCustomIconParam;
         p_stThis->bCustomU1 = (ubiU8)(0.0f != AGO_g_a2_xIconUV1[0]);
-        p_stThis->stUnknown510.xX = AGO_g_a2_xIconUV2[0];
-        p_stThis->stUnknown510.xY = AGO_g_a2_xIconUV2[1];
-        p_stThis->stUnknown510.xZ = AGO_g_a2_xIconUV2[2];
+        p_stThis->stCurve.xX = AGO_g_a2_xIconUV2[0];
+        p_stThis->stCurve.xY = AGO_g_a2_xIconUV2[1];
+        p_stThis->stCurve.xZ = AGO_g_a2_xIconUV2[2];
     } else {
-        p_stThis->xUnknown524 = 1.0f;
+        p_stThis->xRemaining = 1.0f;
         p_stThis->bCustomU1 = 0;
-        p_stThis->stUnknown510.xX = 0.0f;
-        p_stThis->stUnknown510.xY = 0.0f;
-        p_stThis->stUnknown510.xZ = 1.0f;
+        p_stThis->stCurve.xX = 0.0f;
+        p_stThis->stCurve.xY = 0.0f;
+        p_stThis->stCurve.xZ = 1.0f;
     }
-    p_stThis->xUnknown528 = 1.0f / p_stThis->xUnknown524;
-    xZ = p_stThis->stUnknown510.xZ;
+    p_stThis->xInvDuration = 1.0f / p_stThis->xRemaining;
+    xZ = p_stThis->stCurve.xZ;
     if (0.0f == xZ) {
         p_stThis->ulMode = 0;
     } else if (0.5f == xZ) {
@@ -801,9 +801,9 @@ void *AGO3_SphericalRadiance_p_vConstruct(void *p_vThis)
         p_stThis->ulMode = 2;
     } else {
         p_stThis->ulMode = 3;
-        p_stThis->stUnknown510.xZ = xZ - 1.0f;
+        p_stThis->stCurve.xZ = xZ - 1.0f;
     }
-    p_stThis->xUnknown520 = 0.0f;
+    p_stThis->xElapsed = 0.0f;
     p_stThis->stPart.bDead = 0;
     return p_vThis;
 }
@@ -814,9 +814,9 @@ typedef struct AGO3_tdstSwirlingBubbles {
     AGO3_tdstObject stPart;                   /* +0x00 */
     MTH3D_tdstVector stTarget;                /* +0x20 p_stPos2 */
     MTH3D_tdstVector stPrevPosition;          /* +0x2c position précédente | EN: +0x2c previous position */
-    MTH_tdxReal xUnknown38;                   /* +0x38 */
+    MTH_tdxReal xAngle;                       /* +0x38 */
     ubiU32 a3_ulUnknown3c[3];                 /* +0x3c */
-    ubiU32 ulUnknown48;                       /* +0x48 1 à chaque Init | EN: +0x48 1 at each Init */
+    ubiU32 bNewPosition;                      /* +0x48 1 à chaque Init | EN: +0x48 1 at each Init */
     ubiU32 bHasPosition;                      /* +0x4c position précédente valable (supposé)
                                                * EN: +0x4c previous position valid (assumed) */
 } AGO3_tdstSwirlingBubbles;
@@ -828,7 +828,7 @@ void AGO3_SwirlingBubbles_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D
     AGO3_tdstSwirlingBubbles *p_stThis = (AGO3_tdstSwirlingBubbles *)p_vThis;
 
     (void)xSize;
-    p_stThis->ulUnknown48 = 1;
+    p_stThis->bNewPosition = 1;
     if (p_stThis->bHasPosition != 0) {
         p_stThis->stPrevPosition.xX = p_stThis->stPart.stPosition.xX;
         p_stThis->stPrevPosition.xY = p_stThis->stPart.stPosition.xY;
@@ -851,10 +851,10 @@ typedef struct AGO3_tdstCanRippleRing {
 
 typedef struct AGO3_tdstCanRipple {
     AGO3_tdstObject stPart;                   /* +0x00 */
-    MTH_tdxReal xUnknown20;                   /* +0x20 */
-    MTH_tdxReal xUnknown24;                   /* +0x24 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 copie de xUnknown24 à xSize = 0
-                                               * EN: +0x28 copy of xUnknown24 at xSize = 0 */
+    MTH_tdxReal xSizeScale;                   /* +0x20 */
+    MTH_tdxReal xCycleTime;                   /* +0x24 */
+    MTH_tdxReal xModeTime;                    /* +0x28 copie de xCycleTime à xSize = 0
+                                               * EN: +0x28 copy of xCycleTime at xSize = 0 */
     AGO3_tdstCanRippleRing a4_stRings[AGO3_C_ulCanRippleNbRings]; /* +0x2c */
     ubiU32 ulAxis;                            /* +0x6c première composante non nulle de p_stPos2 (2 : Z)
                                                * EN: +0x6c first non-zero component of p_stPos2 (2: Z) */
@@ -892,7 +892,7 @@ void AGO3_CanRipple_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
 
     if (0.0f == xSize) {
         p_stThis->ulMode = 0;
-        p_stThis->xUnknown28 = p_stThis->xUnknown24;
+        p_stThis->xModeTime = p_stThis->xCycleTime;
     } else if (1.0f == xSize) {
         p_stThis->ulMode = 1;
     } else if (2.0f == xSize) {
@@ -928,11 +928,11 @@ void *AGO3_HurricaneUpper_p_vConstruct(void *p_vThis)
         p_stThis->a25_stLevels[i].xRadius = p_stThis->xScale * (MTH_tdxReal)AGO3_a25_lHurricaneRadii[i];
         p_stThis->a25_stLevels[i].xAlpha = AGO3_C_xAlphaMax;
     }
-    p_stThis->ulUnknown478 = 1;
+    p_stThis->bInitThisFrame = 1;
     p_stThis->bLevelsInitialized = 0;
-    p_stThis->xUnknown48c = 1.0f;
-    p_stThis->xUnknown490 = 0.0f;
-    p_stThis->ulUnknown21c = 0;
+    p_stThis->xStepTimer = 1.0f;
+    p_stThis->xFadeTimer = 0.0f;
+    p_stThis->ulFirstLevel = 0;
     return p_vThis;
 }
 
@@ -943,7 +943,7 @@ void *AGO3_HurricaneUpper_p_vConstruct(void *p_vThis)
 typedef struct AGO3_tdstShootSmoke {
     AGO3_tdstObject stPart;                   /* +0x00 */
     ubiU8 aUnknown20[0x2c - 0x20];
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
+    MTH_tdxReal xAge;                         /* +0x2c 0 */
     MTH3D_tdstVector stOrtho1;                /* +0x30 perpendiculaires à p_stPos2
                                                * EN: +0x30 perpendiculars to p_stPos2 */
     MTH3D_tdstVector stOrtho2;                /* +0x3c */
@@ -952,10 +952,10 @@ typedef struct AGO3_tdstShootSmoke {
     MTH3D_tdstVector stAxisY;                 /* +0x54 */
     MTH3D_tdstVector stAxisZ;                 /* +0x60 */
     MTH_tdxReal xAlpha;                       /* +0x6c 255 (supposé) | EN: +0x6c 255 (assumed) */
-    MTH_tdxReal xUnknown70;                   /* +0x70 0,5 */
+    MTH_tdxReal xSize;                        /* +0x70 0,5 */
     MTH3D_tdstVector a14_stSpeeds[AGO3_C_ulShootSmokeNbPuffs]; /* +0x74 */
-    MTH_tdxReal a14_xUnknown11c[AGO3_C_ulShootSmokeNbPuffs];   /* +0x11c 0,6 à 1,4 */
-    MTH_tdxReal a14_xUnknown154[AGO3_C_ulShootSmokeNbPuffs];   /* +0x154 0 à 128 */
+    MTH_tdxReal a14_xSizeScale[AGO3_C_ulShootSmokeNbPuffs];    /* +0x11c 0,6 à 1,4 */
+    MTH_tdxReal a14_xAlphaOffset[AGO3_C_ulShootSmokeNbPuffs];  /* +0x154 0 à 128 */
 } AGO3_tdstShootSmoke;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 R3_CHECK_OFFSET(AGO3_tdstShootSmoke, a14_stSpeeds, 0x74);
@@ -974,9 +974,9 @@ void AGO3_ShootSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdst
 
     (void)xSize;
     AGO3_fn_vInitPart(&p_stThis->stPart, p_stPos1, p_stMaterial);
-    p_stThis->xUnknown2c = 0.0f;
+    p_stThis->xAge = 0.0f;
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
-    p_stThis->xUnknown70 = 0.5f;
+    p_stThis->xSize = 0.5f;
     AGO_Define_OrthogonalVectors(p_stPos2, &p_stThis->stOrtho1, &p_stThis->stOrtho2);
     p_stThis->stAxisX.xX = p_stThis->stOrtho1.xX;
     p_stThis->stAxisX.xY = p_stThis->stOrtho1.xY;
@@ -991,8 +991,8 @@ void AGO3_ShootSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdst
         p_stThis->a14_stSpeeds[i].xX = AGO3_fn_xRandom(-0.10000000149011612f, 0.20000000298023224f);
         p_stThis->a14_stSpeeds[i].xY = AGO3_fn_xRandom(-0.30000001192092896f, 0.6000000238418579f);
         p_stThis->a14_stSpeeds[i].xZ = AGO3_fn_xRandom(-0.10000000149011612f, 0.20000000298023224f);
-        p_stThis->a14_xUnknown11c[i] = AGO3_fn_xRandom(0.6000000238418579f, 0.7999999523162842f);
-        p_stThis->a14_xUnknown154[i] = 128.0f * (MTH_tdxReal)rand() / AGO3_C_xRandMax;
+        p_stThis->a14_xSizeScale[i] = AGO3_fn_xRandom(0.6000000238418579f, 0.7999999523162842f);
+        p_stThis->a14_xAlphaOffset[i] = 128.0f * (MTH_tdxReal)rand() / AGO3_C_xRandMax;
     }
 }
 
@@ -1001,7 +1001,7 @@ void AGO3_ShootSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdst
 #define AGO3_C_ulWaveFistEntryMask 63u
 #define AGO3_C_lWaveFistColorBase 150
 #define AGO3_C_ulWaveFistColorAlpha 0xFF000000u
-#define AGO3_C_xWaveFistUnknown04 300.0f
+#define AGO3_C_xWaveFistInitialAlpha 300.0f
 
 /* AGO3_tdstWaveEnvelopedFist (vue commune aux deux classes) : ago.h (partagée avec le lot ago3_b)
  * EN: AGO3_tdstWaveEnvelopedFist (view common to the two classes): ago.h (shared with batch ago3_b) */
@@ -1047,12 +1047,12 @@ void AGO3_WaveEnvelopedFist2_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
                                    (ubiU32)(AGO3_C_lWaveFistColorBase - lBlue);
 
     p_stWave = &p_stThis->a2_a64_stEntries[ulFist][ulWave];
-    p_stWave->xSpeed = p_stThis->xSpeed;
-    p_stWave->xUnknown04 = AGO3_C_xWaveFistUnknown04;
+    p_stWave->xSize = p_stThis->xInitialSize;
+    p_stWave->xAlpha = AGO3_C_xWaveFistInitialAlpha;
     p_stWave->stPosition.xX = p_stPos1->xX;
     p_stWave->stPosition.xY = p_stPos1->xY;
     p_stWave->stPosition.xZ = p_stPos1->xZ;
-    p_stWave->ulUnknown2c = 0;
+    p_stWave->ulNbSteps = 0;
     p_stThis->a2_ulCurrent[ulFist] = (p_stThis->a2_ulCurrent[ulFist] + 1) & AGO3_C_ulWaveFistEntryMask;
     p_stThis->a2_ulCount[ulFist] = p_stThis->a2_ulCount[ulFist] + 1;
 }
@@ -1092,10 +1092,10 @@ typedef struct AGO3_tdstSmokePuff {           /* AGO3Smoke_InternalData_ (56 oct
                                                * EN: AGO3Smoke_InternalData_ (56 bytes) */
     MTH4D_tdstVector stPosition;              /* +0x00 (W = 1) */
     MTH4D_tdstVector stSpeed;                 /* +0x10 (W = 0) */
-    MTH_tdxReal xUnknown20;                   /* +0x20 40 */
-    MTH_tdxReal xUnknown24;                   /* +0x24 -3 à 3 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 -6 à 6 */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0,75 à 1,5 */
+    MTH_tdxReal xAlpha;                       /* +0x20 40 */
+    MTH_tdxReal xRotationSpeed;               /* +0x24 -3 à 3 */
+    MTH_tdxReal xAngle;                       /* +0x28 -6 à 6 */
+    MTH_tdxReal xSize;                        /* +0x2c 0,75 à 1,5 */
     MTH_tdxReal xUnknown30;                   /* +0x30 25 à 40 */
     MTH_tdxReal xUnknown34;                   /* +0x34 0 */
 } AGO3_tdstSmokePuff;
@@ -1135,14 +1135,14 @@ void AGO3_Smoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos, void *p_stMateri
         p_stPuff->stPosition.xZ = p_stPuff->stPosition.xZ + xOffset;
         (void)rand();                         /* sic : tirage perdu (valeur remplacée par la constante 40)
                                                * EN: sic: lost draw (value replaced by the constant 40) */
-        p_stPuff->xUnknown20 = 40.0f;
+        p_stPuff->xAlpha = 40.0f;
         p_stPuff->stSpeed.xX = AGO3_fn_xRandom(-1.5f, 3.0f);
         p_stPuff->stSpeed.xY = AGO3_fn_xRandom(-1.5f, 3.0f);
         p_stPuff->stSpeed.xZ = AGO3_fn_xRandom(1.5f, 1.0999999046325684f);
         p_stPuff->stSpeed.xW = 0.0f;
-        p_stPuff->xUnknown24 = AGO3_fn_xRandom(-3.0f, 6.0f);
-        p_stPuff->xUnknown28 = AGO3_fn_xRandom(-6.0f, 12.0f);
-        p_stPuff->xUnknown2c = AGO3_fn_xRandom(0.75f, 0.75f);
+        p_stPuff->xRotationSpeed = AGO3_fn_xRandom(-3.0f, 6.0f);
+        p_stPuff->xAngle = AGO3_fn_xRandom(-6.0f, 12.0f);
+        p_stPuff->xSize = AGO3_fn_xRandom(0.75f, 0.75f);
         p_stPuff->xUnknown30 = AGO3_fn_xRandom(25.0f, 15.0f);
         p_stPuff->xUnknown34 = 0.0f;
     }
@@ -1152,11 +1152,11 @@ void AGO3_Smoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos, void *p_stMateri
 
 typedef struct AGO3_tdstGrowingFireBallMoving {
     AGO3_tdstObject stPart;                   /* +0x00 */
-    MTH_tdxReal xUnknown20;                   /* +0x20 0,5 à 0,8 */
+    MTH_tdxReal xSize;                        /* +0x20 0,5 à 0,8 */
     ubiU8 aUnknown24[0x2c - 0x24];
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0,5 à 1 */
-    MTH_tdxReal xUnknown30;                   /* +0x30 -5 à 5 */
-    MTH3D_tdstVector stDestination;           /* +0x34 p_stPos2 (supposé) | EN: +0x34 p_stPos2 (assumed) */
+    MTH_tdxReal xLifeTime;                    /* +0x2c 0,5 à 1 */
+    MTH_tdxReal xRotationSpeed;               /* +0x30 -5 à 5 */
+    MTH3D_tdstVector stSpeed;                 /* +0x34 p_stPos2 (supposé) | EN: +0x34 p_stPos2 (assumed) */
     ubiU32 ulUnknown40;                       /* +0x40 */
 } AGO3_tdstGrowingFireBallMoving;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
@@ -1173,13 +1173,13 @@ void AGO3_GrowingUVAnimatedFireBallMoving_vInit(void *p_vThis, MTH3D_tdstVector 
     AGO3_tdstGrowingFireBallMoving *p_stThis = (AGO3_tdstGrowingFireBallMoving *)p_vThis;
 
     (void)xSize;
-    p_stThis->xUnknown30 = AGO3_fn_xRandom(-5.0f, 10.0f);
-    p_stThis->xUnknown2c = AGO3_fn_xRandom(0.5f, 0.5f);
+    p_stThis->xRotationSpeed = AGO3_fn_xRandom(-5.0f, 10.0f);
+    p_stThis->xLifeTime = AGO3_fn_xRandom(0.5f, 0.5f);
     AGO3_fn_vInitPart(&p_stThis->stPart, p_stPos1, p_stMaterial);
-    p_stThis->stDestination.xX = p_stPos2->xX;
-    p_stThis->stDestination.xY = p_stPos2->xY;
-    p_stThis->stDestination.xZ = p_stPos2->xZ;
-    p_stThis->xUnknown20 = AGO3_fn_xRandom(0.5f, 0.30000001192092896f);
+    p_stThis->stSpeed.xX = p_stPos2->xX;
+    p_stThis->stSpeed.xY = p_stPos2->xY;
+    p_stThis->stSpeed.xZ = p_stPos2->xZ;
+    p_stThis->xSize = AGO3_fn_xRandom(0.5f, 0.30000001192092896f);
 }
 
 /* ==== AGO3_SimpleSparks =================================================================================== */
@@ -1196,7 +1196,7 @@ typedef struct AGO3_tdstSimpleSparks {
                                                * EN: +0x20 AGO2_MEM handle of the spark array */
     MTH_tdxReal xAlpha;                       /* +0x24 255 (supposé) | EN: +0x24 255 (assumed) */
     ubiU32 ulNbSparks;                        /* +0x28 */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0,2 */
+    MTH_tdxReal xSize;                        /* +0x2c 0,2 */
 } AGO3_tdstSimpleSparks;
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(AGO3_tdstSimpleSparks) == 48, "AGO3_tdstSimpleSparks");
@@ -1239,7 +1239,7 @@ void AGO3_SimpleSparks_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, void *p_
             p_stSpark->stSpeed.xW = 0.0f;
         }
     }
-    p_stThis->xUnknown2c = 0.20000000298023224f;
+    p_stThis->xSize = 0.20000000298023224f;
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
 }
 

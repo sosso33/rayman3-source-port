@@ -1290,9 +1290,9 @@ ubiU32 AGO2_CreateFireWall(AGO2_M_CREATE_PARAMS)
         AGO2_Part_ *p_stOld = &AGO2_g_a_stParts[i];
 
         p_stOld->stPosition = p_stPart->stPosition;
-        p_stOld->ulUnknown44 = p_stPart->ulUnknown44;
+        p_stOld->ulPositionW = p_stPart->ulPositionW;
         p_stOld->stEnd = p_stPart->stEnd;
-        p_stOld->ulUnknown54 = p_stPart->ulUnknown54;
+        p_stOld->ulEndW = p_stPart->ulEndW;
         p_stOld->ulFlags = 0;
         p_stPart = p_stOld;
     }

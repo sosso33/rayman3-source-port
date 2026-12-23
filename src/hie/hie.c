@@ -1144,9 +1144,9 @@ void HIE_fn_SendListOfFakeInstanceToViewport(GLD_tdstViewportAttributes *p_stVpt
     ubiU32 i;
 
     HIE_g_hCurrentFakeInstance = p_stList->hCharacter;
-    HIE_g_lFakeInstanceUnknown2 = -1;
-    HIE_g_lFakeInstanceUnknown1 = 0;
-    p_stList->ulUnknown544 = 1;
+    HIE_g_lFakeInstanceTexture = -1;
+    HIE_g_lFakeInstanceMaterial = 0;
+    p_stList->bSentThisFrame = 1;
     {
         HIE_tdstSuperObject *hSO = HIE_g_hCurrentFakeInstance;
         MAT_tdstTransformation *p_stLocal = hSO->hLocalMatrix;
@@ -1480,8 +1480,8 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
     {
         R3_uintptr_t ulForced = (R3_uintptr_t)p_st3dData->h_CurrentCineActor;
 
-        HIE_g_lFakeInstanceUnknown2 = -1;
-        HIE_g_lFakeInstanceUnknown1 = 0;
+        HIE_g_lFakeInstanceTexture = -1;
+        HIE_g_lFakeInstanceMaterial = 0;
         bDrawn = ulForced != 0;
     }
     if (p_st3dData->ulNbSkinMaterials != 0) {
@@ -1650,8 +1650,8 @@ void HIE_fn_vSendCharacterToViewport(GLD_tdstViewportAttributes *p_stVpt, HIE_td
         HIE_fn_bPopMatrix();
         HIE_fn_bPopOnCameraMatrixStack();
     }
-    HIE_g_lFakeInstanceUnknown1 = 0;
-    HIE_g_lFakeInstanceUnknown2 = -1;
+    HIE_g_lFakeInstanceMaterial = 0;
+    HIE_g_lFakeInstanceTexture = -1;
 }
 
 /* ---- vague 4 ---- | EN: ---- wave 4 ---- */

@@ -165,10 +165,10 @@ extern ubiS32 M2D_g_lSubMenuDepth;
 extern ubiS32 M2D_g_bLockedEntryGrayed;
 extern ubiU32 M2D_g_bForbidExitFromMenu;
 extern ubiS32 M2D_g_bLoadRequested;
-extern ubiS32 M2D_g_bStartFlag280;
-extern ubiS32 M2D_g_bStartFlag284;
-extern ubiS32 M2D_g_bStartFlag288;
-extern ubiS32 M2D_g_bStartFlag28c;
+extern ubiS32 M2D_g_bForbidInGamePage;
+extern ubiS32 M2D_g_bForbidBonusPage;
+extern ubiS32 M2D_g_bForbidPreviousEnvironment;
+extern ubiS32 M2D_g_bForbidNextEnvironment;
 extern ubiS32 M2D_g_lFFBEffect;
 extern char *M2D_g_szAreYouSureText;
 extern char *M2D_g_szMessageText;
@@ -228,7 +228,7 @@ extern ubiU32 M2D_g_ulInitRevisitScore;
 extern ubiU32 M2D_g_ulStoredTotalScore;
 extern ubiU32 M2D_g_ulCurrentEnvScore;
 extern ubiU32 M2D_g_ulRevisitEnvironmentNumber;
-extern ubiU32 M2D_g_ulUnknown2572a0;
+extern ubiU32 M2D_g_ulRevisitOriginEnvironment;
 extern ubiU32 M2D_g_ulEndOfGame;
 extern ubiS32 M2D_g_bInRevisitMode;
 extern ubiS32 M2D_g_lCurrentEnvNumber;
@@ -394,7 +394,7 @@ static void M2D_fn_vConfirmEnvironment(void)
     if (M2D_g_lMenuState != 0) {
         M2D_g_bInRevisitMode = 0;
         fn_vR3StoreInitScore();
-        ulEnv = M2D_g_ulUnknown2572a0;
+        ulEnv = M2D_g_ulRevisitOriginEnvironment;
         M2D_g_ulRevisitEnvironmentNumber = 0;
         M2D_g_lLastEnvNumber = (ubiS32)ulEnv;
         ulScore = M2D_M_ulScore(ulEnv);     /* sans contrôle de l'indice (l'environnement d'origine, enregistré)
@@ -424,7 +424,7 @@ static void M2D_fn_vConfirmEnvironment(void)
     if (bInRevisit == 0) {
         strcpy(GAM_g_szPlayerGameName, GAM_g_szSaveLevelName);
         M2D_g_bInRevisitMode = 1;
-        M2D_g_ulUnknown2572a0 = (ubiU32)M2D_g_lCurrentEnvNumber;
+        M2D_g_ulRevisitOriginEnvironment = (ubiU32)M2D_g_lCurrentEnvNumber;
     }
     ulEnv = (ubiU32)(M2D_g_lCurrentPage + 1);
     M2D_g_ulInitRevisitScore = 0;
@@ -616,10 +616,10 @@ static void M2D_fn_vJumpToPage(ubiS32 lPage)
     M2D_g_bPageFromRight = 1;
     M2D_g_lNextPage = lPage;
     M2D_g_lSubMenuDepth = -1;
-    M2D_g_bStartFlag28c = 0;
-    M2D_g_bStartFlag288 = 0;
-    M2D_g_bStartFlag284 = 0;
-    M2D_g_bStartFlag280 = 0;
+    M2D_g_bForbidNextEnvironment = 0;
+    M2D_g_bForbidPreviousEnvironment = 0;
+    M2D_g_bForbidBonusPage = 0;
+    M2D_g_bForbidInGamePage = 0;
     M2D_g_bLockedEntryGrayed = 1;
     fn_vReinitGrayedEntries(lPage);
 }
@@ -674,7 +674,7 @@ static void M2D_fn_vLeft(void)
         fn_vChangeCurrentValue(1);
     } else if (lPage == M2D_g_lPageSpecial2) {
         fn_vPreviousSnapShot();
-    } else if (M2D_g_bStartFlag288 == 0) {
+    } else if (M2D_g_bForbidPreviousEnvironment == 0) {
         /* environnement précédent (de la première page à la dernière)
          * EN: previous environment (from the first page to the last) */
         fn_vPlaySoundInGameMenu2D(M2D_C_ulSoundPage);
@@ -724,7 +724,7 @@ static void M2D_fn_vRight(void)
         fn_vChangeCurrentValue(0);
     } else if (lPage == M2D_g_lPageSpecial2) {
         fn_vNextSnapShot();
-    } else if (M2D_g_bStartFlag28c == 0) {
+    } else if (M2D_g_bForbidNextEnvironment == 0) {
         /* environnement suivant (de la dernière page à la première, ou à la page des bonus)
          * EN: next environment (from the last page to the first, or to the bonus page) */
         fn_vPlaySoundInGameMenu2D(M2D_C_ulSoundPage);
@@ -1172,10 +1172,10 @@ static void M2D_fn_vManageKeys(void)
     if (M2D_fn_bJustValidated(M2D_C_lEntryBack)) {
         M2D_fn_vBack();
     } else if (M2D_fn_bJustValidated(M2D_C_lEntryBonusPage)) {
-        if (M2D_g_bStartFlag284 == 0)
+        if (M2D_g_bForbidBonusPage == 0)
             M2D_fn_vJumpToPage(M2D_g_lPageBonus);
     } else if (M2D_fn_bJustValidated(M2D_C_lEntryInGamePage)) {
-        if (M2D_g_bStartFlag280 == 0)
+        if (M2D_g_bForbidInGamePage == 0)
             M2D_fn_vJumpToPage(M2D_g_lPageInGame);
     } else if (M2D_fn_bJustValidated(M2D_C_lEntryLeft)) {
         M2D_fn_vLeft();

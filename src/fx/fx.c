@@ -266,8 +266,8 @@ void GrassFx_vCreateEffectFromEIT(void *p_vElement)
  * EN: ==== Wave 7 (fx batch): particles sown on a face ====================================================== */
 
 extern MTH_tdxReal *J_g_a_xRandomTable;
-extern MTH_tdxReal J_g_xSpriteParam1;
-extern MTH_tdxReal J_g_xSpriteParam2;
+extern MTH_tdxReal J_g_xSpriteJitter;
+extern MTH_tdxReal J_g_xSpriteJitterZ;
 
 void GAM_fn_vPushAllocMode(ubiS32 eLoadingMode);
 void GAM_fn_vPopAllocMode(void);
@@ -367,8 +367,8 @@ ubiU32 J_CreateParticlesOnFace(J_ParticleSprite *d_stSprites, ubiU32 ulMax, J_Pa
     if (xLength2 == 0.0f)
         return 0;
     xInvLength = 1.0f / (MTH_tdxReal)sqrt((double)xLength2);
-    J_g_xSpriteParam1 = xParam1;
-    J_g_xSpriteParam2 = xParam2;
+    J_g_xSpriteJitter = xParam1;
+    J_g_xSpriteJitterZ = xParam2;
     xNX = xNX * xInvLength;
     xNY = xNY * xInvLength;
     xNZ = xNZ * xInvLength;
@@ -448,7 +448,7 @@ void *HMU_fn_p_vMalloc(ubiU32 ulSize, ubiU8 ucChannel);
 #define FX_C_ulFireFxSize sizeof(FX_tdstFireFx)   /* natif : taille native (pointeurs de 8 octets)
                                                    * EN: native: native size (8-byte pointers) */
 #endif
-#define FX_C_ulFireFxUnknown24Init 1
+#define FX_C_ulFireFxToInitialize 1
 
 /* ---- feu ---- | EN: ---- fire ---- */
 
@@ -468,7 +468,7 @@ void FireFx_vAddObject(void *p_stElement)
         p_stFire->ulNbParticles = FX_C_ulFireFxNbParticles;
         p_stFire->hElement = p_stElement;
         p_stFire->d_vParticles = HMU_fn_p_vMalloc(FX_C_ulFireFxNbParticles * FX_C_ulFireFxParticleSize, 1);
-        p_stFire->ulUnknown24 = FX_C_ulFireFxUnknown24Init;
+        p_stFire->bToInitialize = FX_C_ulFireFxToInitialize;
         p_stFire->xLastTime = (MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount;
     }
     FX_FxList_vAddElement(&FireFx_g_stList, p_stFire);
@@ -618,7 +618,7 @@ static FX_tdstFireFx *FX_FireFx_p_stDestruct(FX_tdstFireFx *p_stThis, ubiS16 wFl
 FX_tdstFxList FireFx_g_stList;   /* données+0x18ae38 */
 ubiU32 GrassFx_g_bLayersDone;   /* données+0x18ae78 */
 MTH_tdxReal *J_g_a_xRandomTable;   /* données+0x19b22c */
-MTH_tdxReal J_g_xSpriteParam1;   /* données+0x19b228 */
-MTH_tdxReal J_g_xSpriteParam2;   /* données+0x19b224 */
+MTH_tdxReal J_g_xSpriteJitter;   /* données+0x19b228 */
+MTH_tdxReal J_g_xSpriteJitterZ;   /* données+0x19b224 */
 FX_tdstWaterFxNode *WaterFx_g_hList;   /* données+0x19af28 */
 #endif /* R3_NATIVE */

@@ -26,8 +26,8 @@ void TEX_vSetDepthQualityLevel(GLI_tdstTexture *p_stTexture, char cQuality);
                                                    EN: one-line image extended to a square: line 0 + column, without
                                                    reductions */
 
-/* Formats d'image (FIL_tdstPictureDesc_.ulUnknown10, codés en décimal)
- * EN: Image formats (FIL_tdstPictureDesc_.ulUnknown10, coded in decimal) */
+/* Formats d'image (FIL_tdstPictureDesc_.ulFormat, codés en décimal)
+ * EN: Image formats (FIL_tdstPictureDesc_.ulFormat, coded in decimal) */
 #define GLI_C_ulFormat888 888
 #define GLI_C_ulFormat8888 8888
 #define GLI_C_ulFormat1888 1888
@@ -96,14 +96,14 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
                 stPicture.ucBytesPerPixel = stHalf.ucBytesPerPixel;
                 stPicture.ulWidth = stHalf.ulWidth;
                 stPicture.ulHeight = stHalf.ulHeight;
-                stPicture.ulUnknown10 = stHalf.ulUnknown10;
+                stPicture.ulFormat = stHalf.ulFormat;
             }
         }
     }
     if (p_stTexture->lTextureCaps & GLI_C_ulTexCapsLookup2D) {
         p_stTexture->lRealHeight = p_stTexture->lRealWidth;
         p_stTexture->lHeight = p_stTexture->lWidth;
-        if (stPicture.ulUnknown10 == GLI_C_ulFormat888 || stPicture.ulUnknown10 == GLI_C_ulFormat8888) {
+        if (stPicture.ulFormat == GLI_C_ulFormat888 || stPicture.ulFormat == GLI_C_ulFormat8888) {
             /* texel (ligne j, colonne k) = gris de (ligne 0 [k] + ligne 0 [j] - ligne 0 [0]), borné à 255 (octet de
              * poids faible de chaque mot)
              * EN: texel (line j, column k) = gray of (line 0 [k] + line 0 [j] - line 0 [0]), clamped to 255 (low
@@ -124,8 +124,8 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
             }
         }
     }
-    p_stTexture->ulLoadedTextureFormat = stPicture.ulUnknown10;
-    switch (stPicture.ulUnknown10) {
+    p_stTexture->ulLoadedTextureFormat = stPicture.ulFormat;
+    switch (stPicture.ulFormat) {
     case GLI_C_ulFormat1888:
     case GLI_C_ulFormat1555:
         p_stTexture->lTextureCaps = (p_stTexture->lTextureCaps | GLI_C_ulTexCapsAlpha1Bit) & ~TEX_C_ulCapsChromakey;
@@ -138,7 +138,7 @@ ubiU32 GLI_ulLoadTextureTGA(GLI_tdstTexture *p_stTexture, char *szFileName, ubiS
     default:
         break;
     }
-    ulFormat = stPicture.ulUnknown10;
+    ulFormat = stPicture.ulFormat;
     FIL_fn_vFreePicture(&stPicture);
     return ulFormat;
 }
@@ -194,8 +194,8 @@ void GLI_vUpdateInfoForLMOnTransparentFaces(GLI_tdstTexture *p_stTexture)
 #define D3DFMT_DXT5 0x35545844u
 #define D3DPOOL_MANAGED 1
 #define GLI_C_ulFormat565 565
-#define GLI_C_lProgressSteps 10                 /* GLI_g_ulTextReadUnknown / 10 : pas de l'avancement (sans effet)
-                                                 * EN: GLI_g_ulTextReadUnknown / 10: progress step (no effect) */
+#define GLI_C_lProgressSteps 10                 /* GLI_g_ulTextReadNbTextures / 10 : pas de l'avancement (sans effet)
+                                                 * EN: GLI_g_ulTextReadNbTextures / 10: progress step (no effect) */
 #define GLI_C_lCopyBitmapFailed 5               /* code affiché avec « Copy bitmap failed »
                                                  * EN: code displayed with "Copy bitmap failed" */
 #define GLI_C_ucDX8BufferCreating 0x02          /* *p_ucBufferFlags : création de tampon en cours
@@ -344,7 +344,7 @@ static ubiU32 GLI_fn_ulTextureFromPicture(FIL_tdstPictureDesc_ *p_stPicture, ubi
     ubiU32 eFormat = 0, ulLevel, ulW, ulH, ulBytes = 0, ulBpp = p_stPicture->ucBytesPerPixel;
     char *p_cBits = (char *)p_stPicture->p_ucData;
 
-    GLI_fn_ulGetPixelFormatForPack(p_stPicture->ulUnknown10, &eFormat);
+    GLI_fn_ulGetPixelFormatForPack(p_stPicture->ulFormat, &eFormat);
     if (eFormat == 0 || IDirect3DDevice8_CreateTexture(GLI_DX8_g_p_stDevice, p_stPicture->ulWidth, p_stPicture->ulHeight,
                                                        ulLevels, 0, eFormat, D3DPOOL_MANAGED, p_p_stNew) < 0) {
         *p_szFailed = "format";
@@ -353,7 +353,7 @@ static ubiU32 GLI_fn_ulTextureFromPicture(FIL_tdstPictureDesc_ *p_stPicture, ubi
     ulW = p_stPicture->ulWidth;
     ulH = p_stPicture->ulHeight;
     for (ulLevel = 0; ulLevel < ulLevels; ulLevel++) {
-        if (!GLI_DX8_bCopyBitmapToSurface(p_cBits, *p_p_stNew, p_stPicture->ulUnknown10, ulLevel))
+        if (!GLI_DX8_bCopyBitmapToSurface(p_cBits, *p_p_stNew, p_stPicture->ulFormat, ulLevel))
             break;
         ulBytes += ulW * ulH * ulBpp;
         p_cBits += ulW * ulH * ulBpp;
@@ -541,7 +541,7 @@ void R3TEX_vReport(void);
 void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam,
                                         ubiU8 *p_ucBufferFlags)
 {
-    ubiS32 lNextStep = (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;
+    ubiS32 lNextStep = (ubiS32)GLI_g_ulTextReadNbTextures / GLI_C_lProgressSteps;
     ubiU32 eFormat = 0;
     ubiS32 i;
 
@@ -575,7 +575,7 @@ void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32
             p_stTexture->bIsAvailable = 1;
             GAM_fn_vLeaveTransitionCriticalSection();
             if (i >= lNextStep)
-                lNextStep += (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;
+                lNextStep += (ubiS32)GLI_g_ulTextReadNbTextures / GLI_C_lProgressSteps;
         }
         *p_ucBufferFlags &= (ubiU8)~GLI_C_ucDX8BufferCreating;
     }
@@ -590,7 +590,7 @@ void GLI_DRV_vDownLoadTexturesInChannel(ubiU8 ucChannel, ubiS32 lUnused1, ubiS32
  * has a 1-bit alpha (operator 3) */
 void GLI_DRV_vDownLoadTextures(ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam)
 {
-    ubiS32 lNextStep = (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;
+    ubiS32 lNextStep = (ubiS32)GLI_g_ulTextReadNbTextures / GLI_C_lProgressSteps;
     ubiU32 eFormat = 0;
     ubiS32 i;
     ubiU32 ulMat;
@@ -622,7 +622,7 @@ void GLI_DRV_vDownLoadTextures(ubiS32 lUnused1, ubiS32 lUnused2, ubiS32 lParam)
         GLI_M_vReplaceFromPack(p_stTexture);
         p_stTexture->bIsAvailable = 1;
         if (i >= lNextStep)
-            lNextStep += (ubiS32)GLI_g_ulTextReadUnknown / GLI_C_lProgressSteps;
+            lNextStep += (ubiS32)GLI_g_ulTextReadNbTextures / GLI_C_lProgressSteps;
     }
     GLI_M_vReplaceReport();
     for (ulMat = 0; ulMat < GLI_g_ulNbVisualMaterials; ulMat++) {

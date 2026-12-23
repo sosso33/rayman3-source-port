@@ -202,8 +202,8 @@ void CINE_CheckEndCineActor(CINE_tdstCineActor_ *p_stActor)
         bEnded = 1;
         p_stCur->bPlaying = 0;
         p_stList = GAM_g_stEngineStructure.p_stCineList;
-        if (p_stList->hUnknown60 == hSO)
-            p_stList->hUnknown60 = NULL;
+        if (p_stList->hCameraActor == hSO)
+            p_stList->hCameraActor = NULL;
         p_stCur = p_st3dData->h_CurrentCineActor;
         if (p_stCur->bKeepCustomBit16 == 0 && p_stCur->bResetCustomBit16 != 0)
             p_stStdGame->ulCustomBits &= ~CINE_C_ulCustomBit16;
@@ -327,7 +327,7 @@ void fn_vLaunchEngineCinematics(CINE_tdstCine_ *p_stCine)
 
     if (CINE_fn_bIsCinePlaying(p_stCine))
         return;
-    p_stCine->ulUnknown1c = 0;
+    p_stCine->ulLastEvent = 0;
     for (p_stActor = p_stCine->p_stFirstActor; p_stActor != NULL; p_stActor = p_stActor->p_stNext) {
         hSO = fn_h_StandardGameGetSuperObject(p_stActor->p_stEngineObject->h_StandardGame);
         h3dData = M_hEngineObject(hSO)->h_3dData;

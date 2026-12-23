@@ -88,10 +88,10 @@ void SaveMacVideoOptions(ubiU8 bSave)
     p_stPage = &M2D_g_a_stPages[M2D_g_lPageSpecial1];
     cMode = p_stPage->a_cValues[M2D_C_lVideoModeValue];
     bChanged = 1;
-    if (stOptions.ulUnknown14 == (ubiU32)(ubiS32)cMode &&
+    if (stOptions.ulVideoMode == (ubiU32)(ubiS32)cMode &&
         stOptions.ulBitDepth == (ubiU32)(ubiS32)p_stPage->a_cValues[M2D_C_lBitDepthValue])
         bChanged = 0;
-    stOptions.ulUnknown14 = (ubiU32)(ubiS32)cMode;
+    stOptions.ulVideoMode = (ubiU32)(ubiS32)cMode;
     stOptions.ulBitDepth = (ubiU32)(ubiS32)p_stPage->a_cValues[M2D_C_lBitDepthValue];
     M2D_g_bVideoOptionsChanged = (M2D_g_bVideoOptionsChanged | bChanged) != 0;
     if (bSave) {
@@ -101,10 +101,10 @@ void SaveMacVideoOptions(ubiU8 bSave)
                 continue;
             R3_GetResolution((ubiU32)(ubiS32)p_stPage->a_cValues[i], &stResInfo);
             bChanged = 1;
-            if (stOptions.ulWidth == stResInfo.ulUnknown08 && stOptions.ulHeight == stResInfo.ulUnknown04)
+            if (stOptions.ulWidth == stResInfo.ulWidth && stOptions.ulHeight == stResInfo.ulHeight)
                 bChanged = 0;
-            stOptions.ulWidth = stResInfo.ulUnknown08;
-            stOptions.ulHeight = stResInfo.ulUnknown04;
+            stOptions.ulWidth = stResInfo.ulWidth;
+            stOptions.ulHeight = stResInfo.ulHeight;
             M2D_g_bVideoOptionsChanged = (M2D_g_bVideoOptionsChanged | bChanged) != 0;
             break;
         }

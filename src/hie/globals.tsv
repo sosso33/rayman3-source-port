@@ -15,8 +15,8 @@ HIE_g_xCharacterRLIFactor	0x271c34	4	float : facteur du RLI des personnages (sup
 HIE_g_hMirrorGeometricObject	0x27093c	4	GEO_tdstGeometricObject * : objet géométrique d'un miroir trouvé (variable statique de HIE_fn_hFindAllMirrorsInHierarchy)
 HIE_g_xMirrorLODThreshold	0x270940	4	float : seuil de niveau de détail lu avec (variable statique)
 HIE_g_hCurrentFakeInstance	0x27095c	4	HIE_tdstSuperObject * : personnage en cours d'envoi comme fausse instance (NULL sinon)
-HIE_g_lFakeInstanceUnknown1	0x19adac	4	ubiS32 : remis à 0 au début de l'envoi des fausses instances (rôle inconnu)
-HIE_g_lFakeInstanceUnknown2	0x19adb0	4	ubiS32 : mis à -1 au début de l'envoi des fausses instances (rôle inconnu)
+HIE_g_lFakeInstanceMaterial	0x19adac	4	ubiS32 : matériau à texture animée figée, 0 : aucun (GLI_fn_vRestoreNodeContext)
+HIE_g_lFakeInstanceTexture	0x19adb0	4	ubiS32 : n° de son image, -1 : aucune
 HIE_g_ulFakeInstanceCondition	0x1f89e0	4	ubiU32 : condition lue par HIE_fn_SendListOfFakeInstanceToViewport (rôle inconnu)
 HIE_g_ulDetectType	0x4598	4	ubiU32 : type du super-objet testé (statique de HIE_cDetectObjectIntersectSegmentWithSuperObject, zone du TOC)
 HIE_g_hDetectCollideObject	0x459c	4	COL_tdstCollideObject * : objet de collision testé (statique, zone du TOC)

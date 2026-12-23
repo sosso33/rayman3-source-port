@@ -722,8 +722,8 @@ tdstNodeInterpret *fn_p_SetMechanicOption(HIE_tdstSuperObject *hSO, tdstNodeInte
                                                * EN: bits set by the "snapping" parameter (assumed) */
 #define AI_C_ulFlagHanging 0x182u
 
-extern MTH_tdxReal MEC_g_xMechanicParam327;
-extern MTH_tdxReal MEC_g_xMechanicParam328;
+extern MTH_tdxReal MEC_g_xBaseSubstepRate;
+extern MTH_tdxReal MEC_g_xGroundSubstepRate;
 void DNM_fn_vSetHangingLimit(DNM_stDynamics *p_stDyn, MTH_tdxReal xLimit);
 
 /* Identifiants : procédures 291 à 328 (écriture), fonctions 313 à 331 (lecture)
@@ -846,10 +846,10 @@ tdstNodeInterpret *fn_p_SetMechanicRealParameter(HIE_tdstSuperObject *hSO, tdstN
         DNM_fn_vSetHangingLimit(p_stDynamics, xValue);
         break;
     case AI_C_eProcMecGlobal327:
-        MEC_g_xMechanicParam327 = xValue;
+        MEC_g_xBaseSubstepRate = xValue;
         break;
     case AI_C_eProcMecGlobal328:
-        MEC_g_xMechanicParam328 = xValue;
+        MEC_g_xGroundSubstepRate = xValue;
         break;
     }
     return p_stNode;
@@ -1028,6 +1028,6 @@ tdstNodeInterpret *fn_p_ComputeJumpImpulsion(HIE_tdstSuperObject *hSO, tdstNodeI
 #endif
 #endif
 ubiS32 AI_g_bJumpExtraHeight;   /* données+0x1ef190 */
-MTH_tdxReal MEC_g_xMechanicParam327 = 0x1.0000000000000p+0f;   /* données+0x10e8c */
-MTH_tdxReal MEC_g_xMechanicParam328 = 0x1.0000000000000p+0f;   /* données+0x10e90 */
+MTH_tdxReal MEC_g_xBaseSubstepRate = 0x1.0000000000000p+0f;   /* données+0x10e8c */
+MTH_tdxReal MEC_g_xGroundSubstepRate = 0x1.0000000000000p+0f;   /* données+0x10e90 */
 #endif /* R3_NATIVE */

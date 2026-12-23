@@ -131,10 +131,10 @@ extern ubiS32 M2D_g_a_lSubMenuStack[];
 extern ubiS32 M2D_g_lNextPage;
 extern ubiS32 M2D_g_bPageFromRight;
 extern ubiS32 M2D_g_lPageAnimState;
-extern ubiS32 M2D_g_bStartFlag28c;
-extern ubiS32 M2D_g_bStartFlag288;
-extern ubiS32 M2D_g_bStartFlag284;
-extern ubiS32 M2D_g_bStartFlag280;
+extern ubiS32 M2D_g_bForbidNextEnvironment;
+extern ubiS32 M2D_g_bForbidPreviousEnvironment;
+extern ubiS32 M2D_g_bForbidBonusPage;
+extern ubiS32 M2D_g_bForbidInGamePage;
 extern ubiS32 M2D_g_bSpecialPageOpen;
 extern ubiS32 M2D_g_lPageNoSaveCheck;
 extern ubiS32 M2D_g_lPageSpecial1;
@@ -213,10 +213,10 @@ void fn_vGotoSubMenu(int iPage)
     M2D_g_lPageAnimState = 2;
     M2D_g_lSubMenuDepth = lDepth + 1;
     M2D_g_a_lSubMenuStack[lDepth + 1] = M2D_g_lCurrentPage;
-    M2D_g_bStartFlag28c = 1;
-    M2D_g_bStartFlag288 = 1;
-    M2D_g_bStartFlag284 = 1;
-    M2D_g_bStartFlag280 = 1;
+    M2D_g_bForbidNextEnvironment = 1;
+    M2D_g_bForbidPreviousEnvironment = 1;
+    M2D_g_bForbidBonusPage = 1;
+    M2D_g_bForbidInGamePage = 1;
     if (iPage == M2D_g_lPageSpecial1 || iPage == M2D_g_lPageSpecial2 || iPage == M2D_g_lPageSpecial3
         || (iPage == M2D_g_lPageCinematics && M2D_g_ucNbCineOpen == 0))
         M2D_g_bSpecialPageOpen = 1;
@@ -233,14 +233,14 @@ void fn_vGotoSubMenu(int iPage)
         for (lResolution = 0; lResolution < lNbResolutions; lResolution++) {
             if (!R3_GetResolution((ubiU32)lResolution, &stResInfo))
                 continue;
-            if (ulLastWidth == stResInfo.ulUnknown08 && ulLastHeight == stResInfo.ulUnknown04)
+            if (ulLastWidth == stResInfo.ulWidth && ulLastHeight == stResInfo.ulHeight)
                 continue;
             R3_GetLocalisedIndString(&stFormat, M2D_C_wMacTextTable, M2D_C_wMacTextResolution);
             szFormat = R3_CString_GetISO_8859_1(&stFormat);
-            sprintf(M2D_g_a_stPages[M2D_g_lPageNoSaveCheck].a_szEntries[ulNbLines], szFormat, stResInfo.ulUnknown08,
-                    stResInfo.ulUnknown04);
-            ulLastWidth = stResInfo.ulUnknown08;
-            ulLastHeight = stResInfo.ulUnknown04;
+            sprintf(M2D_g_a_stPages[M2D_g_lPageNoSaveCheck].a_szEntries[ulNbLines], szFormat, stResInfo.ulWidth,
+                    stResInfo.ulHeight);
+            ulLastWidth = stResInfo.ulWidth;
+            ulLastHeight = stResInfo.ulHeight;
             if (stOptions.ulWidth == ulLastWidth && stOptions.ulHeight == ulLastHeight)
                 M2D_g_ulCurrentGrad = ulNbLines;
             M2D_g_a_stPages[M2D_g_lPageNoSaveCheck].a_cValues[ulNbLines] = (signed char)lResolution;
@@ -409,7 +409,7 @@ void fn_vInitMenuPages(void)
     p_stGame = R3_GetMacGame();
     p_stGame->p_stVTable->p_fnLoadDisplayOptions(p_stGame, &stOptions);
     R3_GetLocalisedIndString(&stAntiAliasing, M2D_C_wMacTextTable, M2D_C_wMacTextAntiAliasing);
-    M2D_g_a_stPages[M2D_g_lPageSpecial1].a_cValues[0] = (signed char)stOptions.ulUnknown14;
+    M2D_g_a_stPages[M2D_g_lPageSpecial1].a_cValues[0] = (signed char)stOptions.ulVideoMode;
     strcpy(M2D_g_a_stPages[M2D_g_lPageSpecial1].a_szEntries[0], R3_CString_GetISO_8859_1(&stAntiAliasing));
     R3_GetLocalisedIndString(&stBitDepth, M2D_C_wMacTextTable, M2D_C_wMacTextBitDepth);
     M2D_g_a_stPages[M2D_g_lPageSpecial1].a_cValues[1] = (signed char)stOptions.ulBitDepth;
@@ -536,12 +536,12 @@ void fn_vDrawGlobalInfo(void)
                                      FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[M2D_C_lTextHelpSelect]),
                                      830.0f, 737.0f, M2D_C_xNoSize, M2D_C_ulColorHelp);
     if (M2D_g_lMenuContext != 1) {
-        if (M2D_g_bStartFlag284 == 0)
+        if (M2D_g_bForbidBonusPage == 0)
             TXT_vAfficheSimpleWithShadow(
                 TXT_g_p_stCurrentViewport,
                 FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[M2D_C_lTextHelpStart284]), 830.0f, 818.0f,
                 M2D_C_xNoSize, M2D_C_ulColorHelp);
-        if (M2D_g_bStartFlag280 == 0)
+        if (M2D_g_bForbidInGamePage == 0)
             TXT_vAfficheSimpleWithShadow(
                 TXT_g_p_stCurrentViewport,
                 FON_fn_szGetTextPointerForHandle(M2D_g_a_lTextHandles[M2D_C_lTextHelpStart280]), 830.0f, 899.0f,

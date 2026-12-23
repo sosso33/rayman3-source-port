@@ -109,7 +109,7 @@ typedef struct SAV2_tdstFixedData {
     ubiU32 ulTotalScore;                      /* +0xb4 [RevisitGlobalScore] */
     ubiS32 lCurrentEnvNumber;                 /* +0xb8 [RevisitEnvironment] (aussi environnement courant)
                                                * EN: +0xb8 [RevisitEnvironment] (also current environment) */
-    ubiU32 ulRevisitOriginEnvironment;        /* +0xbc [RevisitOriginEnvironment] M2D_g_ulUnknown2572a0 */
+    ubiU32 ulRevisitOriginEnvironment;        /* +0xbc [RevisitOriginEnvironment] M2D_g_ulRevisitOriginEnvironment */
     union {
         char szLevelName[20];                 /* +0xc0 [szLevelName] niveau chargé à la reprise (GAM_g_szSaveLevelName)
                                                * EN: +0xc0 [szLevelName] level loaded on resume

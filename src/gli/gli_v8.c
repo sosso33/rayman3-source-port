@@ -1202,9 +1202,9 @@ static void GLI_fn_vSetStage0Coordinates(void)
 }
 
 /* Passe de la carte d'éclairage : couleur de la carte × image (mélange DESTCOLOR, SRCCOLOR), coordonnées du jeu de
- * l'élément, matrice identité, sans répétition. Marque la carte comme envoyée (BIG->ulUnknown5a590).
+ * l'élément, matrice identité, sans répétition. Marque la carte comme envoyée (BIG->bLightMapSent).
  * EN: Lightmap pass: lightmap color × image (DESTCOLOR, SRCCOLOR blending), coordinates of the element's
- * set, identity matrix, without repeat. Marks the map as sent (BIG->ulUnknown5a590). */
+ * set, identity matrix, without repeat. Marks the map as sent (BIG->bLightMapSent). */
 static void GLI_fn_vPrepareLightMapPass(GLI_tdstMultiTextureMaterial *p_stMM,
                                         GLI_DX8_tdstSpecialValueForIndexedTrianglesElement *p_stSpecial)
 {
@@ -1232,7 +1232,7 @@ static void GLI_fn_vPrepareLightMapPass(GLI_tdstMultiTextureMaterial *p_stMM,
         p_stStage->xTexCoordIndex = (float)p_stSpecial->ulLightMapUVSet;
     }
     GLI_fn_vSetLightMapMatrix(0);
-    GLI_BIG_GLOBALS->ulUnknown5a590 = 1;
+    GLI_BIG_GLOBALS->bLightMapSent = 1;
 }
 
 /* 0xef020 : prépare la passe suivante d'un matériau multitexture. Si un étage suit, GLI_g_p_stCurrentMultiMaterial
@@ -1282,13 +1282,13 @@ ACP_tdxBool GLI_DX8_bPrepareNextRenderState(ubiU32 *p_ulIndex,
         return 1;
     }
     /* plus d'étage : carte d'éclairage | EN: no more stages: lightmap */
-    if (GLI_BIG_GLOBALS->d_xRLILightMapU != NULL && GLI_BIG_GLOBALS->ulUnknown5a590 == 0 && p_stMM->pst_Texture != NULL
+    if (GLI_BIG_GLOBALS->d_xRLILightMapU != NULL && GLI_BIG_GLOBALS->bLightMapSent == 0 && p_stMM->pst_Texture != NULL
         && GLI_BIG_GLOBALS->p_stLightMap != NULL && p_stSpecial->ulLightMapUVSet != GLI_C_ulNoLightMapUVSet
         && ulMode != GLI_C_ulPrepareModeNoLightMap) {
         GLI_fn_vPrepareLightMapPass(p_stMM, p_stSpecial);
         return 1;
     }
-    if (GLI_GetSendingACharacter() != 0 && GLI_BIG_GLOBALS->ulUnknown5a590 == 0
+    if (GLI_GetSendingACharacter() != 0 && GLI_BIG_GLOBALS->bLightMapSent == 0
         && ulMode != GLI_C_ulPrepareModeCharacter)
         return 0;
     GLI_fn_vSetStage0Ops(D3DTOP_MODULATE_V8, D3DTOP_MODULATE_V8);
@@ -1494,7 +1494,7 @@ void GLI_vDoTransparentTextureSelection(void)
 
     GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
     GLI_fn_vDisableStage1();
-    GLI_BIG_GLOBALS->ulUnknown5a590 = 0;
+    GLI_BIG_GLOBALS->bLightMapSent = 0;
     GLI_DX8_vUseCurrentLightSet();
     GLI_fn_vSetCullNone();
     p_stMM = GLI_g_p_stCurrentMultiMaterial;
@@ -1711,7 +1711,7 @@ void GLI_DRV_vDoOpaqueTextureSelection(void)
     else
         GLI_fn_vSetRS(D3DRS_NORMALIZENORMALS, &GLI_DX8_g_stRenderStates.ulNormalizeNormals, 1);
     GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
-    GLI_BIG_GLOBALS->ulUnknown5a590 = 0;
+    GLI_BIG_GLOBALS->bLightMapSent = 0;
     p_stTexture = GLI_g_p_stCurrentMultiMaterial->pst_Texture;
     if (p_stTexture != NULL && p_stTexture->bIsAvailable != 0)
         bTextured = 1;
@@ -1801,13 +1801,13 @@ static void GLI_fn_vRestoreNodeContext(GLI_tdstZNode *p_stNode)
 {
     GLI_g_p_stCurrentIPO = p_stNode->p_stIPO;
     GLI_g_p_stRLIForNextObject = (ISI_tdstColor_GLI *)p_stNode->p_stRLI;
-    if (p_stNode->lFakeInstance1 != 0) {
+    if (p_stNode->lFakeInstanceMaterial != 0) {
         /* les deux mots des fausses instances : matériau à texture animée (rangé en entier) et n° de texture
          * EN: the two words of the fake instances: material with animated texture (stored as integer) and texture
          * number */
-        GLI_vSetCurrentAnimatedTextureNumber((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstance1,
-                                             p_stNode->lFakeInstance2);
-        GLI_vLockAnimatedTexture((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstance1);
+        GLI_vSetCurrentAnimatedTextureNumber((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstanceMaterial,
+                                             p_stNode->lFakeInstanceTexture);
+        GLI_vLockAnimatedTexture((GLI_tdstMaterial *)(uintptr_t)(ubiU32)p_stNode->lFakeInstanceMaterial);
     }
 }
 

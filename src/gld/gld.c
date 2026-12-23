@@ -473,8 +473,8 @@ ACP_tdxBool GLD_bCreateViewport(ubiS16 hDev, GLD_tdstViewportAttributes *p_stVpt
     memset(p_stViewport, 0, GLD_C_ulViewportAllocSize);
     R3_MemMove(p_stViewport, p_stVpt, sizeof(GLD_tdstViewportAttributes));
     fn_vUpdateViewportSizesInPixels(p_stDevice, p_stViewport);
-    p_stViewport->ulUnknown00 = p_stViewport->ulHeight;
-    p_stViewport->ulUnknown04 = p_stViewport->ulWidth;
+    p_stViewport->ulInitialHeight = p_stViewport->ulHeight;
+    p_stViewport->ulInitialWidth = p_stViewport->ulWidth;
     p_stViewport->p_vSpecificToXD = NULL;
     p_stViewport->p_cVirtualScreen = NULL;
     p_stViewport->lPitch = -1;
@@ -520,10 +520,10 @@ ACP_tdxBool GLD_bCreateDevice(GLD_tdstDeviceAttributes *p_stAttributes, ubiS16 *
     GLD_tdstDevice *p_stDevice;
     ubiS16 i;
 
-    if (p_stAttributes->ulUnknown2c == 0)
-        p_stAttributes->ulUnknown2c = p_stAttributes->ulUnknown28;
-    if (p_stAttributes->ulUnknown28 == 0)
-        p_stAttributes->ulUnknown28 = p_stAttributes->ulUnknown2c;
+    if (p_stAttributes->hWindow2 == 0)
+        p_stAttributes->hWindow2 = p_stAttributes->hWindow1;
+    if (p_stAttributes->hWindow1 == 0)
+        p_stAttributes->hWindow1 = p_stAttributes->hWindow2;
     if (GLD_g_bFirstCreate != 0) {
         Erm_fn_vSetCallBackForExit(GLD_vCloseErr);
         if (GLD_g_ucErmModuleId == 255)

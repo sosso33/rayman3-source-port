@@ -194,7 +194,7 @@ ubiU8 GLI_DX8_bCreateVertexBuffersForRealTimeComputedEIT(GEO_tdstGeometricObject
     p_stData->ulVertexStride = ulNbWords * 4;
     p_stData->ulVertexFormat = ulFormat;
     p_stData->ulFirstVertex = 0;
-    p_stData->ulUnknown38 = 0;
+    p_stData->ulFirstSharedVertex = 0;
     p_stData->p_vSharedData = NULL;
     p_stData->ulUnknown3c = 0;
     for (i = 0; i < GLI_C_lNbExtraBuffers; i++)
@@ -513,14 +513,14 @@ ACP_tdxBool GLI_DX8_bCreateVertexBufferForIndexedTriangleElement(GEO_tdstGeometr
         IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
         return GLI_fn_bEndCreation(0);
     }
-    p_stData->ulUnknown00 = 2;
+    p_stData->ulMaterialLastModified = 2;
     p_stData->p_stVertexBuffer = p_stVertexBuffer;
     p_stData->p_stIndexBuffer = p_stIndexBuffer;
     p_stData->ulVertexStride = ulNbWords * 4;
     p_stData->ulVertexFormat = ulFormat;
     p_stData->ulUnknown3c = 0;
     p_stData->ulFirstVertex = 0;
-    p_stData->ulUnknown38 = 0;
+    p_stData->ulFirstSharedVertex = 0;
     p_stData->p_vSharedData = NULL;
     for (i = 0; i < GLI_C_lNbExtraBuffers; i++)
         p_stData->a5_p_stExtraBuffers[i] = NULL;
@@ -604,9 +604,9 @@ extern ubiS32 GLI_g_bGeometricArrayColorStreams;
 extern ubiS32 GLI_g_lGeometricArrayNbStages;
 extern ubiS32 GLI_g_lGeometricArrayNbUVSets;
 extern ubiS32 GLI_g_a2_lGeometricArrayNbVertices[GLI_C_lNbGeometricArrays];
-extern ubiS32 GLI_g_lGeometricArrayUnknownEC;
-extern ubiS32 GLI_g_lGeometricArrayUnknownF0;
-extern ubiS32 GLI_g_lGeometricArrayUnknownF4;
+extern ubiS32 GLI_g_lGeometricArrayNbVertices;
+extern ubiS32 GLI_g_lGeometricArrayNbColors;
+extern ubiS32 GLI_g_lGeometricArrayNbWords;
 extern ubiS32 GLI_g_lGeometricArrayVertexSize;
 extern IDirect3DVertexBuffer8 *GLI_g_a5x2_p_stGeometricArrayColorVB[GLI_C_lMaxColorStreams][GLI_C_lNbGeometricArrays];
 extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[GLI_C_lNbGeometricArrays];
@@ -934,10 +934,10 @@ void GLI_fn_vPrepareInitArrayOfGeometrics(GEO_tdstGeometricObject **d_p_stObject
         if (!GLI_fn_bCreateGeometricArray(k, lSize, ulUsage, ulFVF, ulColorUsage, (ubiU32)lColorSize, lArray))
             return;
     }
-    GLI_g_lGeometricArrayUnknownF4 = 0;
-    GLI_g_lGeometricArrayUnknownEC = 0;
+    GLI_g_lGeometricArrayNbWords = 0;
+    GLI_g_lGeometricArrayNbVertices = 0;
     GLI_g_cCurrentGeometricArray = 0;
-    GLI_g_lGeometricArrayUnknownF0 = 0;
+    GLI_g_lGeometricArrayNbColors = 0;
     GLI_g_ulGeometricArrayFVF = ulFVF;
     if (GLI_g_bGeometricArrayColorStreams != 0)
         GLI_fn_vCreateGeometricArrayShader(a_ulTokens, lNbTokens);
@@ -1079,7 +1079,7 @@ void GLI_DX8_vApplyChangesToVerticesOfObject(GEO_tdstGeometricObject *p_stObj, u
             ucNbWords -= 3;
         /* copie en mémoire du tampon commun, à partir du premier sommet de l'élément
          * EN: in-memory copy of the common buffer, from the element's first vertex */
-        p_ucVertex = (ubiU8 *)p_stData->p_vSharedData + ucNbWords * p_stData->ulUnknown38 * 4;
+        p_ucVertex = (ubiU8 *)p_stData->p_vSharedData + ucNbWords * p_stData->ulFirstSharedVertex * 4;
         xNb = (ubiS16)p_stData->ulNbVertices;
         ulVertexSize = ((ubiU32)ucNbWords << 2) & 0x3FCu;
         ulIndexStep = (ubiU32)(p_stElement->xNbUVSets + 1);
@@ -2263,7 +2263,7 @@ ubiU8 GLI_DX8_bDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricO
         IDirect3DIndexBuffer8_Release(p_stIndexBuffer);
         return 0;
     }
-    p_stData->ulUnknown00 = p_stSrcData->ulUnknown00;
+    p_stData->ulMaterialLastModified = p_stSrcData->ulMaterialLastModified;
     p_stData->p_stVertexBuffer = p_stVertexBuffer;
     p_stData->p_vSharedData = p_stSrcData->p_vSharedData;
     p_stData->p_stIndexBuffer = p_stIndexBuffer;
@@ -2271,7 +2271,7 @@ ubiU8 GLI_DX8_bDuplicateVertexBufferForIndexedTriangleElement(GEO_tdstGeometricO
     p_stData->ulVertexFormat = p_stSrcData->ulVertexFormat;
     p_stData->ulUnknown3c = p_stSrcData->ulUnknown3c;
     p_stData->ulFirstVertex = *p_ulOffset;
-    p_stData->ulUnknown38 = p_stSrcData->ulFirstVertex;
+    p_stData->ulFirstSharedVertex = p_stSrcData->ulFirstVertex;
     p_stData->ulNbVertices = p_stSrcData->ulNbVertices;
     p_stData->ulLightMapUVSet = p_stSrcData->ulLightMapUVSet;
     p_stData->a5_p_stExtraBuffers[0] = NULL;
@@ -2418,7 +2418,7 @@ void GLI_DRV_vDoMultiTextureSelection1(ubiU32 ulMode)
     ubiU8 bTextured = 0;
 
     GLI_g_p_stCurrentMultiMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial;
-    GLI_BIG_GLOBALS->ulUnknown5a590 = 0;
+    GLI_BIG_GLOBALS->bLightMapSent = 0;
     p_stTexture = GLI_g_p_stCurrentMultiMaterial->pst_Texture;
     if (p_stTexture != NULL && p_stTexture->bIsAvailable != 0)
         bTextured = 1;

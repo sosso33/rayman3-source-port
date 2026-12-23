@@ -60,7 +60,7 @@ extern GLD_tdstViewportAttributes *TXT_g_p_stCurrentViewport;
 typedef struct AGO3_tdstTransition {
     AGO3_tdstObject stPart;                   /* base (0x30 octets en natif : champs suivants par leur nom)
                                                * EN: base (0x30 bytes on native: following fields by name) */
-    MTH_tdxReal xUnknown20;                   /* +0x20 */
+    MTH_tdxReal xFadeLength;                  /* +0x20 */
     MTH_tdxReal xMessageDelay;                /* +0x24 le message n'apparaît qu'une fois xElapsed atteint (supposé)
                                                * EN: +0x24 the message appears only once xElapsed is reached
                                                * (assumed) */

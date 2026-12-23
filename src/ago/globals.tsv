@@ -13,22 +13,22 @@ AGO_g_a2_xIconUV1	0x28cc8	12	float[3] : (U1, V1) de la prochaine icône (le 3e r
 AGO_g_ucCurrentViewportId	0x1f0965	1	ubiU8 : fenêtre de rendu en cours d'affichage (comparée à ucViewport ; globale d'un autre module, supposé GAM)
 AGO_g_bDisplaying2D	0x28c9c	4	ubiU32 : 1 pendant AGO_vDisplayGAUGES (supposé)
 AGO_g_xFrameParam	0x28c88	4	float : réel passé à TXT_vAffiche et lu par de nombreux AGO2 (supposé : durée de trame)
-AGO_g_ucUnknown28c7c	0x28c7c	1	ubiU8 : remis à 0 par AGO_vInit (lu par AGO_vProcessAllParts)
-AGO_g_xUnknown28c80	0x28c80	4	float : remis à 0 par AGO_vInit (AGO_vAddParticle…)
-AGO_g_xUnknown28c8c	0x28c8c	4	float : remis à 0 par AGO_vInit (AGO_vProcessAllParts)
-AGO_g_ucUnknown28c94	0x28c94	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticle…)
-AGO_g_ucUnknown28ca0	0x28ca0	1	ubiU8 : remis à 0 par AGO_vInit (AGO_vAddParticleContd, AGO_vProcessAllParts)
+AGO_g_bMainCharPositionKnown	0x28c7c	1	ubiU8 : 1 dès la première trame d'AGO_vProcessAllParts (position précédente valable)
+AGO_g_xType7NextTime	0x28c80	4	float : heure de la prochaine particule des types 7 et 4604 (toutes les 0,2 s)
+AGO_g_xLastFrameTime	0x28c8c	4	float : heure de la trame précédente (AGO_vProcessAllParts)
+AGO_g_bReducedParticles	0x28c94	1	ubiU8 : fixé par le type 167 (xSize > 0,01) : pas d éclats, particules plus petites
+AGO_g_bLockSpecialCharactersMode	0x28ca0	1	ubiU8 : 1 après un segment de type 163 : AGO_vProcessAllParts ne change plus AGO_g_bSpecialCharactersMode
 AGO_g_ulUnknown28ca4	0x28ca4	4	ubiU32 : remis à 0 par AGO_vInit
 AGO_g_p_vUnknown28ca8	0x28ca8	4	void * : matériau rangé par AGO_vAddParticleContd (type 3300) ; remis à 0 par AGO_vInit
 AGO_g_p_vType7Material	0x28cb0	4	void * : matériau du dernier type 7 d AGO_vAddParticle ; remis à 0 par AGO_vInit (AGO_vProcessPart)
 AGO_g_p_vUnknown429e8	0x429e8	4	void * : matériau rangé par AGO_vAddParticleContd (type 2900 avec xSize = 1, sinon NULL) ; remis à 0 par AGO_vInit
 AGO_g_ulNbFootSteps	0x20010	4	ubiU32 : nombre de traces de pas (supposé ; AGO_vCreateFootStep, éléments de 56 octets en 0x20018)
 AGO_g_p_vLightSpriteMaterial	0x215f8	4	void* : matériau des sprites des lumières (AGO_vReDisplayAllParts) ; remis à 0 par AGO_vInit (AGO_vAddParticleContd, LUM_TestPosition… ; supposé)
-AGO_g_xUnknown215fc	0x215fc	4	float : 4 après AGO_vInit
-AGO_g_ulUnknown21600	0x21600	4	ubiU32 : nombre d'éléments de 16 octets en 0x216a0 (supposé, AGO_vReDisplayAllParts) ; remis à 0
-AGO_g_ulUnknown21604	0x21604	4	ubiU32 : remis à 0 par AGO_vInit
+AGO_g_xLightOffSqrDistance	0x215fc	4	float : distance (au carré) d extinction d une lumière (LUM_TestPosition) ; 4 après AGO_vInit
+AGO_g_ulNbLights	0x21600	4	ubiU32 : nombre de lumières (LUM_g_a_stLightPositions)
+AGO_g_ulNbActiveLights	0x21604	4	ubiU32 : nombre de lumières actives
 AGO_g_bKeepBitmapSurfaces	0x43e8	1	ubiU8 : si non nul, AGO_vInit ne libère pas les surfaces des images (il remet seulement les pointeurs à NULL), puis le remet à 0 (zone du TOC ; rôle supposé)
-AGO_g_bUnknownae38	0xae38	4	ubiU32 : mis à 1 par AGO_vInit (zone du TOC, adressée par addi r2)
+AGO_g_bResetRates	0xae38	4	ubiU32 : 1 : les cadences repartent de l heure courante ; 0 après l affichage (zone du TOC, adressée par addi r2)
 AGO2_g_ulNbParts	0x42a10	4	ubiU32 : nombre de particules AGO2
 AGO2_g_a_stParts	0x42fc0	64520	AGO2_tdstPart[] : particules AGO2 (≈ 310 d'après l'écart de 0xfc08 avec la table des blocs)
 AGO2_g_p_stCurrentViewport	0x42a0c	4	GLD_tdstViewportAttributes* : fenêtre de rendu des affichages AGO2 en cours
@@ -57,8 +57,8 @@ AGO_g_lIconTextureState	0x19a5f8	4	ubiS32 : résultat de GLI_xRefreshAnimatedTex
 AGO_g_a_stTriangles	0x22008	16000	AGO_tdstTriangle[200] : triangles du monde
 AGO_g_ulTriangleTimeStamp	0x22000	4	ubiU32 : date courante des triangles (incrémentée à chaque affichage)
 AGO_g_xType21Phase	0x4418	4	float : décalage (0..1) des particules de CreateType21AGO le long du segment, avance de 6,12 par seconde (zone du TOC ; supposé)
-AGO_g_xUnknown28cb4	0x28cb4	4	float : mis à 0 par CreateType18AGO sans UV personnalisées, recopié dans deux paramètres de ses particules
-AGO_g_ulUnknown28cdc	0x28cdc	4	ubiU32 : non nul : CreateType35AGO garde un vecteur de norme < 1 sans le normer (supposé)
+AGO_g_xCustomIconParam	0x28cb4	4	float : paramètre libre donné avec les UV d icône imposées ; son sens dépend de l effet
+AGO_g_bOddFrame	0x28cdc	4	ubiU32 : bascule à chaque trame (AGO_vProcessAllParts)
 AGO_g_p_vCustomIconMaterial	0x28cac	4	void * : matériau rangé par AGO_vAddParticle (type 50) avec les UV d icône, passé à AGO3_vAddPart ; recopié dans les particules de CreateType1202AGO et 1204 (+0x4c)
 AGO_g_ulTimerCurrent	0x429f0	4	ubiU32 : heure du moteur au dernier calcul de GLI_g_xCurrentTime par les créateurs AGO (supposé)
 AGO_g_ulTimerPrevious	0x429ec	4	ubiU32 : heure précédente (supposé)
@@ -75,7 +75,7 @@ AGO_g_stMainCharPrevPosition	0x28c64	12	MTH3D_tdstVector : position à la trame 
 AGO_g_stMainCharPosition2	0x28c58	12	MTH3D_tdstVector : copie de la position courante (rôle inconnu)
 AGO_g_bSpecialCharactersMode	0x441c	4	ubiS32 : mode « seulement les persos spéciaux » vu à la dernière trame : son changement vide les particules (zone du TOC ; supposé)
 AGO_g_bAGO2TypesRegistered	0x25ea8	4	ubiU32 : 1 après le premier appel d AGO_vAddParticle (AGO2_vFirstInitAndRegisterAGO2Types appelée)
-AGO_g_xUnknown28cd4	0x28cd4	4	float : remis à 0 à chaque AGO_vAddParticle (rôle inconnu)
+AGO_g_xStartFrameOffset	0x28cd4	4	float : ajouté à l image de départ (ulStartFrame) des particules créées ; 0 à chaque AGO_vAddParticle
 AGO_g_xNextType10Time	0x4404	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 10 (zone du TOC)
 AGO_g_xNextType26Time	0x4400	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 26 (zone du TOC)
 AGO_g_xNextType27Time	0x43fc	4	float : heure (s) avant laquelle AGO_vAddParticle ne crée pas de type 27 (zone du TOC)
@@ -93,7 +93,7 @@ AGO3_g_a4_xScoreIconSize	0x169438	16	float[4] : largeur, hauteur de l étiquette
 AGO3_g_a2_a5_stScoreDigitPos	0x169448	80	{float, float}[2][5] : position de chaque chiffre
 AGO3_g_xScoreRollOffset	0x16949c	4	float : décalage V du chiffre déroulant entre 9 et 0
 AGO3_g_a2_a5_ulScoreDigits	0x1694a8	40	ubiU32[2][5] : valeur de chaque chiffre fixe
-AGO_g_stUnknownae2c	0xae2c	12	MTH3D_tdstVector : dérive des spirales de type 22, × xParam58 × durée de trame (AGO_vDisplayPart ; zone du TOC, adressée par addi r2 ; supposé : vent)
+AGO_g_stWind	0xae2c	12	MTH3D_tdstVector : dérive des spirales de type 22, × xParam58 × durée de trame (AGO_vDisplayPart ; zone du TOC, adressée par addi r2 ; supposé : vent)
 AGO_g_p_vUnknown25eac	0x25eac	4	void * : matériau rangé par AGO_vAddParticleContd (type 3000)
 AGO_g_hUnknown25eb0	0x25eb0	4	HIE_tdstSuperObject * : copie de AGO_g_hParticleOwner rangée avec AGO_g_p_vUnknown25eac (type 3000)
 AGO_g_stFogDirection	0x25e88	16	AGO_V4D : vecteur de la particule AGO2 de type 3 (AGO_vAddParticleContd, type 3003, qui pose GLI_g_bRandomFog ; supposé : brouillard)
@@ -108,9 +108,9 @@ AGO3_g_ulWaveEnvelopedFistHandle	0x16957c	4	ubiU32 : poignée de l AGO3_WaveEnve
 AGO3_g_ulUnknown169580	0x169580	4	ubiU32 : mis à 0 par AGO3_vAddPart (type 6)
 AGO3_g_ulLinkChainComputingHandle	0x169340	4	ubiU32 : poignée de l AGO3_LinkChainComputing unique (type 999)
 AGO3_g_xScoreSizeReference	0x169400	4	float : à 0, la création d un compteur à chiffres appelle SetSizes(16,25) (supposé : taille des chiffres)
-AGO3_g_xScoreUnknown1693f8	0x1693f8	4	float : 1 à la création d un compteur à chiffres
-AGO3_g_xScoreUnknown1693fc	0x1693fc	4	float : 0 à la création d un compteur à chiffres
-AGO3_g_ulScoreUnknown1694a0	0x1694a0	4	ubiU32 : 0 à la création d un compteur à chiffres
+AGO3_g_xScoreRow1InvDuration	0x1693f8	4	float : 1 / AGO3_g_xScoreRow1Duration ; 1 à la création
+AGO3_g_xScoreRow1Duration	0x1693fc	4	float : durée d apparition et de disparition de la rangée 1 du compteur (-1 : immédiat) ; 0 à la création
+AGO3_g_bScoreFrozen	0x1694a0	4	ubiU32 : non nul : le compteur n avance plus ; 0 à la création
 AGO3_g_szTransitionDots	0xb000	4	char[4] : « ... » (sa longueur est rangée dans l AGO3_Transition ; zone du TOC)
 AGO3_g_stVtblLinkChainComputing	0xb028	48	AGO3_tdstVTable : table des méthodes virtuelles d AGO3_LinkChainComputing (zone du TOC)
 AGO3_g_stVtblTransition	0xb058	48	AGO3_tdstVTable : AGO3_Transition
@@ -139,17 +139,17 @@ AGO3_g_stVtblGrowingUVAnimatedFireBallMoving	0xb528	48	AGO3_tdstVTable : AGO3_Gr
 AGO3_g_stVtblSimpleSparks	0xb558	24	AGO3_tdstVTable : AGO3_SimpleSparks
 AGO3_g_stVtblPart	0xb570	24	AGO3_tdstVTable : AGO3_Part (base, posée d abord par chaque constructeur)
 AGO3_g_bScoreRow1Visible	0xafcc	4	ubiU32 : rangée 1 du compteur à chiffres montrée (Init du compteur, paramètre 0 / 2 ; fait suite à AGO3_g_bDigitalScoreVisible, indexée avec elle par ulScoreIndex)
-AGO3_g_a4_xScoreUnknownafd0	0xafd0	16	float[4] : [1..3] pris dans AGO_g_a2_xIconUV1 par l Init du compteur quand les UV d icône sont imposées
-AGO3_g_a2_xScoreUnknownafe0	0xafe0	8	float[2] : pris dans AGO_g_a2_xIconUV2 par l Init du compteur quand les UV d icône sont imposées
+AGO3_g_a4_xScoreModeAmplitude	0xafd0	16	float[4] : amplitude verticale de chaque mode de défilement ; [1..3] pris dans AGO_g_a2_xIconUV1 si les UV d icône sont imposées
+AGO3_g_a2_xScoreModeThreshold	0xafe0	8	float[2] : durées de défilement au-delà desquelles on passe aux modes 2 et 3 ; pris dans AGO_g_a2_xIconUV2 si les UV d icône sont imposées
 AGO3_g_a2_xScoreRollRatio	0x169388	8	float[2] : AGO3_g_a2_xScoreRollTotal / AGO3_g_a2_xScoreRollSpeed de chaque rangée (supposé)
 AGO3_g_a2_xScoreRollTotal	0x169390	8	float[2] : somme des valeurs ajoutées à chaque rangée (supposé)
 AGO3_g_a2_xScoreRollSpeed	0x169398	8	float[2] : copie de AGO3_g_a2_xScoreRowRolling, plafonnée à 1 (supposé)
-AGO3_g_a2_a5_xScoreUnknown1693d0	0x1693d0	40	float[2][5] : remis à 0 avec les chiffres ; [rangée][0] reçoit la valeur ajoutée
+AGO3_g_a2_a5_xScoreRemainingDigits	0x1693d0	40	float[2][5] : reste à faire défiler par chiffre ; [rangée][0] reçoit la valeur ajoutée
 AGO3_g_ulScoreRow1State	0x169404	4	ubiU32 : état de la rangée 1 (0 cachée, 1 en apparition, 2 montrée, 3 en disparition ; supposé)
 AGO3_g_xScoreRow1Timer	0x169408	4	float : durée restante de l apparition ou disparition de la rangée 1 (supposé)
 AGO3_g_xScoreScale	0x169498	4	float : échelle des tailles du compteur (SetSizes : taille / largeur de l étiquette)
 AGO3_g_stChainLastPoint	0x1694fc	12	MTH3D_tdstVector : dernier point reçu par AGO3_Chain::Init
-AGO3_g_a2_stTurningFistOrigin	0x169510	32	AGO3_tdstCVector[2] : point (et xUnknown10) reçu au premier Init de l AGO3_TurningFistSmoke, imposé aux suivants, par côté
+AGO3_g_a2_stTurningFistOrigin	0x169510	32	AGO3_tdstCVector[2] : point (et xPositionW) reçu au premier Init de l AGO3_TurningFistSmoke, imposé aux suivants, par côté
 AGO3_g_a2_stTurningFistDir	0x169540	32	AGO3_tdstCVector[2] : direction reçue au premier Init (X, Y, Z), imposée aux suivants, par côté
 AGO3_g_a2_ulTurningFistStarted	0x169570	8	ubiU32[2] : 1 après le premier Init de chaque côté
 AGO3_g_stVtblCustomRipple	0xb0b8	48	AGO3_tdstVTable : AGO3_CustomRipple
@@ -158,7 +158,7 @@ AGO3_g_stVtblHurricaneUpper	0xb268	48	AGO3_tdstVTable : AGO3_HurricaneUpper
 AGO3_g_p_xCosTable	0xafb8	4	float * : AGO2_g_a_xCosTable (relu par AGO3_LightExplosion::Init ; zone du TOC)
 AGO3_g_xScoreIconPhase	0x169358	4	float : phase du tremblement du fond du compteur (mode 3 de la rangée 1 ; Process du compteur)
 AGO3_g_xScoreIconTimer	0x169370	4	float : temps depuis le dernier changement d icône de la rangée 1 (alternance toutes les 0,1 s en mode 3)
-AGO3_g_xScoreRollTime	0x169380	4	float : durée du défilement en cours des chiffres (seuils AGO3_g_a2_xScoreUnknownafe0 : modes 2 et 3)
+AGO3_g_xScoreRollTime	0x169380	4	float : durée du défilement en cours des chiffres (seuils AGO3_g_a2_xScoreModeThreshold : modes 2 et 3)
 AGO3_g_ulSnowEffectHandle	0x169348	4	ubiU32 : remis à 0 par DesInit d AGO3_Snowboard_SnowEffect, jamais posé ni lu ailleurs (reste d un objet unique)
 AGO3_g_xFireBallRiseSpeed	0xafc0	4	float : 0,15 ; montée de la boule de feu mobile, multipliée par son âge (Process__36AGO3_GrowingUVAnimatedFireBallMovingFv ; zone du TOC)
 AGO3_g_xSnowAirAlpha	0x4434	4	float : alpha des nouvelles particules de neige en l'air (128 au décollage, × 0,95 par trame ; GeneratePartsOnAir__25AGO3_Snowboard_SnowEffectFv ; zone du TOC)

@@ -47,7 +47,7 @@ int32_t WritePrivateProfileStringA(const char *, const char *, const char *, con
 /* ---- CString ---- */
 typedef struct r3_tdstWStringRep {   /* = R3_tdstWStringRep */
     uint32_t ulSize;
-    uint32_t ulUnknown04;
+    uint32_t ulCapacity;
     uint32_t ulRefCount;
     const uint16_t *p_wData;
 } r3_tdstWStringRep;
@@ -92,7 +92,7 @@ void R3_vCStringSetText(r3_tdstCString *p_stThis, const char *szText, int32_t lL
     }
     p_wData[n] = 0;
     p_stRep->ulSize = (uint32_t)n;
-    p_stRep->ulUnknown04 = (uint32_t)n;
+    p_stRep->ulCapacity = (uint32_t)n;
     p_stRep->ulRefCount = 1;
     p_stRep->p_wData = p_wData;
     p_stThis->p_stRep = p_stRep;
@@ -183,7 +183,7 @@ static void r3_vCStringDestroy(void *p_vThis, int16_t wFlags)
 
 /* ---- CMacGame ---- */
 typedef struct r3_tdstVideoOptions {   /* = R3_tdstVideoOptions */
-    uint32_t ulUnknown00, ulWidth, ulHeight, ulBitDepth, ulUnknown10, ulUnknown14;
+    uint32_t ulUnknown00, ulWidth, ulHeight, ulBitDepth, ulUnknown10, ulVideoMode;
 } r3_tdstVideoOptions;
 
 typedef struct r3_tdstCMacGame r3_tdstCMacGame;
@@ -207,7 +207,7 @@ static void r3_vLoadDisplayOptions(r3_tdstCMacGame *p_stThis, r3_tdstVideoOption
     p_stOptions->ulWidth = GetPrivateProfileIntA(R3_C_szPrefsSection, "Width", 1024, R3_C_szPrefsFile);
     p_stOptions->ulHeight = GetPrivateProfileIntA(R3_C_szPrefsSection, "Height", 768, R3_C_szPrefsFile);
     p_stOptions->ulBitDepth = GetPrivateProfileIntA(R3_C_szPrefsSection, "BitDepth", 32, R3_C_szPrefsFile);
-    p_stOptions->ulUnknown14 = GetPrivateProfileIntA(R3_C_szPrefsSection, "VideoOption0", 0, R3_C_szPrefsFile);
+    p_stOptions->ulVideoMode = GetPrivateProfileIntA(R3_C_szPrefsSection, "VideoOption0", 0, R3_C_szPrefsFile);
 }
 
 static void r3_vSaveDisplayOptions(r3_tdstCMacGame *p_stThis, r3_tdstVideoOptions *p_stOptions)
@@ -220,7 +220,7 @@ static void r3_vSaveDisplayOptions(r3_tdstCMacGame *p_stThis, r3_tdstVideoOption
     WritePrivateProfileStringA(R3_C_szPrefsSection, "Height", sz, R3_C_szPrefsFile);
     snprintf(sz, sizeof sz, "%u", p_stOptions->ulBitDepth);
     WritePrivateProfileStringA(R3_C_szPrefsSection, "BitDepth", sz, R3_C_szPrefsFile);
-    snprintf(sz, sizeof sz, "%u", p_stOptions->ulUnknown14);
+    snprintf(sz, sizeof sz, "%u", p_stOptions->ulVideoMode);
     WritePrivateProfileStringA(R3_C_szPrefsSection, "VideoOption0", sz, R3_C_szPrefsFile);
 }
 

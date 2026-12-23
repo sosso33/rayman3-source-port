@@ -781,7 +781,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   la caméra y est forcée par l'IA (ODA_Director et Murfy, SetForce 620/621). Trois écarts natifs corrigés
   (assembleur PowerPC inchangé) :
   - `fn_vPlayEvent` lisait la cible des événements de cinématique avec une vue 32 bits (0x174 octets inconnus puis un
-    pointeur) : l'événement n'atteignait jamais `CINE_tdstCine_.ulUnknown1c` (fonction d'IA 239), les répliques de
+    pointeur) : l'événement n'atteignait jamais `CINE_tdstCine_.ulLastEvent` (fonction d'IA 239), les répliques de
     Murfy et les textes ne partaient pas. Utilise maintenant `CINE_tdstCineActor_.p_stCine` ;
   - `r3snd_vObject3D` (`port/glue/snd.c`) tronquait l'objet du canal des lèvres à 32 bits (plantage dans
     `fn_bObjectTypeAnimationPosition` à la première voix de cinématique) ;

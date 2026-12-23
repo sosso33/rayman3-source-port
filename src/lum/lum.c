@@ -19,9 +19,9 @@ typedef struct LUM_tdstLightPosition {
     MTH_tdxReal xUnused;                         /* +0x0c */
 } LUM_tdstLightPosition;
 
-extern ubiU32 AGO_g_ulUnknown21600;              /* nombre de lumières | EN: number of lights */
-extern ubiU32 AGO_g_ulUnknown21604;              /* nombre de lumières actives | EN: number of active lights */
-extern MTH_tdxReal AGO_g_xUnknown215fc;          /* distance (au carré) d'extinction
+extern ubiU32 AGO_g_ulNbLights;              /* nombre de lumières | EN: number of lights */
+extern ubiU32 AGO_g_ulNbActiveLights;              /* nombre de lumières actives | EN: number of active lights */
+extern MTH_tdxReal AGO_g_xLightOffSqrDistance;          /* distance (au carré) d'extinction
                                                   * EN: (squared) switch-off distance */
 extern ubiS8 LUM_g_a_cLightActive[];
 extern LUM_tdstLightPosition LUM_g_a_stLightPositions[];
@@ -36,7 +36,7 @@ ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint)
     ubiU32 ulNearest = LUM_C_lMaxLights;
     ubiU32 i;
 
-    for (i = 0; i < AGO_g_ulUnknown21600; i++) {
+    for (i = 0; i < AGO_g_ulNbLights; i++) {
         MTH3D_tdstVector *p_stPos = &LUM_g_a_stLightPositions[i].stPosition;
         MTH_tdxReal xDY, xDX, xDZ, xDist;
 
@@ -51,11 +51,11 @@ ubiU32 LUM_TestPosition(MTH_tdxReal *p_xPoint)
             ulNearest = i;
         }
     }
-    if (!(xMinDist > AGO_g_xUnknown215fc)) {
+    if (!(xMinDist > AGO_g_xLightOffSqrDistance)) {
         LUM_g_a_cLightActive[ulNearest] = 0;
-        AGO_g_ulUnknown21604--;
+        AGO_g_ulNbActiveLights--;
     }
-    return AGO_g_ulUnknown21604;
+    return AGO_g_ulNbActiveLights;
 }
 
 #ifdef R3_NATIVE /* globales générées (tools/native/gen_globals.py) */

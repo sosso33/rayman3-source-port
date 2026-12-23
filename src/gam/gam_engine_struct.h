@@ -112,7 +112,8 @@ typedef struct tdstEngineStructure {
     ubiU32 ulTicksPerMilliSecond;             /* +0x0d0 */
     ubiU8 ucNumberOfPlayers;                  /* +0x0d4 joueurs en multi-écran | EN: +0x0d4 players in multi-screen */
     ubiU8 ucNumberOfColumns;                  /* +0x0d5 */
-    ubiU8 ucUnknown0d6;                       /* +0x0d6 */
+    ubiU8 ucAspectRatio;                      /* +0x0d6 1 : fenêtres étirées (GAM_MultiVP_fn_vSetAspectRatio)
+                                               * EN: +0x0d6 1: stretched viewports (GAM_MultiVP_fn_vSetAspectRatio) */
     ubiU8 ucPad0d7;
     HIE_tdstSuperObject *a_hMainPlayer[GAM_C_ucMaxNumberOfPlayers]; /* +0x0d8 joueur de chaque fenêtre
                                                                      * EN: +0x0d8 player of each viewport */
@@ -208,8 +209,10 @@ typedef struct tdstEngineStructure {
                                                * EN: +0x1b3b number of languages (fn_p_stGetNbLanguages) */
     ubiU8 bEngineFrozen;                      /* +0x1b3c tant qu'il est non nul, la pause masque les jauges
                                                * EN: +0x1b3c while it is nonzero, the pause hides the gauges */
-    ubiU8 ucUnknown1b3d;                      /* +0x1b3d remis à 0 à la mort du joueur
-                                               * EN: +0x1b3d reset to 0 on player death */
+    ubiU8 bRestoreSavedMatrices;              /* +0x1b3d stMatrix620 et stMatrix674 sont à remettre
+                                               * au chargement suivant
+                                               * EN: +0x1b3d stMatrix620 and stMatrix674 are to be
+                                               * restored at the next load */
     ubiU8 ucCameraMode;                       /* +0x1b3e (supposé) | EN: +0x1b3e (assumed) */
     ubiU8 ucImportanceLimit;                  /* +0x1b3f un acteur d'importance (tdstStandardGame.ucImportance)
                                                  supérieure n'entre pas dans la hiérarchie dynamique (supposé)

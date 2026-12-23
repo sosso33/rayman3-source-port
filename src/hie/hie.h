@@ -91,8 +91,8 @@ typedef struct tdstCheapCharacterList {
                                                  HIE_g_ulFakeInstanceCondition nul
                                                  EN: +0x540 set to 1 if hAuraMaterial is nonzero and
                                                  HIE_g_ulFakeInstanceCondition zero */
-    ubiU32 ulUnknown544;                      /* +0x544 posé à 1 au début de l'envoi
-                                               * EN: +0x544 set to 1 at the start of the send */
+    ubiU32 bSentThisFrame;                    /* +0x544 posé à l'envoi, remis à 0 après l'affichage des auras
+                                               * EN: +0x544 set on sending, reset to 0 after the auras are displayed */
     ubiU32 ulUnknown548;                      /* +0x548 */
     ubiU8 aUnknown54c[4];
     ubiU8 ucMode;                             /* +0x550 bit 0 : enlever la plus proche, bit 1 : la plus éloignée
@@ -101,7 +101,7 @@ typedef struct tdstCheapCharacterList {
 } tdstCheapCharacterList;
 R3_CHECK_OFFSET(tdstCheapCharacterList, ulNbInstances, 0x504);
 R3_CHECK_OFFSET(tdstCheapCharacterList, hAuraMaterial, 0x528);
-R3_CHECK_OFFSET(tdstCheapCharacterList, ulUnknown544, 0x544);
+R3_CHECK_OFFSET(tdstCheapCharacterList, bSentThisFrame, 0x544);
 R3_CHECK_OFFSET(tdstCheapCharacterList, ucMode, 0x550);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(tdstCheapCharacterList) == 0x554, "tdstCheapCharacterList");

@@ -28,14 +28,14 @@
  * partielles d'avant (bourrage de 0x0c octets, puis 0x08 et 0x1c4) n'avaient les bons décalages qu'en 32 bits : en natif,
  * la matrice de caméra et le super-objet de la cinématique étaient lus 8 octets trop tôt (caméra toujours « imposée »,
  * figée à l'écran-titre). Matrice imposée à la caméra active : stChannelMatrix ; une échelle X négative demande un
- * miroir. hUnknown60 non nul : cinématique en cours (caméra imposée). Mécanique : bit 2 de ulFlags et ulEndFlags,
+ * miroir. hCameraActor non nul : cinématique en cours (caméra imposée). Mécanique : bit 2 de ulFlags et ulEndFlags,
  * m_cCollideCounter nul : changement de secteur testé (supposé).
  *
  * EN: Cinematic list and mechanics: the real structures (src/cine/cine.h, src/dnm/dnm_types.h). The earlier
  * partial views (padding of 0x0c bytes, then 0x08 and 0x1c4) only had the right offsets in 32-bit: in the
  * native port, the camera matrix and the superobject of the cinematic were read 8 bytes too early (camera
  * always "forced", frozen on the title screen). Matrix forced on the active camera: stChannelMatrix; a
- * negative X scale requests a mirror. hUnknown60 non-null: cinematic in progress (camera forced). Mechanics:
+ * negative X scale requests a mirror. hCameraActor non-null: cinematic in progress (camera forced). Mechanics:
  * bit 2 of ulFlags and ulEndFlags, m_cCollideCounter zero: sector change tested (assumed). */
 
 extern tdstEngineStructure GAM_g_stEngineStructure;
@@ -114,7 +114,7 @@ static ubiU8 GAM_fn_bCineCameraImposed(void)
 {
     CINE_tdstCineList_ *p_stCineList = M_stEngine.p_stCineList;
 
-    return (p_stCineList != NULL ? p_stCineList->hUnknown60 : NULL) != NULL;
+    return (p_stCineList != NULL ? p_stCineList->hCameraActor : NULL) != NULL;
 }
 
 /* Caméra hCamera placée par la cinématique ; une échelle X négative est prise pour une focale (en valeur

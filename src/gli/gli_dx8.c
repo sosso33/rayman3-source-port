@@ -66,8 +66,8 @@ extern ubiU8 GLI_g_a_bVB3DLocked[];
 extern ubiU32 GLI_g_ulCurrentVB3D;
 extern ubiU8 GLI_g_bWorldSpritesInDrawing;
 extern GLI_tdstMaterial *GLI_g_p_stRainMaterial;
-extern ubiS32 HIE_g_lFakeInstanceUnknown1;
-extern ubiS32 HIE_g_lFakeInstanceUnknown2;
+extern ubiS32 HIE_g_lFakeInstanceMaterial;
+extern ubiS32 HIE_g_lFakeInstanceTexture;
 extern ubiS32 GLI_g_lCurrentSortKey;
 extern ubiU8 *GLI_g_p_ucRainVertices;
 extern ubiU8 *GLI_g_p_ucRainCurrentVertex;
@@ -75,7 +75,7 @@ extern ubiS8 GLI_g_cCurrentGeometricArray;
 extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[2];
 extern void *GLI_g_a2_p_vGeometricArrayCopy[2];
 extern ubiS32 GLI_g_a2_lGeometricArraySize[2];
-extern R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* adresse de la texture des sprites du monde
+extern R3_uintptr_t GLI_g_ulWorldSpriteTexture;   /* adresse de la texture des sprites du monde
                                                        * EN: address of the world sprite texture */
 extern GLI_tdstD3DMatrix GLI_DX8_g_stIdentityMatrix;
 extern char GAM_g_szRootDirectory[];   /* répertoire racine du jeu ou du CD (chaîne ; supposé)
@@ -894,7 +894,7 @@ void GLI_DX8_DesInitSpriteEngine(void)
     GLI_g_lFirstUndrawnVertexInVB3D = 0;
     GLI_g_ulNbRainVertices = 0;
     GLI_g_p_stWorldSpriteMaterial = NULL;
-    GLI_g_ulSpriteEngineUnknown5d0 = 0;
+    GLI_g_ulWorldSpriteTexture = 0;
 }
 
 #define GLI_C_ulMaxVB3DVertices 4000          /* tampon 3D des sprites du monde | EN: 3D buffer of world sprites */
@@ -2007,8 +2007,8 @@ void GLI_v_AddNodeInList(void *p_vNode, ubiU32 ulZ, GLI_tdstZListe *p_stList, ub
     else
         p_stList->p_stCurrentNode->xFogFar = GLI_C_xNoFogFar;
     p_stList->p_stCurrentNode->ulDrawMask = GLI_BIG_GLOBALS->ulCurrentDrawMask;
-    p_stList->p_stCurrentNode->lFakeInstance2 = HIE_g_lFakeInstanceUnknown2;
-    p_stList->p_stCurrentNode->lFakeInstance1 = HIE_g_lFakeInstanceUnknown1;
+    p_stList->p_stCurrentNode->lFakeInstanceTexture = HIE_g_lFakeInstanceTexture;
+    p_stList->p_stCurrentNode->lFakeInstanceMaterial = HIE_g_lFakeInstanceMaterial;
     p_stList->p_stCurrentNode->lType = lType;
     p_stList->p_stCurrentNode->lSortKey = GLI_g_lCurrentSortKey;
     p_stNode = p_stList->p_stCurrentNode;
@@ -2160,12 +2160,12 @@ void M_LockVB3DOpt(ubiU32 ulNbVertices)
     DX8_HRESULT hResult;
 
     if ((ubiU32)GLI_g_lNbVerticesInVB3D + ulNbVertices < GLI_C_lVB3DMaxVertices) {
-        if (GLI_g_ulSpriteEngineUnknown5d0 ==
+        if (GLI_g_ulWorldSpriteTexture ==
             (R3_uintptr_t)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture)
             return;
         GLI_vEndWorldSprites();
         GLI_g_p_stWorldSpriteMaterial = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial;
-        GLI_g_ulSpriteEngineUnknown5d0 =
+        GLI_g_ulWorldSpriteTexture =
             (R3_uintptr_t)GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial->a_stMultiMaterial[0].pst_Texture;
         hResult = IDirect3DVertexBuffer8_Lock(GLI_g_p_stVB3DVertexBuffer, 0, 0, (ubiU8 **)&GLI_g_d_stVB3D,
                                               D3DLOCK_NOOVERWRITE);
@@ -2205,13 +2205,13 @@ void GLI_fn_vDrawCinemascopeBorders(GLD_tdstViewportAttributes *p_stVpt, ubiU32 
         GLI_Material_fn_vInitMultiTexturePart(&GLI_g_stCinemascopeMaterial);
         GLI_g_bCinemascopeMaterialReady = 1;
     }
-    ulHeight = p_stVpt->ulUnknown00;
+    ulHeight = p_stVpt->ulInitialHeight;
     ulTop = ulHeight * ulTopPercent / GLI_C_ulPercent + 1;
     GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, 0.0f, (float)(ubiS32)ulTop,
                                   &GLI_g_stCinemascopeMaterial, 0);
     ulBottom = ulHeight * ulBottomPercent / GLI_C_ulPercent;
     GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, (float)(ubiS32)(ulTop + ulBottom - 1),
-                                  (float)p_stVpt->ulUnknown00, &GLI_g_stCinemascopeMaterial, 0);
+                                  (float)p_stVpt->ulInitialHeight, &GLI_g_stCinemascopeMaterial, 0);
 }
 
 /* ==== Lot affsys : listes de sprites générés (feuilles, pluie…) ======================================
@@ -2330,7 +2330,7 @@ GLI_tdstMaterial GLI_g_stCinemascopeMaterial;   /* données+0x18b3e0 */
 char GLI_g_szSnapShotExtension[4] = {66, 109, 112, 0};   /* données+0x10130 */
 ubiU32 GLI_g_ulNbRainVertices;   /* données+0x19a614 */
 ubiU32 GLI_g_ulNbSprite2Vertices;   /* données+0x19a5b8 */
-R3_uintptr_t GLI_g_ulSpriteEngineUnknown5d0;   /* données+0x19a5d0 */
-ubiS32 HIE_g_lFakeInstanceUnknown1;   /* données+0x19adac */
-ubiS32 HIE_g_lFakeInstanceUnknown2;   /* données+0x19adb0 */
+R3_uintptr_t GLI_g_ulWorldSpriteTexture;   /* données+0x19a5d0 */
+ubiS32 HIE_g_lFakeInstanceMaterial;   /* données+0x19adac */
+ubiS32 HIE_g_lFakeInstanceTexture;   /* données+0x19adb0 */
 #endif /* R3_NATIVE */

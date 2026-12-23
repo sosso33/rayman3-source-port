@@ -707,7 +707,7 @@ void PLA_fn_vDoFrame(tdstAnim3d *p_stAnim, MTH_tdxReal xFrame, HIE_tdstSuperObje
         GAM_g_stEngineStructure.p_stCineList->stChannelMatrix.stTransformMatrix.stCol_0.xZ /=
             GAM_g_stEngineStructure.p_stCineList->stChannelMatrix.stScaleVector.xX;
         GAM_g_stEngineStructure.p_stCineList->stChannelMatrix.eType = 5;
-        GAM_g_stEngineStructure.p_stCineList->hUnknown60 = hSO;
+        GAM_g_stEngineStructure.p_stCineList->hCameraActor = hSO;
     } else if ((fn_ulStandardGameGetCustomBitsSO(hSO) & PLA_C_ulCustomBitRefreshModules) ||
                (hSO->ulTypeOfLinkedObject == HIE_C_ulActor &&
                 PLA_M_p_stFrame3d(M_hEngineObject(hSO)->h_3dData)->ulNbDeformations != 0)) {

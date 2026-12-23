@@ -141,7 +141,7 @@ void InitCheapCharacterList(ubiU32 ulList, ubiU32 ulMaxInstances, HIE_tdstSuperO
     p_stList->ulReactivationDelay = 0;
     p_stList->ucMode = AI_C_ucCheapModeRemoveNearest;
     p_stList->ulFlags = 0;
-    p_stList->ulUnknown544 = 0;
+    p_stList->bSentThisFrame = 0;
     p_stList->ulUnknown548 = 0;
     p_stList->hAuraMaterial = NULL;
     p_stList->ulUnknown540 = 0;

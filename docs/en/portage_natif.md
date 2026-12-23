@@ -781,7 +781,7 @@ Feedback from the user on the playable version (Vulkan, SDL3 sound), and fixes:
   the camera is forced there by the AI (ODA_Director and Murfy, SetForce 620/621). Three native differences fixed
   (PowerPC assembly unchanged):
   - `fn_vPlayEvent` read the target of the cinematic events with a 32-bit view (0x174 unknown bytes then a
-    pointer): the event never reached `CINE_tdstCine_.ulUnknown1c` (AI function 239), Murfy's lines
+    pointer): the event never reached `CINE_tdstCine_.ulLastEvent` (AI function 239), Murfy's lines
     and the texts did not start. Now uses `CINE_tdstCineActor_.p_stCine`;
   - `r3snd_vObject3D` (`port/glue/snd.c`) truncated the object of the lip channel to 32 bits (crash in
     `fn_bObjectTypeAnimationPosition` on the first cinematic voice);

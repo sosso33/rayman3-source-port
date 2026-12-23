@@ -280,12 +280,12 @@ typedef struct PLD_tdstLevelMisc {
     ubiU8 ucNbRLITables;                      /* +0x11 */
     ubiU8 aPad12[2];
     ubiS32 *d_lOctreeFaceStamp;               /* +0x14 */
-    ubiU32 ulNbOctreeFaceStamps;              /* +0x18 → COL_g_p_vUnknown185db8 : entier non relogé, longueur de
+    ubiU32 ulNbOctreeFaceStamps;              /* +0x18 → COL_g_p_vNbOctreeFaceStamps : entier non relogé, longueur de
                                                  d_lOctreeFaceStamp (relevé : la cible suivante commence juste après
                                                  le tableau, dans les niveaux examinés)
-                                                 EN: +0x18 → COL_g_p_vUnknown185db8: non-relocated integer, length of
-                                                 d_lOctreeFaceStamp (observed: the next target starts right after
-                                                 the array, in the levels examined) */
+                                                 EN: +0x18 → COL_g_p_vNbOctreeFaceStamps: non-relocated integer, length
+                                                 of d_lOctreeFaceStamp (observed: the next target starts right
+                                                 after the array, in the levels examined) */
     struct COL_tdstCollideObject *hZdxObject; /* +0x1c */
     struct COL_tdstCollideObject *hStaticZdxObject; /* +0x20 */
     ubiU32 ulAmbianceSoundEventId;            /* +0x24 */

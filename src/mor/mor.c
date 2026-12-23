@@ -195,7 +195,7 @@ static void MOR_fn_vKeepLargestVolume(MOR_tdstBoundingVolume_ **p_hDst, MOR_tdst
  * and puts it in the channel. Returns the task index, -1 on failure (channel already morphed, no free
  * task, incompatible objects). */
 ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
-                            ubiU8 ucNbSteps, ubiS32 lUnknown, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
+                            ubiU8 ucNbSteps, ubiS32 lDuration, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
                             ubiU8 ucMorphType, ubiS16 xChannel)
 {
     ubiS32 lTask = -1;
@@ -251,7 +251,7 @@ ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject
     p_stTask->xChannel = xChannel;
     p_stTask->hCharacter = hCharacter;
     p_stTask->xStartObjectIndex = (ubiS16)lStartIndex;
-    p_stTask->lUnknown20 = lUnknown;
+    p_stTask->lDuration = lDuration;
     p_stTask->ucNbMorphVectors = ucNbSteps;
     for (ucStep = 0; ucStep < p_stTask->ucNbMorphVectors; ucStep++) {
         p_stTask->a_xEndObjectIndex[ucStep] = d_xEndObjects[ucStep];
@@ -611,7 +611,7 @@ static void MOR_fn_vFillMorphTask(ubiS32 lTask, HIE_tdstSuperObject *hCharacter,
     p_stTask->xChannel = xChannel;
     p_stTask->hCharacter = hCharacter;
     p_stTask->xStartObjectIndex = xStartObject;
-    p_stTask->lUnknown20 = (ubiS32)GAM_g_stEngineStructure.ulUsefulDeltaTime;
+    p_stTask->lDuration = (ubiS32)GAM_g_stEngineStructure.ulUsefulDeltaTime;
     p_stTask->ucNbMorphVectors = ucNbSteps;
     for (ucStep = 0; ucStep < ucNbSteps; ucStep++) {
         p_stTask->a_xEndObjectIndex[ucStep] = d_xEndObjects[ucStep];
@@ -890,11 +890,11 @@ static void MOR_fn_vMorphAndApply(MOR_stMorphStruct *p_stTask)
         GLI_vApplyChangesToObjectVertices(MOR_M_hLodObject(p_stTask->hMorphedObject, lLod), 0);
 }
 
-/* 0x1f4d30 : avance d'une trame toutes les tâches de morphing animées (durée lUnknown20 en ms, non nulle) :
+/* 0x1f4d30 : avance d'une trame toutes les tâches de morphing animées (durée lDuration en ms, non nulle) :
  * chaque valeur courante avance de (arrivée - départ) × durée de trame / durée. À l'arrivée de la première étape,
  * selon le type : tâche détruite (1), valeurs fixées à l'arrivée et animation arrêtée (2), départ et arrivée
  * échangés pour le retour (3).
- * EN: advances all animated morph tasks by one frame (duration lUnknown20 in ms, nonzero): each current value
+ * EN: advances all animated morph tasks by one frame (duration lDuration in ms, nonzero): each current value
  * advances by (end - start) × frame time / duration. When the first step arrives, depending on the type:
  * task destroyed (1), values fixed at the end value and animation stopped (2), start and end swapped for
  * the return (3). */
@@ -909,11 +909,11 @@ void GEO_fn_vMorphAddInMainLoop(void)
     ubiU8 ucNbSteps;
 
     for (i = 0; (ubiS16)i < MOR_C_lMaxMorphTasks; i++, p_stTask++) {
-        if (!p_stTask->bUsed || p_stTask->lUnknown20 == 0 || p_stTask->ucMorphType == MOR_C_ucMorphTypeStatic)
+        if (!p_stTask->bUsed || p_stTask->lDuration == 0 || p_stTask->ucMorphType == MOR_C_ucMorphTypeStatic)
             continue;
         ucNbSteps = 0;
         for (xStep = 0; xStep < (ucNbSteps = p_stTask->ucNbMorphVectors); xStep++) {
-            MTH_tdxReal xDuration = (MTH_tdxReal)(double)p_stTask->lUnknown20;
+            MTH_tdxReal xDuration = (MTH_tdxReal)(double)p_stTask->lDuration;
             MTH_tdxReal xDeltaTime = (MTH_tdxReal)(double)GAM_g_stEngineStructure.ulUsefulDeltaTime;
 
             a_xSpeed[xStep] = (p_stTask->a_xEnd[xStep] - p_stTask->a_xStart[xStep]) / xDuration;
@@ -939,7 +939,7 @@ void GEO_fn_vMorphAddInMainLoop(void)
         case MOR_C_ucMorphTypeHold:
             if (p_stTask->a_xCurrent[0] * a_xSpeed[0] > p_stTask->a_xEnd[0] * a_xSpeed[0]) {
                 MOR_fn_vCopyBlock(p_stTask->a_xCurrent, p_stTask->a_xEnd, lSize);
-                p_stTask->lUnknown20 = 0;
+                p_stTask->lDuration = 0;
             }
             MOR_fn_vMorphAndApply(p_stTask);
             break;

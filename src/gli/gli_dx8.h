@@ -616,7 +616,10 @@ extern GLI_tdstDX8TextureStages GLI_DX8_g_stTextureStages;
  * EN: ---- Direct3D buffers of an indexed triangles element (partial view) ---- */
 #define GLI_C_lNbExtraBuffers 5
 typedef struct GLI_tdstDX8ElementData_ {
-    ubiU32 ulUnknown00;                      /* +0x00 (recopié à la duplication) | EN: +0x00 (copied on duplication) */
+    ubiU32 ulMaterialLastModified;           /* +0x00 dernier ulLastModified du matériau pris en
+                                              * compte (recopié à la duplication)
+                                              * EN: +0x00 last ulLastModified of the material taken into
+                                              * account (copied on duplication) */
     ubiU32 ulLightMapUVSet;                  /* +0x04 jeu de coordonnées de la carte d'éclairage (0xFFFFFFFF : aucun ;
                                                 recopié à la duplication ; supposé)
                                                 EN: +0x04 lightmap coordinate set (0xFFFFFFFF: none;
@@ -634,7 +637,7 @@ typedef struct GLI_tdstDX8ElementData_ {
                                                 sommets à ne pas libérer)
                                                 EN: +0x34 first vertex in a shared buffer (nonzero: vertex
                                                 buffer not to be freed) */
-    ubiU32 ulUnknown38;                      /* +0x38 premier sommet de l'élément dans la copie en mémoire
+    ubiU32 ulFirstSharedVertex;              /* +0x38 premier sommet de l'élément dans la copie en mémoire
                                                 p_vSharedData (supposé ; 0 à la création)
                                                 EN: +0x38 first vertex of the element in the in-memory copy
                                                 p_vSharedData (assumed; 0 at creation) */

@@ -463,7 +463,7 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
 
     if (p_stFire == NULL)
         return;
-    if (p_stFire->ulUnknown24 != 0) {
+    if (p_stFire->bToInitialize != 0) {
         p_stFire->a4_xPosition[0] = p_stPosition->xX;
         p_stFire->a4_xPosition[1] = p_stPosition->xY;
         p_stFire->a4_xPosition[2] = p_stPosition->xZ;
@@ -495,7 +495,7 @@ void FireFx_vProcessAndDisplayElement(GLD_tdstViewportAttributes *p_stVpt, MTH3D
         }
         for (i = 0; i < FX_C_ulFireWarmUpSteps; i++)
             FX_FireFx_vProcess(p_stFire, FX_C_xFireWarmUpStep);
-        p_stFire->ulUnknown24 = 0;
+        p_stFire->bToInitialize = 0;
     }
     FX_FireFx_vProcess(p_stFire, FX_C_xMsToSeconds * ((MTH_tdxReal)GAM_g_stEngineStructure.ulCurrentTimerCount -
                                                         p_stFire->xLastTime));

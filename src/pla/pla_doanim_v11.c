@@ -278,8 +278,8 @@ static void PLA_fn_vEndOfAnim(HIE_tdstSuperObject *hSO, tdst3dData *h3dData, tds
     hWanted = h3dData->h_WantedState;
     if (h3dData->h_CurrentState != hWanted && h3dData->ucFlagModifState == 0)
         fn_vDesInitAllEvents(hSO, NULL, 0);
-    if (GAM_g_stEngineStructure.p_stCineList != NULL && GAM_g_stEngineStructure.p_stCineList->hUnknown60 == hSO)
-        GAM_g_stEngineStructure.p_stCineList->hUnknown60 = NULL;
+    if (GAM_g_stEngineStructure.p_stCineList != NULL && GAM_g_stEngineStructure.p_stCineList->hCameraActor == hSO)
+        GAM_g_stEngineStructure.p_stCineList->hCameraActor = NULL;
     if (h3dData->ucFlagModifState != 0) {
         /* état imposé : les animations secondaires qui se jouent sont arrêtées et libérées
          * EN: forced state: the playing secondary animations are stopped and freed */

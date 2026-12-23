@@ -256,7 +256,7 @@ typedef struct INO_tdstFFBEffect {
     ubiS32 lMagnitude;                /* +0x04 force constante (DICONSTANTFORCE, sur 10000)
                                        * EN: +0x04 constant force (DICONSTANTFORCE, out of 10000) */
     INO_tdstDIEffect stEffect;        /* +0x08 */
-    ubiU32 ulUnknown40;               /* +0x40 enveloppe (DIENVELOPE) : sa taille, 20
+    ubiU32 ulEnvelopeSize;            /* +0x40 enveloppe (DIENVELOPE) : sa taille, 20
                                        * EN: +0x40 envelope (DIENVELOPE): its size, 20 */
     ubiU32 ulAttackLevel;             /* +0x44 */
     ubiU32 ulAttackTime;              /* +0x48 µs */
@@ -304,8 +304,8 @@ typedef struct INO_tdstMouseState {
                                        * EN: +0x30 pointer position in the window, from 0 to 1 */
     MTH_tdxReal xY;                   /* +0x34 */
     ubiS16 (*p_fnLinkWithGLD)(struct stDevice *p_stDevice, ubiS16 swGLDDevice); /* +0x38 INO_fn_wLinkMouseWithGLD */
-    MTH_tdxReal xUnknown3c;           /* +0x3c mis à 1 à l'association (supposé)
-                                       * EN: +0x3c set to 1 on association (assumed) */
+    MTH_tdxReal xSensitivity;         /* +0x3c facteur des déplacements de la souris ; 1 à l'association
+                                       * EN: +0x3c factor of the mouse movements; 1 on association */
 } INO_tdstMouseState;
 R3_CHECK_OFFSET(INO_tdstMouseState, xY, 0x34);
 #define INO_C_ucStateLinkedToGLD 0x08 /* souris associée à un périphérique d'affichage (supposé)

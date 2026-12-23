@@ -10,7 +10,7 @@
 #define INO_C_ulDIEFF_POLAR_OBJECTOFFSETS 0x22 /* DIEFF_POLAR | DIEFF_OBJECTOFFSETS */
 #define INO_C_ulDI_FFNOMINALMAX 10000
 #define INO_C_ulDIEB_NOTRIGGER 0xffffffffu
-#define INO_C_ulPreCreatedUnknown40 20
+#define INO_C_ulPreCreatedEnvelopeSize 20
 
 extern ubiU32 INO_g_a2_ulFFBAxes[2];
 extern ubiS32 INO_g_a2_lFFBDirection[2];
@@ -159,7 +159,7 @@ static void INO_fn_vResetPreCreatedEffect(INO_tdstFFBEffect *p_stEffect)
         p_stEffect->p_stEffect->p_stVtbl->p_fnRelease(p_stEffect->p_stEffect);
     p_stEffect->p_stEffect = NULL;
     p_stEffect->ulEndTime = 0;
-    p_stEffect->ulUnknown40 = INO_C_ulPreCreatedUnknown40;
+    p_stEffect->ulEnvelopeSize = INO_C_ulPreCreatedEnvelopeSize;
     p_stEffect->stEffect.ulSize = sizeof(INO_tdstDIEffect);
     p_stEffect->stEffect.ulFlags = INO_C_ulDIEFF_POLAR_OBJECTOFFSETS;
     p_stEffect->stEffect.ulSamplePeriod = 0;
@@ -302,7 +302,7 @@ static ubiS32 INO_fn_lCreateConstantEffect(INO_tdstDeviceDesc *p_stDesc, INO_tds
     else
         p_stEffect->stEffect.ulDuration = INO_fn_ulFloatToU32(INO_C_xMicroseconds * (xDuration + (xFadeIn + xFadeOut)));
     if (xFadeIn != 0.0f || xFadeOut != 0.0f)
-        p_stEffect->stEffect.p_stEnvelope = &p_stEffect->ulUnknown40;
+        p_stEffect->stEffect.p_stEnvelope = &p_stEffect->ulEnvelopeSize;
     else
         p_stEffect->stEffect.p_stEnvelope = NULL;
     return p_stDesc->p_stDIDevice->p_stVtbl->p_fnCreateEffect(p_stDesc->p_stDIDevice, INO_g_p_vGUIDConstantForce,

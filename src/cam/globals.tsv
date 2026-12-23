@@ -18,7 +18,7 @@ CSH_g_lJoy2X	0x1701b8	4	ubiS32 : axe X du second joystick de la caméra shooter 
 CSH_g_lJoy2Y	0x1701bc	4	ubiS32 : axe Y du second joystick (variable de conception [0][3] ; supposé)
 CSH_g_lJoyY	0x1701c0	4	ubiS32 : axe Y du joystick (variable de conception [0][1] ; supposé)
 CSH_g_lJoyX	0x1701c4	4	ubiS32 : axe X du joystick (variable de conception [0][0] ; supposé)
-CSH_g_bJoy2YActive	0x1701c8	4	ubiS32 : CSH_g_lJoy2Y hors de la zone morte (±25 ; non nul si lUnknown220)
+CSH_g_bJoy2YActive	0x1701c8	4	ubiS32 : CSH_g_lJoy2Y hors de la zone morte (±25 ; non nul si bCurvedJoystick)
 CSH_g_bJoy2XActive	0x1701cc	4	ubiS32 : CSH_g_lJoy2X hors de la zone morte
 CSH_g_bJoyYActive	0x1701d0	4	ubiS32 : CSH_g_lJoyY hors de la zone morte
 CSH_g_bJoyXActive	0x1701d4	4	ubiS32 : CSH_g_lJoyX hors de la zone morte

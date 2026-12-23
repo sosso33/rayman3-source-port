@@ -44,12 +44,14 @@ typedef struct stTfmtStatus {
                                                * EN: +0x24 scale × width of the last character */
     tdstObjectsTablesList *hLetterTable;      /* +0x28 table d'objets des lettres (commande « C »)
                                                * EN: +0x28 object table of the letters ("C" command) */
-    ubiU8 ucUnknown2c;                        /* +0x2c casse ou caractère imposé (« C », « J »)
-                                               * EN: +0x2c case or imposed character ("C", "J") */
+    ubiU8 ucAlignment;                        /* +0x2c alignement : « l », « c » (commande « C »), « r » ;
+                                               * « J » impose le caractère
+                                               * EN: +0x2c alignment: "l", "c" ("C" command), "r";
+                                               * "J" sets the character */
 } stTfmtStatus;
 R3_CHECK_OFFSET(stTfmtStatus, xCharacterWidth, 0x14);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
-R3_CHECK_OFFSET(stTfmtStatus, ucUnknown2c, 0x2c);
+R3_CHECK_OFFSET(stTfmtStatus, ucAlignment, 0x2c);
 #endif
 
 /* Valeurs par défaut d'un caractère (TFMT_g_stDefaultCharacter)

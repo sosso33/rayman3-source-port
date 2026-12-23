@@ -34,7 +34,7 @@ void AGO_Define_OrthogonalVectors(MTH3D_tdstVector *p_stAxis, MTH3D_tdstVector *
 
 extern MTH_tdxReal GLI_g_xCurrentTime;
 extern ubiS8 AGO_g_bUseCustomIconUVs;
-extern MTH_tdxReal AGO_g_xUnknown28cb4;
+extern MTH_tdxReal AGO_g_xCustomIconParam;
 extern AGO_tdstMaterial_ *AGO_g_p_vCustomIconMaterial;
 extern MTH_tdxReal AGO_g_a2_xIconUV1[3];
 extern MTH_tdxReal AGO_g_a2_xIconUV2[3];
@@ -63,7 +63,7 @@ static void AGO3_fn_vInitBase(AGO3_tdstObject *p_stObject, MTH3D_tdstVector *p_s
     p_stObject->stPosition.xX = p_stPos->xX;
     p_stObject->stPosition.xY = p_stPos->xY;
     p_stObject->stPosition.xZ = p_stPos->xZ;
-    p_stObject->xUnknown10 = 1.0f;
+    p_stObject->xPositionW = 1.0f;
     p_stObject->p_stMaterial = p_stMaterial;
     p_stObject->xBirthTime = GLI_g_xCurrentTime;
 }
@@ -142,9 +142,9 @@ void *__dt__19AGO3_TFS_SpriteDataFv(void *p_vThis, ubiS16 wFlags)
 typedef struct AGO3_tdstOrientedTarget {
     AGO3_tdstObject stPart;
     MTH3D_tdstVector stDirection;             /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
-    MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xUnknown28cb4 degrés si les
+    MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xCustomIconParam degrés si les
                                                  UV d'icône sont imposées
-                                                 EN: +0x2c 30° at construction; AGO_g_xUnknown28cb4 degrees if the
+                                                 EN: +0x2c 30° at construction; AGO_g_xCustomIconParam degrees if the
                                                  icon UVs are imposed */
     MTH_tdxReal xSize;                        /* +0x30 */
     ubiU8 aUnknown34[0x64 - 0x34];
@@ -162,16 +162,16 @@ void AGO3_OrientedTarget_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
     p_stThis->stDirection.xZ = p_stPos2->xZ;
     p_stThis->xSize = xSize;
     if (AGO_g_bUseCustomIconUVs != 0)
-        p_stThis->xAngle = AGO3_C_xDegToRad * AGO_g_xUnknown28cb4;
+        p_stThis->xAngle = AGO3_C_xDegToRad * AGO_g_xCustomIconParam;
 }
 
 /* AGO3_SpriteZoom (56 octets) | EN: AGO3_SpriteZoom (56 bytes) */
 typedef struct AGO3_tdstSpriteZoom {
     AGO3_tdstObject stPart;
     MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
-    MTH_tdxReal xUnknown30;                   /* +0x30 1 */
-    MTH_tdxReal xUnknown34;                   /* +0x34 X du second vecteur | EN: +0x34 X of the second vector */
+    MTH_tdxReal xElapsed;                     /* +0x2c 0 */
+    MTH_tdxReal xScale;                       /* +0x30 1 */
+    MTH_tdxReal xSize;                        /* +0x34 X du second vecteur | EN: +0x34 X of the second vector */
 } AGO3_tdstSpriteZoom;
 
 /* 0x2c610 Init__15AGO3_SpriteZoomFP17MTH3D_tdstVector_P17MTH3D_tdstVector_P17GLI_tdstMaterial_f */
@@ -186,11 +186,11 @@ void AGO3_SpriteZoom_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdst
     AGO3_fn_vInitBase(&p_stThis->stPart, p_stPos1, p_stMaterial);
     xX = p_stPos2->xX;
     p_stThis->stParam.xX = xX;
-    p_stThis->xUnknown34 = xX;
+    p_stThis->xSize = xX;
     p_stThis->stParam.xY = p_stPos2->xY;
     p_stThis->stParam.xZ = p_stPos2->xZ;
-    p_stThis->xUnknown2c = 0.0f;
-    p_stThis->xUnknown30 = 1.0f;
+    p_stThis->xElapsed = 0.0f;
+    p_stThis->xScale = 1.0f;
 }
 
 /* AGO3_SpriteDurationFade (72 octets) | EN: AGO3_SpriteDurationFade (72 bytes) */
@@ -203,10 +203,10 @@ typedef struct AGO3_tdstSpriteDurationFade {
                                                * EN: +0x28 size received (assumed: duration) */
     MTH_tdxReal xFadeDuration;                /* +0x2c Z du second vecteur (supposé)
                                                * EN: +0x2c Z of the second vector (assumed) */
-    MTH_tdxReal xUnknown30;                   /* +0x30 0 */
+    MTH_tdxReal xElapsed;                     /* +0x30 0 */
     MTH_tdxReal xAlpha;                       /* +0x34 255 */
     ubiU8 aUnknown38[0x3c - 0x38];
-    MTH_tdxReal xUnknown3c;                   /* +0x3c 0 */
+    MTH_tdxReal xFadeElapsed;                 /* +0x3c 0 */
     MTH_tdxReal xAlphaPerSecond;              /* +0x40 255 / durée (non posé si la durée est nulle)
                                                * EN: +0x40 255 / duration (not set if the duration is zero) */
     MTH_tdxReal xFadePerSecond;               /* +0x44 255 / xFadeDuration (non posé si nulle)
@@ -228,8 +228,8 @@ void AGO3_SpriteDurationFade_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MT
         p_stThis->xAlphaPerSecond = AGO3_C_xAlphaMax * (1.0f / xSize);
     if (p_stThis->xFadeDuration != 0.0f)
         p_stThis->xFadePerSecond = AGO3_C_xAlphaMax * (1.0f / p_stThis->xFadeDuration);
-    p_stThis->xUnknown30 = 0.0f;
-    p_stThis->xUnknown3c = 0.0f;
+    p_stThis->xElapsed = 0.0f;
+    p_stThis->xFadeElapsed = 0.0f;
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
 }
 
@@ -269,9 +269,9 @@ void AGO3_Target_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVect
 typedef struct AGO3_tdstScoreDisplay {
     AGO3_tdstObject stPart;
     MTH3D_tdstVector stParam;                 /* +0x20 second vecteur reçu | EN: +0x20 second vector received */
-    MTH_tdxReal xUnknown2c;                   /* +0x2c 0 */
+    MTH_tdxReal xElapsed;                     /* +0x2c 0 */
     MTH_tdxReal xAlpha;                       /* +0x30 255 */
-    MTH_tdxReal xUnknown34;                   /* +0x34 0 */
+    MTH_tdxReal xFadeElapsed;                 /* +0x34 0 */
     ubiU32 ulValueIndex;                      /* +0x38 rang de la taille dans AGO3_a12_lScoreValues (0 si absente)
                                                * EN: +0x38 rank of the size in AGO3_a12_lScoreValues (0 if absent) */
 } AGO3_tdstScoreDisplay;
@@ -296,8 +296,8 @@ void AGO3_ScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_td
     p_stThis->stParam.xX = p_stPos2->xX;
     p_stThis->stParam.xY = p_stPos2->xY;
     p_stThis->stParam.xZ = p_stPos2->xZ;
-    p_stThis->xUnknown2c = 0.0f;
-    p_stThis->xUnknown34 = 0.0f;
+    p_stThis->xElapsed = 0.0f;
+    p_stThis->xFadeElapsed = 0.0f;
     p_stThis->xAlpha = AGO3_C_xAlphaMax;
     p_stThis->ulValueIndex = 0;
     for (i = 0; i < AGO3_C_ulNbScoreValues; i++) {
@@ -443,12 +443,12 @@ typedef struct AGO3_tdstDigitalScore {
     AGO3_tdstObject stPart;
     ubiU32 bReset;                            /* +0x20 1 à la construction : chiffres remis à zéro au premier Init
                                                * EN: +0x20 1 at construction: digits reset to zero at the first Init */
-    ubiU32 ulUnknown24;                       /* +0x24 */
-    MTH_tdxReal xUnknown28;                   /* +0x28 */
+    ubiU32 ulRolledInt;                       /* +0x24 */
+    MTH_tdxReal xRolled;                      /* +0x28 */
     ubiU32 a5_ulAddDigits[AGO3_C_ulScoreMaxDigits]; /* +0x2c chiffres de la valeur ajoutée (unités d'abord)
                                                      * EN: +0x2c digits of the added value (units first) */
-    ubiU32 ulUnknown40;                       /* +0x40 */
-    ubiU32 ulUnknown44;                       /* +0x44 */
+    ubiU32 ulLastCarryUp;                     /* +0x40 */
+    ubiU32 ulLastBorrowDown;                  /* +0x44 */
     ubiU32 ulNbDigits;                        /* +0x48 (ago3_v11.c : fond dessiné à partir de 3) ; l'Init y range
                                                  Z du second vecteur puis l'écrase (voir l'Init)
                                                  EN: +0x48 (ago3_v11.c: background drawn from 3 up); the Init stores
@@ -467,14 +467,14 @@ R3_CHECK_OFFSET(AGO3_tdstDigitalScore, ulScoreIndex, 0x58);
 #define AGO3_C_xScoreCmdReset 1.0f            /* chiffres remis à zéro | EN: digits reset to zero */
 #define AGO3_C_xScoreCmdShow 0.0f             /* montrer (rangée 1 : apparition) | EN: show (row 1: appearance) */
 #define AGO3_C_xScoreCmdHide 2.0f             /* cacher | EN: hide */
-#define AGO3_C_xScoreCmdToggle 3.0f           /* bascule AGO3_g_ulScoreUnknown1694a0
-                                               * EN: toggles AGO3_g_ulScoreUnknown1694a0 */
-#define AGO3_C_xScoreCmdClear4 4.0f           /* AGO3_g_ulScoreUnknown1694a0 à 0
-                                               * EN: AGO3_g_ulScoreUnknown1694a0 to 0 */
+#define AGO3_C_xScoreCmdToggle 3.0f           /* bascule AGO3_g_bScoreFrozen
+                                               * EN: toggles AGO3_g_bScoreFrozen */
+#define AGO3_C_xScoreCmdClear4 4.0f           /* AGO3_g_bScoreFrozen à 0
+                                               * EN: AGO3_g_bScoreFrozen to 0 */
 #define AGO3_C_xScoreCmdNoAdd 5.0f            /* chiffres fixes remis à zéro au lieu d'ajouter (supposé)
                                                * EN: fixed digits reset to zero instead of adding (assumed) */
-#define AGO3_C_xScoreInstant -1.0f            /* AGO3_g_xScoreUnknown1693fc : changement immédiat de la rangée 1
-                                               * EN: AGO3_g_xScoreUnknown1693fc: immediate change of row 1 */
+#define AGO3_C_xScoreInstant -1.0f            /* AGO3_g_xScoreRow1Duration : changement immédiat de la rangée 1
+                                               * EN: AGO3_g_xScoreRow1Duration: immediate change of row 1 */
 
 #define AGO3_C_ulRow1Hidden 0
 #define AGO3_C_ulRow1Appearing 1
@@ -486,13 +486,13 @@ R3_CHECK_OFFSET(AGO3_tdstDigitalScore, ulScoreIndex, 0x58);
 
 extern ubiU32 AGO3_g_bDigitalScoreVisible;
 extern ubiU32 AGO3_g_bScoreRow1Visible;
-extern MTH_tdxReal AGO3_g_a4_xScoreUnknownafd0[4];
-extern MTH_tdxReal AGO3_g_a2_xScoreUnknownafe0[2];
+extern MTH_tdxReal AGO3_g_a4_xScoreModeAmplitude[4];
+extern MTH_tdxReal AGO3_g_a2_xScoreModeThreshold[2];
 extern MTH_tdxReal AGO3_g_a2_xScoreRowY[AGO3_C_ulScoreNbRows];
 extern MTH_tdxReal AGO3_g_a2_xScoreRowRolling[AGO3_C_ulScoreNbRows];
 extern MTH_tdxReal AGO3_g_a2_a5_xScoreRollingDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];
 extern ubiU32 AGO3_g_a2_a5_ulScoreDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];
-extern MTH_tdxReal AGO3_g_a2_a5_xScoreUnknown1693d0[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];
+extern MTH_tdxReal AGO3_g_a2_a5_xScoreRemainingDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];
 extern MTH_tdxReal AGO3_g_a2_xScoreRollRatio[AGO3_C_ulScoreNbRows];
 extern MTH_tdxReal AGO3_g_a2_xScoreRollTotal[AGO3_C_ulScoreNbRows];
 extern MTH_tdxReal AGO3_g_a2_xScoreRollSpeed[AGO3_C_ulScoreNbRows];
@@ -500,9 +500,9 @@ extern ubiU32 AGO3_g_ulScoreRow1State;
 extern MTH_tdxReal AGO3_g_xScoreRow1Timer;
 extern MTH_tdxReal AGO3_g_xScoreScale;
 extern MTH_tdxReal AGO3_g_xScoreSizeReference;
-extern MTH_tdxReal AGO3_g_xScoreUnknown1693f8;
-extern MTH_tdxReal AGO3_g_xScoreUnknown1693fc;
-extern ubiU32 AGO3_g_ulScoreUnknown1694a0;
+extern MTH_tdxReal AGO3_g_xScoreRow1InvDuration;
+extern MTH_tdxReal AGO3_g_xScoreRow1Duration;
+extern ubiU32 AGO3_g_bScoreFrozen;
 extern MTH_tdxReal AGO3_g_a6_xScoreIconOffset[6];
 extern MTH_tdxReal AGO3_g_a4_xScoreIconSize[4];
 extern MTH_tdxReal AGO3_g_a2_a5_stScoreDigitPos[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits][2];
@@ -512,9 +512,9 @@ extern MTH_tdxReal AGO3_g_a2_stScoreDigitSize[AGO3_C_ulScoreNbRows][2];
  * EN: Scroll step depending on whether the row is scrolling (code+0x296068) */
 static const MTH_tdxReal AGO3_a2_xScoreRollStep[2] = { 0.0f, 0.0666666701f };
 
-/* Chiffres fixes, réels et AGO3_g_a2_a5_xScoreUnknown1693d0 de la rangée de l'objet remis à zéro (l'original relit
+/* Chiffres fixes, réels et AGO3_g_a2_a5_xScoreRemainingDigits de la rangée de l'objet remis à zéro (l'original relit
  * ulScoreIndex avant chaque écriture)
- * EN: Fixed digits, floats and AGO3_g_a2_a5_xScoreUnknown1693d0 of the object's row reset to zero (the original
+ * EN: Fixed digits, floats and AGO3_g_a2_a5_xScoreRemainingDigits of the object's row reset to zero (the original
  * rereads ulScoreIndex before each write) */
 static void AGO3_fn_vResetScoreRow(AGO3_tdstDigitalScore *p_stThis)
 {
@@ -523,7 +523,7 @@ static void AGO3_fn_vResetScoreRow(AGO3_tdstDigitalScore *p_stThis)
     for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
         AGO3_g_a2_a5_ulScoreDigits[p_stThis->ulScoreIndex][i] = 0;
         AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] = 0.0f;
-        AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i] = 0.0f;
+        AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i] = 0.0f;
     }
 }
 
@@ -534,7 +534,7 @@ static void AGO3_fn_vSetRow1(AGO3_tdstDigitalScore *p_stThis, ubiU32 bVisible, u
 {
     AGO3_g_bScoreRow1Visible = bVisible;
     AGO3_g_ulScoreRow1State = ulState;
-    AGO3_g_xScoreUnknown1693fc = 0.0f;
+    AGO3_g_xScoreRow1Duration = 0.0f;
     AGO3_g_a6_xScoreIconOffset[5] = xIconOffset;
     p_stThis->xRow1Direction = xDirection;
 }
@@ -568,14 +568,14 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
 
     AGO3_fn_vInitBase(&p_stThis->stPart, p_stPos1, p_stMaterial);
     if (AGO_g_bUseCustomIconUVs != 0) {
-        AGO3_g_a4_xScoreUnknownafd0[1] = AGO_g_a2_xIconUV1[0];
-        AGO3_g_a4_xScoreUnknownafd0[2] = AGO_g_a2_xIconUV1[1];
-        AGO3_g_a4_xScoreUnknownafd0[3] = AGO_g_a2_xIconUV1[2];
-        AGO3_g_a2_xScoreUnknownafe0[0] = AGO_g_a2_xIconUV2[0];
-        AGO3_g_a2_xScoreUnknownafe0[1] = AGO_g_a2_xIconUV2[1];
+        AGO3_g_a4_xScoreModeAmplitude[1] = AGO_g_a2_xIconUV1[0];
+        AGO3_g_a4_xScoreModeAmplitude[2] = AGO_g_a2_xIconUV1[1];
+        AGO3_g_a4_xScoreModeAmplitude[3] = AGO_g_a2_xIconUV1[2];
+        AGO3_g_a2_xScoreModeThreshold[0] = AGO_g_a2_xIconUV2[0];
+        AGO3_g_a2_xScoreModeThreshold[1] = AGO_g_a2_xIconUV2[1];
     }
     if (p_stThis->bReset != 0) {
-        p_stThis->ulUnknown24 = 0;
+        p_stThis->ulRolledInt = 0;
         AGO3_fn_vResetScoreRow(p_stThis);
         p_stThis->bReset = 0;
         AGO3_g_a2_xScoreRowY[p_stThis->ulScoreIndex] = 0.0f;
@@ -586,15 +586,15 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
     if (xValue != 0.0f && xValue != AGO3_g_xScoreSizeReference)
         AGO3_DigitalScoreDisplay_vSetSizes(p_stThis, xValue);
     xValue = p_stPos2->xY;
-    if (xValue != 0.0f && AGO3_g_xScoreUnknown1693fc != xValue) {
-        AGO3_g_xScoreUnknown1693fc = xValue;
-        AGO3_g_xScoreUnknown1693f8 = 1.0f / xValue;
+    if (xValue != 0.0f && AGO3_g_xScoreRow1Duration != xValue) {
+        AGO3_g_xScoreRow1Duration = xValue;
+        AGO3_g_xScoreRow1InvDuration = 1.0f / xValue;
     }
 
     /* commande | EN: command */
     xCommand = p_stPos2->xX;
     if (xCommand == AGO3_C_xScoreCmdReset) {
-        p_stThis->ulUnknown24 = 0;
+        p_stThis->ulRolledInt = 0;
         AGO3_fn_vResetScoreRow(p_stThis);
     } else if (xCommand == AGO3_C_xScoreCmdShow) {
         if (p_stThis->ulScoreIndex != AGO3_C_ulScoreRow1) {
@@ -602,16 +602,16 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
              * EN: the original writes into (&AGO3_g_bDigitalScoreVisible)[ulScoreIndex], here row 0 */
             AGO3_g_bDigitalScoreVisible = 1;
         } else if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Disappearing) {
-            if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc) {
+            if (AGO3_C_xScoreInstant == AGO3_g_xScoreRow1Duration) {
                 AGO3_fn_vSetRow1(p_stThis, 1, AGO3_C_ulRow1Shown, AGO3_g_a6_xScoreIconOffset[3], 1.0f);
             } else {
                 /* demi-tour : le reste de la disparition devient la durée de l'apparition
                  * EN: U-turn: the rest of the disappearance becomes the duration of the appearance */
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Appearing;
-                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreUnknown1693fc - AGO3_g_xScoreRow1Timer;
+                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreRow1Duration - AGO3_g_xScoreRow1Timer;
             }
         } else if (AGO3_g_bScoreRow1Visible == 0) {
-            if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc)
+            if (AGO3_C_xScoreInstant == AGO3_g_xScoreRow1Duration)
                 AGO3_fn_vSetRow1(p_stThis, 1, AGO3_C_ulRow1Shown, AGO3_g_a6_xScoreIconOffset[3], 1.0f);
             else
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Appearing;
@@ -620,22 +620,22 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         if (p_stThis->ulScoreIndex != AGO3_C_ulScoreRow1) {
             AGO3_g_bDigitalScoreVisible = 0;     /* idem | EN: same */
         } else if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Appearing) {
-            if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc) {
+            if (AGO3_C_xScoreInstant == AGO3_g_xScoreRow1Duration) {
                 AGO3_fn_vSetRow1(p_stThis, 0, AGO3_C_ulRow1Hidden, AGO3_g_a6_xScoreIconOffset[1], -1.0f);
             } else {
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Disappearing;
-                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreUnknown1693fc - AGO3_g_xScoreRow1Timer;
+                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreRow1Duration - AGO3_g_xScoreRow1Timer;
             }
         } else if (AGO3_g_bScoreRow1Visible == 1) {
-            if (AGO3_C_xScoreInstant == AGO3_g_xScoreUnknown1693fc)
+            if (AGO3_C_xScoreInstant == AGO3_g_xScoreRow1Duration)
                 AGO3_fn_vSetRow1(p_stThis, 0, AGO3_C_ulRow1Hidden, AGO3_g_a6_xScoreIconOffset[1], -1.0f);
             else
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Disappearing;
         }
     } else if (xCommand == AGO3_C_xScoreCmdToggle) {
-        AGO3_g_ulScoreUnknown1694a0 = AGO3_g_ulScoreUnknown1694a0 == 1 ? 0 : 1;
+        AGO3_g_bScoreFrozen = AGO3_g_bScoreFrozen == 1 ? 0 : 1;
     } else if (xCommand == AGO3_C_xScoreCmdClear4) {
-        AGO3_g_ulScoreUnknown1694a0 = 0;
+        AGO3_g_bScoreFrozen = 0;
     }
 
     /* défilement | EN: scrolling */
@@ -687,8 +687,8 @@ void AGO3_DigitalScoreDisplay_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, M
         }
     }
     if (AGO3_C_xScoreCmdNoAdd != p_stPos2->xX)
-        AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][0] =
-            AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][0] + xSize;
+        AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][0] =
+            AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][0] + xSize;
 
     /* sic : Z du second vecteur (nombre de chiffres, d'après DisplayScore qui dessine le fond à partir de 3) est
      * rangé dans ulNbDigits puis aussitôt écrasé par l'indicateur « la rangée défile » (0 ou 1) : le fond du
@@ -812,11 +812,12 @@ extern MTH_tdxReal AGO3_g_xScoreIconPhase;
 extern MTH_tdxReal AGO3_g_xScoreIconTimer;
 extern MTH_tdxReal AGO3_g_xScoreRollTime;
 
-/* Mode de défilement (champ +0x48) : 0 immobile, 1 défilement, 2 et 3 au-delà des seuils AGO3_g_a2_xScoreUnknownafe0
- * de AGO3_g_xScoreRollTime ; pas de défilement et amplitude de chaque mode (code+0x296068, AGO3_g_a4_xScoreUnknownafd0)
- * EN: Scroll mode (field +0x48): 0 still, 1 scrolling, 2 and 3 beyond the thresholds AGO3_g_a2_xScoreUnknownafe0
+/* Mode de défilement (champ +0x48) : 0 immobile, 1 défilement, 2 et 3 au-delà des seuils AGO3_g_a2_xScoreModeThreshold
+ * de AGO3_g_xScoreRollTime ; pas de défilement et amplitude de chaque mode (code+0x296068,
+ * AGO3_g_a4_xScoreModeAmplitude)
+ * EN: Scroll mode (field +0x48): 0 still, 1 scrolling, 2 and 3 beyond the thresholds AGO3_g_a2_xScoreModeThreshold
  * of AGO3_g_xScoreRollTime; scroll step and amplitude of each mode (code+0x296068,
- * AGO3_g_a4_xScoreUnknownafd0) */
+ * AGO3_g_a4_xScoreModeAmplitude) */
 static const MTH_tdxReal AGO3_a4_xScoreModeStep[4] = { 0.0f, 0.0666666701f, 0.0666666701f, 0.0666666701f };
 #define AGO3_C_ulScoreModeFast 2
 #define AGO3_C_ulScoreModeFastest 3
@@ -849,18 +850,18 @@ static MTH_tdxReal AGO3_fn_xTableCos(MTH_tdxReal xRadians)
  * EN: Icon value of row 1 interpolated between xFrom (start) and xTo (end) according to elapsed time */
 static void AGO3_fn_vScoreRow1Slide(MTH_tdxReal xFrom, MTH_tdxReal xTo)
 {
-    MTH_tdxReal xRatio = AGO3_g_xScoreRow1Timer * AGO3_g_xScoreUnknown1693f8;
+    MTH_tdxReal xRatio = AGO3_g_xScoreRow1Timer * AGO3_g_xScoreRow1InvDuration;
 
     AGO3_g_a6_xScoreIconOffset[5] = R3_FMA(1.0f - xRatio, xFrom, xRatio * xTo);
 }
 
-/* 0x27830 Process__24AGO3_DigitalScoreDisplayFv : une trame du compteur (rien si AGO3_g_ulScoreUnknown1694a0) :
+/* 0x27830 Process__24AGO3_DigitalScoreDisplayFv : une trame du compteur (rien si AGO3_g_bScoreFrozen) :
  * apparition ou disparition de la rangée 1 ; défilement des chiffres de la rangée de l'objet vers leurs valeurs
  * fixes (la valeur ajoutée par l'Init s'écoule à la vitesse AGO3_g_a2_xScoreRollRatio, chiffre par chiffre avec
  * retenue) ; ondulation verticale de la rangée ; en mode 3 sur la rangée 1, icône alternée et fond qui tremble ;
  * rebond amorti de la rangée 1.
  *
- * EN: Process__24AGO3_DigitalScoreDisplayFv: one frame of the counter (nothing if AGO3_g_ulScoreUnknown1694a0):
+ * EN: Process__24AGO3_DigitalScoreDisplayFv: one frame of the counter (nothing if AGO3_g_bScoreFrozen):
  * appearance or disappearance of row 1; scrolling of the digits of the object's row toward their fixed
  * values (the value added by the Init flows at speed AGO3_g_a2_xScoreRollRatio, digit by digit with
  * carry); vertical undulation of the row; in mode 3 on row 1, alternated icon and shaking background;
@@ -871,7 +872,7 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
     MTH_tdxReal xFrame, xValue, xStep, xCarry, xDigit, xDiff;
     ubiU32 bCarried, bChanged, ulMode, i;
 
-    if (AGO3_g_ulScoreUnknown1694a0 != 0)
+    if (AGO3_g_bScoreFrozen != 0)
         return;
 
     /* apparition (état 1) ou disparition (état 3) de la rangée 1
@@ -880,17 +881,17 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
         if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Appearing) {
             xValue = AGO3_g_xScoreRow1Timer + AGO_g_xFrameParam;
             AGO3_g_xScoreRow1Timer = xValue;
-            if (!(xValue < AGO3_g_xScoreUnknown1693fc)) {
-                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreUnknown1693fc;
+            if (!(xValue < AGO3_g_xScoreRow1Duration)) {
+                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreRow1Duration;
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Shown;
             }
             AGO3_fn_vScoreRow1Slide(AGO3_g_a6_xScoreIconOffset[1], AGO3_g_a6_xScoreIconOffset[3]);
         } else if (AGO3_g_ulScoreRow1State == AGO3_C_ulRow1Disappearing) {
             xValue = AGO3_g_xScoreRow1Timer + AGO_g_xFrameParam;
             AGO3_g_xScoreRow1Timer = xValue;
-            if (!(xValue < AGO3_g_xScoreUnknown1693fc)) {
+            if (!(xValue < AGO3_g_xScoreRow1Duration)) {
                 AGO3_g_ulScoreRow1State = AGO3_C_ulRow1Hidden;
-                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreUnknown1693fc;
+                AGO3_g_xScoreRow1Timer = AGO3_g_xScoreRow1Duration;
                 AGO3_g_bScoreRow1Visible = 0;
             }
             AGO3_fn_vScoreRow1Slide(AGO3_g_a6_xScoreIconOffset[3], AGO3_g_a6_xScoreIconOffset[1]);
@@ -920,7 +921,7 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] = 0.0f;
             AGO3_g_a2_xScoreRollRatio[p_stThis->ulScoreIndex] = 0.0f;
             for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
-                AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i] = 0.0f;
+                AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i] = 0.0f;
                 AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] =
                     (MTH_tdxReal)(ubiS32)AGO3_g_a2_a5_ulScoreDigits[p_stThis->ulScoreIndex][i];
             }
@@ -932,24 +933,24 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             xCarry = 0.0f;
             AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] =
                 AGO3_g_a2_xScoreRollTotal[p_stThis->ulScoreIndex] - xStep;
-            p_stThis->xUnknown28 = p_stThis->xUnknown28 + xStep;
-            p_stThis->ulUnknown24 = AGO3_fn_ulFloatToU32(p_stThis->xUnknown28);
+            p_stThis->xRolled = p_stThis->xRolled + xStep;
+            p_stThis->ulRolledInt = AGO3_fn_ulFloatToU32(p_stThis->xRolled);
             bChanged = 0;
             if (xStep > xCarry) {
                 /* montée : un chiffre qui passe 9 retombe et reporte la retenue sur le suivant (seulement si la
                  * partie entière écoulée a changé depuis le dernier report)
                  * EN: rising: a digit that passes 9 wraps and carries to the next one (only if the elapsed
                  * integer part has changed since the last carry) */
-                bCarried = p_stThis->ulUnknown24 != p_stThis->ulUnknown40;
+                bCarried = p_stThis->ulRolledInt != p_stThis->ulLastCarryUp;
                 for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
-                    MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
+                    MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i];
                     MTH_tdxReal *p_xDigit;
 
                     *p_xRest = *p_xRest + xCarry;
-                    xValue = AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
+                    xValue = AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i];
                     xDiff = xValue - xStep;
                     xStep = xDiff >= 0.0f ? xStep : xValue;
-                    AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i] = xValue - xStep;
+                    AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i] = xValue - xStep;
                     AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] =
                         AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] + xStep;
                     p_xDigit = &AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i];
@@ -965,20 +966,20 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
                     }
                 }
                 if (bChanged)
-                    p_stThis->ulUnknown40 = p_stThis->ulUnknown24;
+                    p_stThis->ulLastCarryUp = p_stThis->ulRolledInt;
             } else if (xStep < xCarry) {
                 /* descente : un chiffre qui passe sous 0 remonte et emprunte au suivant
                  * EN: falling: a digit that goes below 0 wraps up and borrows from the next one */
-                bCarried = p_stThis->ulUnknown24 != p_stThis->ulUnknown44;
+                bCarried = p_stThis->ulRolledInt != p_stThis->ulLastBorrowDown;
                 for (i = 0; i < AGO3_C_ulScoreMaxDigits; i++) {
-                    MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
+                    MTH_tdxReal *p_xRest = &AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i];
                     MTH_tdxReal *p_xDigit;
 
                     *p_xRest = *p_xRest - xCarry;
-                    xValue = AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i];
+                    xValue = AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i];
                     xDiff = xStep - xValue;
                     xStep = xDiff >= 0.0f ? xStep : xValue;
-                    AGO3_g_a2_a5_xScoreUnknown1693d0[p_stThis->ulScoreIndex][i] = xValue - xStep;
+                    AGO3_g_a2_a5_xScoreRemainingDigits[p_stThis->ulScoreIndex][i] = xValue - xStep;
                     AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] =
                         AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i] + xStep;
                     p_xDigit = &AGO3_g_a2_a5_xScoreRollingDigits[p_stThis->ulScoreIndex][i];
@@ -994,15 +995,15 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
                     }
                 }
                 if (bChanged)
-                    p_stThis->ulUnknown44 = p_stThis->ulUnknown24;
+                    p_stThis->ulLastBorrowDown = p_stThis->ulRolledInt;
             }
         }
 
         /* mode selon la durée du défilement, ondulation verticale de la rangée
          * EN: mode according to the scroll duration, vertical undulation of the row */
-        if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreUnknownafe0[0])
+        if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreModeThreshold[0])
             p_stThis->ulNbDigits = AGO3_C_ulScoreModeFast;
-        if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreUnknownafe0[1])
+        if (AGO3_g_xScoreRollTime > AGO3_g_a2_xScoreModeThreshold[1])
             p_stThis->ulNbDigits = AGO3_C_ulScoreModeFastest;
         AGO3_g_xScoreRollTime = AGO3_g_xScoreRollTime + AGO_g_xFrameParam;
         {
@@ -1014,7 +1015,7 @@ void AGO3_DigitalScoreDisplay_vProcess(void *p_vThis)
             ulMode = p_stThis->ulNbDigits;
             xSteps = (MTH_tdxReal)AGO3_fn_ulFloatToU32(xFactor * xRolling);
             xValue = -R3_FMS(xSteps, AGO3_a4_xScoreModeStep[ulMode], xRolling) * xFactor;
-            AGO3_g_a2_xScoreRowY[ulIndex] = AGO3_fn_xTableCos(xValue) * AGO3_g_a4_xScoreUnknownafd0[ulMode];
+            AGO3_g_a2_xScoreRowY[ulIndex] = AGO3_fn_xTableCos(xValue) * AGO3_g_a4_xScoreModeAmplitude[ulMode];
         }
 
         /* mode 3 sur la rangée 1 : icône alternée, fond du compteur qui tremble
@@ -1131,8 +1132,8 @@ void AGO3_HurricaneUpper_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_
         p_stThis->bLevelsInitialized = 1;
     }
     p_stThis->xAngle = R3_FMA(AGO3_C_x2Pi, AGO3_C_xHurricaneSpin * AGO_g_xFrameParam, p_stThis->xAngle);
-    p_stThis->ulUnknown478 = 1;
-    p_stThis->xUnknown48c = 0.0f;
+    p_stThis->bInitThisFrame = 1;
+    p_stThis->xStepTimer = 0.0f;
 }
 
 /* ==== AGO3_Chain ========================================================================================= */
@@ -1151,9 +1152,9 @@ typedef struct AGO3_tdstChain {
                                                * EN: +0x5c (the squared length goes there first, then the length) */
     MTH_tdxReal xHalfLength2;                 /* +0x60 */
     MTH_tdxReal xSize;                        /* +0x64 */
-    MTH_tdxReal xWidth;                       /* +0x68 0,2 (× AGO_g_xUnknown28cb4 s'il est non nul et que les UV
+    MTH_tdxReal xWidth;                       /* +0x68 0,2 (× AGO_g_xCustomIconParam s'il est non nul et que les UV
                                                  d'icône sont imposées)
-                                                 EN: +0x68 0.2 (× AGO_g_xUnknown28cb4 if it is non-zero and the icon
+                                                 EN: +0x68 0.2 (× AGO_g_xCustomIconParam if it is non-zero and the icon
                                                  UVs are imposed) */
 } AGO3_tdstChain;
 R3_CHECK_OFFSET(AGO3_tdstChain, xWidth, 0x68);
@@ -1224,7 +1225,7 @@ void AGO3_Chain_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstVecto
     p_stThis->xSize = xSize;
     p_stThis->xWidth = AGO3_C_xChainWidth;
     if (AGO_g_bUseCustomIconUVs != 0) {
-        xFactor = AGO_g_xUnknown28cb4;
+        xFactor = AGO_g_xCustomIconParam;
         if (0.0f == xFactor)
             xFactor = 1.0f;
         p_stThis->xWidth = p_stThis->xWidth * xFactor;
@@ -1336,7 +1337,7 @@ void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tds
 #define AGO3_M_FistNext(i) (((i) + 1) & AGO3_C_ulFistSpriteMask)
 #endif
 #define AGO3_C_ulFistMaxSteps 5
-#define AGO3_C_xFistSpriteUnknown04 300.0f
+#define AGO3_C_xFistSpriteInitialAlpha 300.0f
 #define AGO3_C_xFistSideOffset 0.02f          /* décalage latéral des anneaux, et Z de base des côtés
                                                * EN: lateral offset of the rings, and base Z of the sides */
 #define AGO3_C_xFistSideZRange 0.08f
@@ -1352,7 +1353,7 @@ void AGO3_ScrollMatUV_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tds
 
 typedef struct AGO3_tdstFistSmoke {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
+    MTH_tdxReal xInitialSize;                 /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x28 - 0x24];
     ubiU32 a2_ulCount[AGO3_C_ulFistNbSides];  /* +0x28 points reçus de chaque côté
                                                * EN: +0x28 points received on each side */
@@ -1363,7 +1364,7 @@ typedef struct AGO3_tdstFistSmoke {
 
 typedef struct AGO3_tdstTurningFistSmoke {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 (supposé) | EN: +0x20 (assumed) */
+    MTH_tdxReal xInitialSize;                 /* +0x20 (supposé) | EN: +0x20 (assumed) */
     ubiU8 aUnknown24[0x28 - 0x24];
     ubiU32 a2_ulCount[AGO3_C_ulFistNbSides];  /* +0x28 */
     ubiU32 a2_ulCurrent[AGO3_C_ulFistNbSides]; /* +0x30 */
@@ -1416,8 +1417,8 @@ void AGO3_FistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3D_tdstV
      * 0 are those of side 1, and those of side 1 overflow the object (51 264 bytes allocated). 50 probably intended. */
     ulIndex = p_stThis->a2_ulCurrent[ulSide];
     p_stSprite = &p_stThis->a2_a50_stSprites[ulSide][0] + ulIndex;
-    p_stSprite->xSpeed = p_stThis->xSpeed;
-    p_stSprite->xUnknown04 = AGO3_C_xFistSpriteUnknown04;
+    p_stSprite->xSize = p_stThis->xInitialSize;
+    p_stSprite->xAlpha = AGO3_C_xFistSpriteInitialAlpha;
     p_stSprite->stCenter.xX = p_stPos1->xX;
     p_stSprite->stCenter.xY = p_stPos1->xY;
     p_stSprite->stCenter.xZ = p_stPos1->xZ;
@@ -1535,7 +1536,7 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
         AGO3_g_a2_stTurningFistOrigin[ulSide].xX = p_stThis->stPart.stPosition.xX;
         AGO3_g_a2_stTurningFistOrigin[ulSide].xY = p_stThis->stPart.stPosition.xY;
         AGO3_g_a2_stTurningFistOrigin[ulSide].xZ = p_stThis->stPart.stPosition.xZ;
-        AGO3_g_a2_stTurningFistOrigin[ulSide].xW = p_stThis->stPart.xUnknown10;
+        AGO3_g_a2_stTurningFistOrigin[ulSide].xW = p_stThis->stPart.xPositionW;
         AGO3_g_a2_stTurningFistDir[ulSide].xX = p_stPos2->xX;
         AGO3_g_a2_stTurningFistDir[ulSide].xY = p_stPos2->xY;
         AGO3_g_a2_stTurningFistDir[ulSide].xZ = p_stPos2->xZ;
@@ -1552,8 +1553,8 @@ void AGO3_TurningFistSmoke_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH3
      * EN: sic: indices modulo 64 for 50 sprites per side, like AGO3_FistSmoke */
     ulIndex = p_stThis->a2_ulCurrent[ulSide];
     p_stSprite = &p_stThis->a2_a50_stSprites[ulSide][0] + ulIndex;
-    p_stSprite->xSpeed = p_stThis->xSpeed;
-    p_stSprite->xUnknown04 = AGO3_C_xFistSpriteUnknown04;
+    p_stSprite->xSize = p_stThis->xInitialSize;
+    p_stSprite->xAlpha = AGO3_C_xFistSpriteInitialAlpha;
     p_stSprite->stCenter.xX = p_stPos1->xX;
     p_stSprite->stCenter.xY = p_stPos1->xY;
     p_stSprite->stCenter.xZ = p_stPos1->xZ;
@@ -1679,13 +1680,13 @@ void AGO3_WaveEnvelopedFist_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH
     p_stThis->a2_ulColor[ulSide] = ((ubiU32)(AGO3_C_lWaveFistColorBase - lRed) << 16 | AGO3_C_ulWaveFistAlpha) |
                                    (ubiU32)(AGO3_C_lWaveFistColorBase - lGreen) << 8 |
                                    (ubiU32)(AGO3_C_lWaveFistColorBase - lBlue);
-    p_stEntry->xSpeed = p_stThis->xSpeed;
-    p_stEntry->xUnknown04 = AGO3_C_xFistSpriteUnknown04;
+    p_stEntry->xSize = p_stThis->xInitialSize;
+    p_stEntry->xAlpha = AGO3_C_xFistSpriteInitialAlpha;
     p_stEntry->stPosition.xX = p_stPos1->xX;
     p_stEntry->stPosition.xY = p_stPos1->xY;
     p_stEntry->stPosition.xZ = p_stPos1->xZ;
     AGO_Define_OrthogonalVectors(p_stPos2, &p_stEntry->stOrtho1, &p_stEntry->stOrtho2);
-    p_stEntry->ulUnknown2c = 0;
+    p_stEntry->ulNbSteps = 0;
     p_stThis->a2_ulCurrent[ulSide] = (p_stThis->a2_ulCurrent[ulSide] + 1) & (AGO3_C_ulWaveFistNbEntries - 1);
     p_stThis->a2_ulCount[ulSide] = p_stThis->a2_ulCount[ulSide] + 1;
 }
@@ -1701,7 +1702,7 @@ void AGO3_WaveEnvelopedFist_vInit(void *p_vThis, MTH3D_tdstVector *p_stPos1, MTH
 MTH_tdxReal AGO3_g_a2_a5_stScoreDigitPos[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits][2];   /* données+0x169448 */
 ubiU32 AGO3_g_a2_a5_ulScoreDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1694a8 */
 MTH_tdxReal AGO3_g_a2_a5_xScoreRollingDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1693a8 */
-MTH_tdxReal AGO3_g_a2_a5_xScoreUnknown1693d0[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1693d0 */
+MTH_tdxReal AGO3_g_a2_a5_xScoreRemainingDigits[AGO3_C_ulScoreNbRows][AGO3_C_ulScoreMaxDigits];   /* données+0x1693d0 */
 MTH_tdxReal AGO3_g_a2_stScoreDigitSize[AGO3_C_ulScoreNbRows][2];   /* données+0x169410 */
 AGO3_tdstCVector AGO3_g_a2_stTurningFistDir[AGO3_C_ulFistNbSides];   /* données+0x169540 */
 AGO3_tdstCVector AGO3_g_a2_stTurningFistOrigin[AGO3_C_ulFistNbSides];   /* données+0x169510 */
@@ -1711,23 +1712,24 @@ MTH_tdxReal AGO3_g_a2_xScoreRollSpeed[AGO3_C_ulScoreNbRows];   /* données+0x169
 MTH_tdxReal AGO3_g_a2_xScoreRollTotal[AGO3_C_ulScoreNbRows];   /* données+0x169390 */
 MTH_tdxReal AGO3_g_a2_xScoreRowRolling[AGO3_C_ulScoreNbRows];   /* données+0x1693a0 */
 MTH_tdxReal AGO3_g_a2_xScoreRowY[AGO3_C_ulScoreNbRows];   /* données+0x169378 */
-MTH_tdxReal AGO3_g_a2_xScoreUnknownafe0[2] = {0x1.0000000000000p+1f, 0x1.0000000000000p+2f};   /* données+0xafe0 */
+MTH_tdxReal AGO3_g_a2_xScoreModeThreshold[2] = {0x1.0000000000000p+1f, 0x1.0000000000000p+2f};   /* données+0xafe0 */
 MTH_tdxReal AGO3_g_a4_xScoreBackgroundRect[4];   /* données+0x169360 */
 MTH_tdxReal AGO3_g_a4_xScoreIconSize[4];   /* données+0x169438 */
-MTH_tdxReal AGO3_g_a4_xScoreUnknownafd0[4] = {0, 0x1.0000000000000p-1f, 0x1.6666660000000p-1f, 0x1.0000000000000p+0f};   /* données+0xafd0 */
+MTH_tdxReal AGO3_g_a4_xScoreModeAmplitude[4] = {0, 0x1.0000000000000p-1f, 0x1.6666660000000p-1f,
+                                               0x1.0000000000000p+0f};   /* données+0xafd0 */
 MTH_tdxReal AGO3_g_a6_xScoreIconOffset[6];   /* données+0x169420 */
 ubiU32 AGO3_g_bDigitalScoreVisible = 0x1u;   /* données+0xafc8 */
 ubiU32 AGO3_g_bScoreRow1Visible;   /* données+0xafcc */
 MTH3D_tdstVector AGO3_g_stChainLastPoint;   /* données+0x1694fc */
 ubiU32 AGO3_g_ulScoreIconIndex = 0x1u;   /* données+0xafe8 */
 ubiU32 AGO3_g_ulScoreRow1State;   /* données+0x169404 */
-ubiU32 AGO3_g_ulScoreUnknown1694a0;   /* données+0x1694a0 */
+ubiU32 AGO3_g_bScoreFrozen;   /* données+0x1694a0 */
 MTH_tdxReal AGO3_g_xScoreIconPhase;   /* données+0x169358 */
 MTH_tdxReal AGO3_g_xScoreIconTimer;   /* données+0x169370 */
 MTH_tdxReal AGO3_g_xScoreRollTime;   /* données+0x169380 */
 MTH_tdxReal AGO3_g_xScoreRow1Timer;   /* données+0x169408 */
 MTH_tdxReal AGO3_g_xScoreScale;   /* données+0x169498 */
 MTH_tdxReal AGO3_g_xScoreSizeReference;   /* données+0x169400 */
-MTH_tdxReal AGO3_g_xScoreUnknown1693f8;   /* données+0x1693f8 */
-MTH_tdxReal AGO3_g_xScoreUnknown1693fc;   /* données+0x1693fc */
+MTH_tdxReal AGO3_g_xScoreRow1InvDuration;   /* données+0x1693f8 */
+MTH_tdxReal AGO3_g_xScoreRow1Duration;   /* données+0x1693fc */
 #endif /* R3_NATIVE */

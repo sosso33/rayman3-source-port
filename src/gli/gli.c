@@ -1570,8 +1570,8 @@ void GLI_vAddInternalLightToViewport(GLD_tdstViewportAttributes *p_stVpt, MTH3D_
 #define GLI_C_lPictureSize 512               /* capture d'écran : 512 x 512, 3 octets par pixel
                                               * EN: screenshot: 512 x 512, 3 bytes per pixel */
 #define GLI_C_ucPictureBytesPerPixel 3
-#define GLI_C_ulPictureUnknown10 888         /* valeur écrite à +0x10 (rôle inconnu)
-                                              * EN: value written at +0x10 (role unknown) */
+#define GLI_C_ulPictureFormat888 888         /* ulFormat : 8 bits par composante
+                                              * EN: ulFormat: 8 bits per component */
 #define GLI_C_ucTexOpShadow 3                /* opérateur du matériau d'ombre (GLI_C_ucTexOpModulateAlpha)
                                               * EN: shadow material operator (GLI_C_ucTexOpModulateAlpha) */
 #define GLI_C_xShadowAlpha 0.7f
@@ -1723,7 +1723,7 @@ void GLI_vTakePicture(void)
     p_stPicture->ulHeight = GLI_C_lPictureSize;
     p_stPicture->ucUnknown4 = 0;
     p_stPicture->ucBytesPerPixel = GLI_C_ucPictureBytesPerPixel;
-    p_stPicture->ulUnknown10 = GLI_C_ulPictureUnknown10;
+    p_stPicture->ulFormat = GLI_C_ulPictureFormat888;
     p_stPicture->p_vData = HMU_fn_p_vMalloc(GLI_C_lPictureSize * GLI_C_lPictureSize * GLI_C_ucPictureBytesPerPixel,
                                             1);
     hDev = GAM_g_stEngineStructure.swDisplayDevice;
@@ -1751,7 +1751,7 @@ void GLI_fn_vUnallocAllTextures(void)
 void GLI_vIniTextRead(void)
 {
     GLI_fn_vUnallocAllTextures();
-    GLI_g_ulTextReadUnknown = 0;
+    GLI_g_ulTextReadNbTextures = 0;
 }
 
 /* 0x12bd40 : taille totale des textures d'un canal | EN: total size of a channel's textures */
@@ -2673,7 +2673,7 @@ void GLI_fn_vDisplayShadowVolume(GLD_tdstViewportAttributes *p_stVpt)
     GLI_vSetSendingACharacter(0);
     GLI_BIG_GLOBALS->p_stCurrentCamera = (GLI_tdstCamera *)p_stSpecific->p_stCam;
     GLI_vDraw2DRectangleWithColor(0.0f, (float)p_stVpt->ulWidth, 0.0f,
-                                  (float)p_stVpt->ulUnknown00, GLI_g_p_stShadowMaterial,
+                                  (float)p_stVpt->ulInitialHeight, GLI_g_p_stShadowMaterial,
                                   GLI_C_ulShadowColor);
     GLI_fn_vDisableStencil(p_stVpt);
 }
@@ -4353,7 +4353,7 @@ ubiU32 GLI_g_ulNbShadowFaces;   /* données+0x1de778 */
 ubiU32 GLI_g_ulOutlineColor = 0xffff0000u;   /* données+0x10378 */
 ubiU32 GLI_g_ulShadowOpaqueFlag;   /* données+0x44a8 */
 ubiU32 GLI_g_ulTEXCurrentMemoryChannel;   /* données+0x1deb14 */
-ubiU32 GLI_g_ulTextReadUnknown;   /* données+0x1deb30 */
+ubiU32 GLI_g_ulTextReadNbTextures;   /* données+0x1deb30 */
 MTH_tdxReal GLI_g_xFadeSpeed;   /* données+0x18b3cc */
 MTH_tdxReal GLI_g_xFadeStartTime;   /* données+0x18b3d4 */
 MTH_tdxReal GLI_g_xFadeStartValue;   /* données+0x18b3d8 */

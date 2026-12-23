@@ -561,7 +561,7 @@ ubiS16 INO_fn_wLinkMouseWithGLD(stDevice *p_stDevice, ubiS16 swGLDDevice)
     INO_M_p_stMouseState(p_stDevice)->ucFlags |= INO_C_ucStateLinkedToGLD;
     p_stState->swGLDDevice = swGLDDevice;
     p_stState->xUnknown2c = 1.0f;
-    p_stState->xUnknown3c = 1.0f;
+    p_stState->xSensitivity = 1.0f;
     p_stState->xX = 0.0f;
     p_stState->xY = 0.0f;
     SetCursorPos(0, 0);

@@ -1349,8 +1349,8 @@ void GLI_DRV_xSendElementTIToClip_TRIANGLES(void *p_vElement)
     if (p_stElement->lValue4c != GLI_C_lNoForcedStage)
         ulIndex = (ubiU32)p_stElement->lValue4c;
     p_stMat = GLI_BIG_GLOBALS->p_stCurrentAnimatedMaterial;
-    if (p_stMat->ulLastModified > p_stData->ulUnknown00) {
-        p_stData->ulUnknown00 = p_stMat->ulLastModified;
+    if (p_stMat->ulLastModified > p_stData->ulMaterialLastModified) {
+        p_stData->ulMaterialLastModified = p_stMat->ulLastModified;
         if (GLI_g_p_stCurrentIPO != NULL)
             GLI_vApplyChangesToObjectRLI(GLI_g_p_stCurrentIPO);
     }
@@ -1375,7 +1375,7 @@ void GLI_DRV_xSendElementTIToClip_TRIANGLES(void *p_vElement)
                 goto L_Draw;
             if (bAlphaFromVT == 1 &&
                 (((MTH_tdxReal **)p_stObj->d_dfVertexTransparency)[p_stStage->ulVTSource] == NULL ||
-                 GLI_BIG_GLOBALS->ulUnknown5a590 != 0)) {
+                 GLI_BIG_GLOBALS->bLightMapSent != 0)) {
                 /* plus de transparence : sommets remis opaques
                  * EN: no more transparency: vertices set back to opaque */
                 ubiU8 *p_ucVertex;
@@ -1393,7 +1393,7 @@ void GLI_DRV_xSendElementTIToClip_TRIANGLES(void *p_vElement)
                 } while (--ulNb != 0);
                 IDirect3DVertexBuffer8_Unlock(p_stData->p_stVertexBuffer);
             }
-            if (GLI_BIG_GLOBALS->ulUnknown5a590 == 0 &&
+            if (GLI_BIG_GLOBALS->bLightMapSent == 0 &&
                 GLI_fn_d_p_xVertexTransparency()[p_stElement->hMaterial->a_stMultiMaterial[ulIndex].ulVTSource] != NULL) {
                 /* alpha de chaque sommet = 255 × transparence de son point
                  * EN: alpha of each vertex = 255 × transparency of its point */

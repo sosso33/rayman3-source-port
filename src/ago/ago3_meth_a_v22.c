@@ -86,9 +86,9 @@ typedef struct AGO3_tdstOrientedTarget {
                                                  position du personnage principal
                                                  EN: +0x20 second vector received; replaced at each display by the
                                                  position of the main character */
-    MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xUnknown28cb4 degrés si les
+    MTH_tdxReal xAngle;                       /* +0x2c 30° à la construction ; AGO_g_xCustomIconParam degrés si les
                                                  UV d'icône sont imposées : inclinaison vers la caméra
-                                                 EN: +0x2c 30° at construction; AGO_g_xUnknown28cb4 degrees if the
+                                                 EN: +0x2c 30° at construction; AGO_g_xCustomIconParam degrees if the
                                                  icon UVs are imposed: tilt toward the camera */
     MTH_tdxReal xSize;                        /* +0x30 */
     MTH3D_tdstVector a4_stCorners[4];         /* +0x34 coins du quadrilatère dessiné

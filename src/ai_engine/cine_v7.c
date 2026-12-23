@@ -90,7 +90,7 @@ void fn_vStopEngineCinematics(CINE_tdstCine_ *p_stCine)
              * CINE_CheckEndCineActor
              * EN: sic: the test is on field +0x138 and not on p_stReflexComport (+0x148), as in
              * CINE_CheckEndCineActor */
-            if (p_stActor->bChangeReflexComport != 0 && p_stActor->p_vUnknown138 != NULL) {
+            if (p_stActor->bChangeReflexComport != 0 && p_stActor->p_stReflexBegin != NULL) {
                 p_stMind = M_hEngineObject(hSO)->h_Brain->p_stMind;
                 fn_vInternalChangeComportProcedure(p_stMind->p_stReflex, p_stActor->p_stReflexComport,
                                                    p_stMind->bDoingIntel != 0);

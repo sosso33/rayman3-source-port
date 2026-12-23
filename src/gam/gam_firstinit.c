@@ -256,7 +256,7 @@ void fn_vFirstInitEngine(void)
     fn_vFirstTimeInitCollisionGeometricObject();
     MAT_fn_vSetIdentity(&M_stEngine.stMatrix620);
     MAT_fn_vSetIdentity(&M_stEngine.stMatrix674);
-    M_stEngine.ucUnknown1b3d = 0;
+    M_stEngine.bRestoreSavedMatrices = 0;
     fn_vInitWaterStreakEffect();
     HIE_fn_vCreateMatrixStack();
     fn_vInitInGameMenu2D();

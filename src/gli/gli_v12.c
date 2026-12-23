@@ -348,8 +348,8 @@ void GLI_vSendEITToSpriteGenerator(GEO_tdstElementIndexedTriangles *p_stElement)
 #define GLI_C_ulPoolSystemMemV12 2              /* D3DPOOL_SYSTEMMEM */
 #define GLI_C_ucDX8BufferCreatingV12 0x02       /* GLI_g_a_ucDownloadBuffer[0] : création de tampon en cours
                                                  * EN: GLI_g_a_ucDownloadBuffer[0]: buffer creation in progress */
-#define GLI_C_ulElementDataArray 2              /* GLI_tdstDX8ElementData.ulUnknown00 (comme 0x11cc70)
-                                                 * EN: GLI_tdstDX8ElementData.ulUnknown00 (like 0x11cc70) */
+#define GLI_C_ulInitialLastModified 2           /* GLI_tdstDX8ElementData.ulMaterialLastModified (comme 0x11cc70)
+                                                 * EN: GLI_tdstDX8ElementData.ulMaterialLastModified (like 0x11cc70) */
 #define GLI_C_xArrayLightMapU 0.5f              /* coordonnée fixe des cartes d'éclairage
                                                  * EN: fixed lightmap coordinate */
 #define GLI_C_xArrayAlphaScale 255.0f
@@ -361,9 +361,9 @@ extern ubiS32 GLI_g_bGeometricArrayColorStreams;
 extern ubiS32 GLI_g_lGeometricArrayNbStages;
 extern ubiS32 GLI_g_lGeometricArrayNbUVSets;
 extern ubiS32 GLI_g_a2_lGeometricArrayNbVertices[GLI_C_lNbGeometricArraysV12];
-extern ubiS32 GLI_g_lGeometricArrayUnknownEC;
-extern ubiS32 GLI_g_lGeometricArrayUnknownF0;
-extern ubiS32 GLI_g_lGeometricArrayUnknownF4;
+extern ubiS32 GLI_g_lGeometricArrayNbVertices;
+extern ubiS32 GLI_g_lGeometricArrayNbColors;
+extern ubiS32 GLI_g_lGeometricArrayNbWords;
 extern ubiS32 GLI_g_lGeometricArrayVertexSize;
 extern IDirect3DVertexBuffer8 *GLI_g_a5x2_p_stGeometricArrayColorVB[GLI_C_lMaxColorStreamsV12][GLI_C_lNbGeometricArraysV12];
 extern IDirect3DVertexBuffer8 *GLI_g_a2_p_stGeometricArrayVB[GLI_C_lNbGeometricArraysV12];
@@ -541,18 +541,18 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
     }
 
     /* tableau courant plein : passage au suivant | EN: current array full: move to the next */
-    if ((ubiU32)GLI_g_lGeometricArrayUnknownEC
+    if ((ubiU32)GLI_g_lGeometricArrayNbVertices
         >= (ubiU32)GLI_g_a2_lGeometricArrayNbVertices[GLI_g_cCurrentGeometricArray]) {
         GLI_g_cCurrentGeometricArray = (ubiS8)((ubiU8)GLI_g_cCurrentGeometricArray + 1);
-        GLI_g_lGeometricArrayUnknownF4 = 0;
-        GLI_g_lGeometricArrayUnknownF0 = 0;
-        GLI_g_lGeometricArrayUnknownEC = 0;
+        GLI_g_lGeometricArrayNbWords = 0;
+        GLI_g_lGeometricArrayNbColors = 0;
+        GLI_g_lGeometricArrayNbVertices = 0;
     }
     if (IDirect3DVertexBuffer8_Lock(GLI_M_p_stArrayVB(), 0, 0, &p_ucVertex, D3DLOCK_DISCARD) < 0) {
         GLI_fn_vReleaseArrayBuffers(p_stIndexBuffer);
         return GLI_fn_lEndArrayCreation(0);
     }
-    p_ucVertex += GLI_g_lGeometricArrayUnknownF4 * 4;
+    p_ucVertex += GLI_g_lGeometricArrayNbWords * 4;
     if (GLI_g_bGeometricArrayColorStreams != 0) {
         for (xStage = 0; xStage < GLI_g_lGeometricArrayNbStages; xStage++) {
             if (IDirect3DVertexBuffer8_Lock(GLI_M_p_stArrayColorVB(xStage), 0, 0, (ubiU8 **)&a5_p_ulColor[xStage],
@@ -560,7 +560,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 GLI_fn_vReleaseArrayBuffers(p_stIndexBuffer);
                 return GLI_fn_lEndArrayCreation(0);
             }
-            a5_p_ulColor[xStage] += GLI_g_lGeometricArrayUnknownF0;
+            a5_p_ulColor[xStage] += GLI_g_lGeometricArrayNbColors;
         }
     }
 
@@ -577,9 +577,9 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
         return GLI_fn_lEndArrayCreation(0);
     }
     p_stData->ulVertexFormat = GLI_g_ulGeometricArrayFVF;
-    p_stData->ulFirstVertex = (ubiU32)GLI_g_lGeometricArrayUnknownEC;
-    p_stData->ulUnknown38 = (ubiU32)GLI_g_lGeometricArrayUnknownEC;
-    p_stData->ulUnknown00 = GLI_C_ulElementDataArray;
+    p_stData->ulFirstVertex = (ubiU32)GLI_g_lGeometricArrayNbVertices;
+    p_stData->ulFirstSharedVertex = (ubiU32)GLI_g_lGeometricArrayNbVertices;
+    p_stData->ulMaterialLastModified = GLI_C_ulInitialLastModified;
     p_stData->p_stVertexBuffer = GLI_M_p_stArrayVB();
     p_stData->p_stIndexBuffer = p_stIndexBuffer;
     p_stData->ulVertexStride = (ubiU32)GLI_g_lGeometricArrayVertexSize * 4;
@@ -658,15 +658,15 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
             *p_uwIndex = (ubiU16)xNbDone;
             R3_MemMove(p_ucVertex, &p_stObj->d_stListOfPoints[*p_xFace], sizeof(MTH3D_tdstVector));
             p_ucVertex += sizeof(MTH3D_tdstVector);
-            GLI_g_lGeometricArrayUnknownF4 += 3;
+            GLI_g_lGeometricArrayNbWords += 3;
             R3_MemMove(p_ucVertex, &p_stObj->d_stListOfPointsNormals[*p_xFace], sizeof(MTH3D_tdstVector));
             p_ucVertex += sizeof(MTH3D_tdstVector);
-            GLI_g_lGeometricArrayUnknownF4 += 3;
+            GLI_g_lGeometricArrayNbWords += 3;
             /* couleur dans le sommet (sans flux séparés) | EN: color in the vertex (without separate streams) */
             if (hISI != NULL && GLI_g_bGeometricArrayColorStreams == 0) {
                 *(ubiU32 *)p_ucVertex = GLI_fn_ulArrayColor(p_stElement, d_ulColors, *p_xFace);
                 p_ucVertex += sizeof(ubiU32);
-                GLI_g_lGeometricArrayUnknownF4 += 1;
+                GLI_g_lGeometricArrayNbWords += 1;
             }
             /* coordonnées de chaque jeu | EN: coordinates of each set */
             for (xSet = 0; xSet < p_stElement->xNbUVSets; xSet++) {
@@ -675,7 +675,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 *(ACP_tdst2DUVValues *)p_ucVertex =
                     p_stElement->d_stListOfUV[p_xUV[xSet * p_stElement->xNbFaces * 3]];
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
             }
             /* flux de couleurs des étages du matériau | EN: color streams of the material stages */
             for (xStage = 0; xStage < (ubiS32)p_stElement->hMaterial->ulNbTextureStages; xStage++) {
@@ -708,7 +708,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 ((float *)p_ucVertex)[0] = GLI_C_xArrayLightMapU;
                 ((float *)p_ucVertex)[1] = d_xLightMapU[*p_xFace];
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
                 if (GLI_g_bGeometricArrayColorStreams != 0) {
                     if (GLI_fn_bLightMapColorMode(p_stElement->ulMultiTextureMode) && d_ulLightMapColors != NULL)
                         *a5_p_ulColor[xStage] = GLI_fn_ulArrayColor(p_stElement, d_ulLightMapColors, *p_xFace);
@@ -722,7 +722,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
             for (xSet = hISI != NULL ? p_stElement->xNbUVSets + 1 : p_stElement->xNbUVSets;
                  xSet < GLI_g_lGeometricArrayNbUVSets; xSet++) {
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
             }
             /* étages restants du tableau : couleur précalculée, alpha des sommets pour les 4 premiers
              * EN: remaining stages of the array: precomputed color, vertex alpha for the first 4 */
@@ -741,9 +741,9 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 a5_p_ulColor[xStage]++;
             }
             if (GLI_g_bGeometricArrayColorStreams != 0)
-                GLI_g_lGeometricArrayUnknownF0 += 1;
+                GLI_g_lGeometricArrayNbColors += 1;
             xNbDone++;
-            GLI_g_lGeometricArrayUnknownEC += 1;
+            GLI_g_lGeometricArrayNbVertices += 1;
         }
     } else {
         /* bande de triangles préparée : sommets dans l'ordre de l'élément
@@ -757,16 +757,16 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
             R3_MemMove(p_ucVertex, &p_stObj->d_stListOfPoints[p_stElement->d_xStripPoints[xVertex]],
                        sizeof(MTH3D_tdstVector));
             p_ucVertex += sizeof(MTH3D_tdstVector);
-            GLI_g_lGeometricArrayUnknownF4 += 3;
+            GLI_g_lGeometricArrayNbWords += 3;
             R3_MemMove(p_ucVertex, &p_stObj->d_stListOfPointsNormals[p_stElement->d_xStripPoints[xVertex]],
                        sizeof(MTH3D_tdstVector));
             p_ucVertex += sizeof(MTH3D_tdstVector);
-            GLI_g_lGeometricArrayUnknownF4 += 3;
+            GLI_g_lGeometricArrayNbWords += 3;
             if (hISI != NULL && GLI_g_bGeometricArrayColorStreams == 0) {
                 *(ubiU32 *)p_ucVertex =
                     GLI_fn_ulArrayColor(p_stElement, d_ulColors, p_stElement->d_xStripPoints[xVertex]);
                 p_ucVertex += sizeof(ubiU32);
-                GLI_g_lGeometricArrayUnknownF4 += 1;
+                GLI_g_lGeometricArrayNbWords += 1;
             }
             for (xSet = 0; xSet < p_stElement->xNbUVSets; xSet++) {
                 d_xVertexIndices[(p_stElement->xNbUVSets + 1) * xVertex + xSet + 1] =
@@ -774,7 +774,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 *(ACP_tdst2DUVValues *)p_ucVertex =
                     p_stElement->d_stListOfUV[p_stElement->d_xStripUVs[xVertex * p_stElement->xNbUVSets + xSet]];
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
             }
             xStageMax = p_stElement->hMaterial->ulNbTextureStages != 0
                             ? (ubiS16)p_stElement->hMaterial->ulNbTextureStages : 1;
@@ -796,7 +796,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                 ((float *)p_ucVertex)[0] = GLI_C_xArrayLightMapU;
                 ((float *)p_ucVertex)[1] = d_xLightMapU[p_stElement->d_xStripPoints[xVertex]];
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
                 if (GLI_g_bGeometricArrayColorStreams != 0 && p_stElement->ulMultiTextureMode != 6) {
                     xPoint = p_stElement->d_xStripPoints[xVertex];
                     if (p_stElement->ulMultiTextureMode - 3 <= 1 && d_ulLightMapColors != NULL)
@@ -812,7 +812,7 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
             for (xSet = hISI != NULL ? p_stElement->xNbUVSets + 1 : p_stElement->xNbUVSets;
                  xSet < GLI_g_lGeometricArrayNbUVSets; xSet++) {
                 p_ucVertex += sizeof(ACP_tdst2DUVValues);
-                GLI_g_lGeometricArrayUnknownF4 += 2;
+                GLI_g_lGeometricArrayNbWords += 2;
             }
             /* étages restants : pointeurs seulement avancés (pas de couleur écrite, à la différence des faces)
              * EN: remaining stages: pointers only advanced (no color written, unlike the faces) */
@@ -825,8 +825,8 @@ ubiS32 GLI_fn_vCreateSpecialValueForElementOfObject(GEO_tdstGeometricObject *p_s
                         a5_p_ulColor[xStage]++;
             }
             if (GLI_g_bGeometricArrayColorStreams != 0)
-                GLI_g_lGeometricArrayUnknownF0 += 1;
-            GLI_g_lGeometricArrayUnknownEC += 1;
+                GLI_g_lGeometricArrayNbColors += 1;
+            GLI_g_lGeometricArrayNbVertices += 1;
         }
         for (i = 0; i < p_stElement->xNbStripIndices; i++)
             *p_uwIndex++ = (ubiU16)p_stElement->d_xStripIndices[i];
@@ -881,9 +881,9 @@ ubiU32 GLI_g_bSpriteGen3D = 0x1u;   /* données+0x1030c */
 ubiU32 GLI_g_bSpriteGenAnimated;   /* données+0x19a618 */
 ubiS32 GLI_g_lGeometricArrayNbStages;   /* données+0x19add8 */
 ubiS32 GLI_g_lGeometricArrayNbUVSets;   /* données+0x19addc */
-ubiS32 GLI_g_lGeometricArrayUnknownEC;   /* données+0x19adec */
-ubiS32 GLI_g_lGeometricArrayUnknownF0;   /* données+0x19adf0 */
-ubiS32 GLI_g_lGeometricArrayUnknownF4;   /* données+0x19adf4 */
+ubiS32 GLI_g_lGeometricArrayNbVertices;   /* données+0x19adec */
+ubiS32 GLI_g_lGeometricArrayNbColors;   /* données+0x19adf0 */
+ubiS32 GLI_g_lGeometricArrayNbWords;   /* données+0x19adf4 */
 ubiS32 GLI_g_lGeometricArrayVertexSize;   /* données+0x19adf8 */
 void *GLI_g_p_stCurrentIPO;   /* données+0x271c40 */
 ubiU32 GLI_g_ulGeometricArrayFVF;   /* données+0x19add0 */

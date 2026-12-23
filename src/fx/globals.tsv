@@ -7,8 +7,8 @@ FX_g_xLightAngleY	0x4514	4	float : angle Y de la lumière en cours, puis angle d
 FX_g_xLightAngleZ	0x4510	4	float : angle Z de la lumière en cours (zone du TOC)
 FX_g_xLightPulseStep	0x450c	4	float : pas de pulsation de la lumière en cours (zone du TOC)
 J_g_a_xRandomTable	0x19b22c	4	float* : table de 2052 réels aléatoires de -5 à 5, créée par J_CreateParticlesOnFace
-J_g_xSpriteParam1	0x19b228	4	float : 3e réel de J_CreateParticlesOnFace (lu par J_GetParticleSpriteFromInterpolatedPoints, supposé)
-J_g_xSpriteParam2	0x19b224	4	float : 4e réel de J_CreateParticlesOnFace (idem)
+J_g_xSpriteJitter	0x19b228	4	float : amplitude du hasard sur le sprite, sauf Z (3e réel de J_CreateParticlesOnFace)
+J_g_xSpriteJitterZ	0x19b224	4	float : idem pour Z (4e réel)
 FireFx_g_stList	0x18ae38	4	FX_tdstFxList : liste des objets de feu (objet C++ C_FxList)
 FireFx_g_a_vVtbl	0x10108	4	void* : table des méthodes virtuelles de C_FireFx (adresse rangée dans chaque objet de feu)
 WaterFx_g_ulVertexShader	0x19af3c	4	ubiU32 : nuanceur de sommets de l eau (créé par WaterFx_vProcessAndDisplayElement, détruit par C_WaterFx::~C_WaterFx)

@@ -15,7 +15,7 @@ typedef struct AI_tdstTfmtStatus {           /* stTfmtStatus de src/tfmt/tfmt.h 
     MTH_tdxReal xMaxLineWidth;                /* +0x00 (largeur du texte après TEXT_vComputeLengthOgString)
                                                * EN: +0x00 (width of the text after TEXT_vComputeLengthOgString) */
     ubiU8 aUnknown04[0x2c - 0x04];
-    ubiU8 ucUnknown2c;                        /* +0x2c alignement (« c » : centré, supposé)
+    ubiU8 ucAlignment;                        /* +0x2c alignement (« c » : centré, supposé)
                                                * EN: +0x2c alignment ("c": centered, assumed) */
     ubiU8 aUnknown2d[3];
 } AI_tdstTfmtStatus;
@@ -158,7 +158,7 @@ static void fn_vPlaceTextActor(HIE_tdstSuperObject *hTextSO, char *szText, stTfm
         HIE_fn_SO_vSetSuperimposedFlag(hTextSO);
         xY = (MTH_tdxReal)lY / AI_C_xScreenUnit;
         xZ = (MTH_tdxReal)lZ / AI_C_xScreenUnit;
-        if (p_stStatus->ucUnknown2c == AI_C_ucTextAlignCentered) {
+        if (p_stStatus->ucAlignment == AI_C_ucTextAlignCentered) {
             /* centré : position du milieu de l'écran, décalée de la demi-largeur du texte
              * EN: centered: position of the middle of the screen, offset by half the width of the text */
             GLI_vGet3DVertexFromScreenPos(p_stViewport, &stPosition, AI_C_xHalf, xY, xZ);

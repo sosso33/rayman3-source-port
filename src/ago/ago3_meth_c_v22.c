@@ -360,8 +360,8 @@ typedef struct AGO3_tdstSphericalRadiance {
                                                * 3 */
     MTH_tdxReal xElapsed;                     /* +0x520 temps écoulé (0 : première trame)
                                                * EN: +0x520 elapsed time (0: first frame) */
-    MTH_tdxReal xRemaining;                   /* +0x524 durée de vie restante (AGO_g_xUnknown28cb4, sinon 1)
-                                               * EN: +0x524 remaining lifetime (AGO_g_xUnknown28cb4, otherwise 1) */
+    MTH_tdxReal xRemaining;                   /* +0x524 durée de vie restante (AGO_g_xCustomIconParam, sinon 1)
+                                               * EN: +0x524 remaining lifetime (AGO_g_xCustomIconParam, otherwise 1) */
     MTH_tdxReal xInvDuration;                 /* +0x528 1 / durée de vie | EN: +0x528 1 / lifetime */
     MTH_tdxReal xU;                           /* +0x52c U des quadrilatères (jamais écrit par ces méthodes)
                                                * EN: +0x52c U of the quadrilaterals (never written by these methods) */

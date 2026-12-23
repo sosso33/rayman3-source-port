@@ -109,11 +109,10 @@ extern ubiU32 AGO3_g_ulWaveEnvelopedFist2Handle;
  * layout up to +0x200). Display and Process of the turning smoke also read rings 1 to 5, which its
  * Init does not fill (it stores its intermediate points in a5_stSteps): see AGO3_TurningFistSmoke_vDisplay. */
 typedef struct AGO3_tdstFistSprite {
-    MTH_tdxReal xSize;                        /* +0x00 taille du sprite (xSpeed d'ago.h ; grossit à chaque trame)
-                                               * EN: +0x00 sprite size (xSpeed of ago.h; grows each frame) */
-    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout, puis 255 et décroît (xUnknown04 d'ago.h)
-                                               * EN: +0x04 300 at add time, then 255 and decreasing (xUnknown04 of
-                                               * ago.h) */
+    MTH_tdxReal xSize;                        /* +0x00 taille du sprite (grossit à chaque trame)
+                                               * EN: +0x00 sprite size (grows each frame) */
+    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout, puis 255 et décroît
+                                               * EN: +0x04 300 at add time, then 255 and decreasing */
     MTH3D_tdstVector stCenter;                /* +0x08 */
     MTH3D_tdstVector a6_a6_stRings[AGO3_C_ulFistNbRings][AGO3_C_ulFistNbRingPoints]; /* +0x14 */
     ubiU32 a6_bBelow[AGO3_C_ulFistNbRingPoints]; /* +0x1c4 lu par point (j) ici, écrit par anneau par Init (sic) :
@@ -497,9 +496,8 @@ static const ubiS32 AGO3_a51_lWaveSizeProfile[AGO3_C_ulWaveSizeTableLast + 1] = 
 /* Entrée d'une onde (vue d'AGO3_tdstWaveFistEntry d'ago.h, complétée)
  * EN: Entry of a wave (view of AGO3_tdstWaveFistEntry of ago.h, completed) */
 typedef struct AGO3_tdstWaveEntry {
-    MTH_tdxReal xSize;                        /* +0x00 (xSpeed d'ago.h) | EN: +0x00 (xSpeed of ago.h) */
-    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout (xUnknown04 d'ago.h)
-                                               * EN: +0x04 300 at add time (xUnknown04 of ago.h) */
+    MTH_tdxReal xSize;                        /* +0x00 */
+    MTH_tdxReal xAlpha;                       /* +0x04 300 à l'ajout | EN: +0x04 300 at add time */
     MTH3D_tdstVector stPosition;              /* +0x08 */
     MTH3D_tdstVector stOrtho1;                /* +0x14 } plan du sprite (AGO3_WaveEnvelopedFist)
                                                * EN: +0x14 } sprite plane (AGO3_WaveEnvelopedFist) */
@@ -511,7 +509,7 @@ typedef struct AGO3_tdstWaveEntry {
 
 typedef struct AGO3_tdstWaveFist {
     AGO3_tdstObject stPart;
-    MTH_tdxReal xSpeed;                       /* +0x20 taille de base des ondes (supposé)
+    MTH_tdxReal xInitialSize;                 /* +0x20 taille de base des ondes (supposé)
                                                * EN: +0x20 base size of the waves (assumed) */
     MTH3D_tdstVector a2_stLastPosition[AGO3_C_ulWaveNbSides]; /* +0x24 dernier point reçu de chaque côté
                                                                * EN: +0x24 last point received on each side */
@@ -596,7 +594,7 @@ static void AGO3_fn_vProcessWaveFist(AGO3_tdstWaveFist *p_stThis, MTH_tdxReal xS
                 p_stEntry->xAlpha = 0.0f;
             } else {
                 p_stEntry->xSize =
-                    p_stThis->xSpeed * (MTH_tdxReal)AGO3_a51_lWaveSizeProfile[AGO3_fn_ulWaveProfileIndex(xAlpha)];
+                    p_stThis->xInitialSize * (MTH_tdxReal)AGO3_a51_lWaveSizeProfile[AGO3_fn_ulWaveProfileIndex(xAlpha)];
             }
             ulIndex++;
             if (ulIndex == AGO3_C_ulWaveNbEntries) {
@@ -679,7 +677,7 @@ void AGO3_WaveEnvelopedFist2_vDisplay(void *p_vThis, GLD_tdstViewportAttributes 
                     if (ulProfile > AGO3_C_ulWaveSizeTableLast)
                         ulProfile = AGO3_C_ulWaveSizeTableLast;
                     xAlpha = xAlpha + xStep;
-                    xSize = p_stThis->xSpeed * (MTH_tdxReal)AGO3_a51_lWaveSizeProfile[ulProfile];
+                    xSize = p_stThis->xInitialSize * (MTH_tdxReal)AGO3_a51_lWaveSizeProfile[ulProfile];
                     GLI_vSetGlobalAlpha(xAlpha);
                     GLI_vDrawWorldSpriteColor(&p_stEntry->a10_stSteps[k].xX, p_stThis->stPart.p_stMaterial, xSize,
                                               xSize, p_stVpt, AGO3_C_ulWaveSpriteFlags, p_stThis->a2_ulColor[ulSide]);
@@ -762,7 +760,7 @@ void AGO3_WaveEnvelopedFist_vDisplay(void *p_vThis, GLD_tdstViewportAttributes *
                     xAlpha = xAlpha + xStep;
                     /* indice non borné : transparences de 0 à 255 en pratique (Process)
                      * EN: unbounded index: transparencies from 0 to 255 in practice (Process) */
-                    xSize = p_stThis->xSpeed *
+                    xSize = p_stThis->xInitialSize *
                             (MTH_tdxReal)AGO3_a51_lWaveSizeProfile[AGO3_fn_ulWaveProfileIndex(xAlpha)];
                     GLI_vSetGlobalAlpha(xAlpha);
                     GLI_vDrawWorldOrthoPlanarSpriteColor(&p_stEntry->a10_stSteps[k].xX, p_stThis->stPart.p_stMaterial,

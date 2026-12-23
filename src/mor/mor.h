@@ -113,8 +113,8 @@ typedef struct MOR_stMorphStruct {
                                                        * EN: +0x0a indices of the end objects of each step */
     ubiU8 ucMorphType;                    /* +0x1e */
     ubiU8 aUnknown1f;
-    ubiS32 lUnknown20;                    /* +0x20 paramètre de MOR_fn_xPrepareMorph (rôle inconnu)
-                                           * EN: +0x20 parameter of MOR_fn_xPrepareMorph (role unknown) */
+    ubiS32 lDuration;                     /* +0x20 durée en ms (0 : tâche non animée)
+                                           * EN: +0x20 duration in ms (0: task not animated) */
     ubiS16 xChannel;                      /* +0x24 canal de l'acteur | EN: +0x24 actor channel */
     ubiU8 ucNbMorphVectors;               /* +0x26 */
     ubiU8 aUnknown27;
@@ -130,7 +130,7 @@ typedef struct MOR_stMorphStruct {
 R3_CHECK_OFFSET(MOR_stMorphStruct, ucMorphType, 0x1e);
 R3_CHECK_OFFSET(MOR_stMorphStruct, xChannel, 0x24);
 R3_CHECK_OFFSET(MOR_stMorphStruct, a_xCurrent, 0x78);
-R3_CHECK_OFFSET(MOR_stMorphStruct, lUnknown20, 0x20);
+R3_CHECK_OFFSET(MOR_stMorphStruct, lDuration, 0x20);
 R3_CHECK_OFFSET(MOR_stMorphStruct, hMorphedObject, 0xa4);
 #if defined(__SIZEOF_POINTER__) && __SIZEOF_POINTER__ == 4
 _Static_assert(sizeof(MOR_stMorphStruct) == 168, "MOR_stMorphStruct");
@@ -157,7 +157,7 @@ ACP_tdxBool MOR_fn_bIsCharacterMorphed(HIE_tdstSuperObject *hCharacter);
 ACP_tdxBool MOR_fn_bIsChannelMorphed(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel);
 ubiS32 MOR_fn_xStopMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xChannel);
 ubiS32 MOR_fn_xPrepareMorph(HIE_tdstSuperObject *hCharacter, ubiS16 xStartObject, ubiS16 *d_xEndObjects,
-                            ubiU8 ucNbSteps, ubiS32 lUnknown, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
+                            ubiU8 ucNbSteps, ubiS32 lDuration, MTH_tdxReal *d_xStart, MTH_tdxReal *d_xEnd,
                             ubiU8 ucMorphType, ubiS16 xChannel);
 
 void MOR_fn_vDeleteGeometricObject(void **p_hGeometricObject);
