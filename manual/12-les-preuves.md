@@ -224,7 +224,7 @@ Depuis, chaque fonction nouvelle des vagues 11 à 22 est « vérifiée par greff
 | | |
 |---|---|
 | le banc aléatoire | `tools/difftest2.py`, `difftest.py`, `suite.py`, `benchcache.py`, `icall.py`, `imports.py`, `platform_handlers.py`, `cw_demangle.py`, `pefemu.py`, `pefreloc.py`, `build_unicorn_g4.sh` |
-| le banc sur états réels | `tools/snaptest.py`, `graft.py`, `snapindex.py` ; capture dans le clone local de rppc (`darwin-user/process.c`, hors dépôt) ; instantanés dans `/Volumes/r3env/snap*` |
+| le banc sur états réels | `tools/snaptest.py`, `graft.py`, `snapindex.py` ; capture dans le clone local de rppc (`darwin-user/process.c`, hors dépôt) ; instantanés dans `$R3ENV/snap*` |
 | l'avancement | `tools/status.py`, `build/difftest.json`, `build/suite/bilan.txt`, `build/a_verifier.tsv` |
 | la couverture et le plan | `tools/uncaptured.py`, `tools/ai_usage.py`, `tools/plan_capture/`, `docs/plan_capture.md`, `docs/couverture_captures.md` |
 | les contrôles de forme | `tools/native/asmdiff.py`, `tools/check64.py`, `tools/loader/ldrtest.c`, `ldrcompare.py`, `tools/sound/sndtest.*`, `tools/savetool.py` |

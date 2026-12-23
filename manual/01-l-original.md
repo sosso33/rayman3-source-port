@@ -128,8 +128,8 @@ de `docs/` en datent :
 ### L'environnement de travail
 
 Le disque du projet est en exFAT, sans liens symboliques ni permissions Unix. La racine invitée et rppc vivent donc
-dans une image APFS, `r3env.sparsebundle`, montée sur `/Volumes/r3env` (`docs/decompilation.md`,
-« Environnement »). On y trouve la racine Mac OS X, le clone de rppc, l'installeur et les copies des trois CD, la
+dans une image APFS, `r3env.sparsebundle`, dont le point de montage est noté `$R3ENV`
+(`docs/decompilation.md`, « Environnement »). On y trouve la racine Mac OS X, le clone de rppc, l'installeur et les copies des trois CD, la
 version PC extraite et les journaux et instantanés des sessions. Le jeu est installé dans la racine invitée en
 lançant l'installeur Vise du CD 1 **dans rppc** ; le CD 2 porte le son, le CD 3 les vidéos
 (`docs/decompilation.md`, « Installation du jeu dans la racine »).
@@ -186,7 +186,7 @@ les deux langues : le français d'abord, puis l'anglais après `EN:`.
 | le pourquoi du Mac, rppc, l'environnement, l'installation | `docs/decompilation.md` (sections du même nom) ; contexte plus ancien dans `../NOTES.md`, `../FAQ.md`, `../ANALYSIS.md` (hors du dépôt, non lus pour ce manuel) |
 | les structures extraites du portage Mac | `include/r3_templates.h`, `include/r3_templates.json`, `tools/templates.py` |
 | la table des fonctions et leurs noms | `build/functions.tsv`, `tools/tb_names.py`, `tools/funcindex.py`, `tools/cw_demangle.py` (noms décorés de CodeWarrior) |
-| les sessions de l'original | `tools/rsession.py`, `tools/build_unicorn_g4.sh` ; rppc lui-même hors du dépôt (`/Volumes/r3env/rosetta-ppc`) |
+| les sessions de l'original | `tools/rsession.py`, `tools/build_unicorn_g4.sh` ; rppc lui-même hors du dépôt (`$R3ENV/rosetta-ppc`) |
 | les versions HD | `docs/format_dbg_hd.md`, `docs/hd_xbox360.md`, `docs/shaders_hd.md`, `docs/son_hd.md`, `docs/son_hd_xbox360.md` ; outils `tools/hd/`, `tools/sound/hx3read.py`, `tools/sound/hxxread.py` |
 | la version Xbox de 2003 | `docs/xbox_2003.md`, `docs/xbox_rendu.md` ; outils `tools/xbox/` |
 | les packs de données | `docs/packs.md`, `docs/plan_ameliorations.md` §4.1, `tools/pack/r3pack.py` |
