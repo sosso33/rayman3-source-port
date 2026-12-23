@@ -72,8 +72,9 @@ Au chargement, la Xbox cherche des marqueurs dans les noms de textures (casse ig
 **Les données Mac portent les mêmes marqueurs** : `tex32.cnt` contient `sfx\cartoonwater_waterfx`,
 `factory\fac_waterfx`, `tower\tow_waterfx`, `knagrott\kna_waterfx`, `lande\lan_waterfx`, `sfx\greenblob_waterfx`,
 `sfx\redblood_waterfx`, `factory\fire_heatfx`, `sfx\fire_heatfx`, `maraisbego\mar_eau3_reflect1`,
-`lande\lan_reflect1/2`, `templeptz\ptztow_a_reflect1/2`… (et des variantes `_xb`). Le Mac les dessine sans effet.
-Les effets peuvent donc s'appliquer aux données Mac par la même règle, sans fichier Xbox.
+`lande\lan_reflect1/2`, `templeptz\ptztow_a_reflect1/2`… (et des variantes `_xb`). Le moteur Mac reconnaît
+les mêmes noms : `waterfx` (`src/fx`, §4.1), `_reflect1/2` et `_heatfx` (`src/gli/gli_dx8.c`, `src/hea`). Aucun fichier
+Xbox n'est donc nécessaire.
 
 Niveaux Xbox qui les emploient : eau — intro_10, intro_15, wood_11, Wood_19, commando, flash_10, Tower_10/20,
 Fact_22/34/40/50, Knaar_10/30/45, Moor_00/30 ; reflets — Swamp_50/60/81/82/83, Tower_30, moor_60 ; chaleur —
@@ -128,15 +129,15 @@ en coordonnées d'écran (0x4ff0c0, 20 octets par goutte) : à la naissance (0x4
 durée de vie et la goutte descend d'un point une image sur deux environ ; une goutte morte renaît tant que le
 nombre de gouttes vivantes reste sous (pluie × 60 / 100). « pluie » est le nombre de gouttes de pluie dessinées à
 l'image (rangé en 0x502d6c par le dessin de la pluie, 0x4efc0) : les gouttes sur l'écran suivent l'averse. Effet
-actif si le drapeau 0x1f0004 est mis (option ou réglage du niveau, à confirmer). Chaque goutte est un quad en
+actif si le drapeau 0x1f0004 est mis, ce qui n'arrive jamais (ci-dessus). Chaque goutte est un quad en
 éventail (0x447b0) dans la fenêtre du joueur, alpha = opacité / 2, qui déforme l'image derrière lui par une
 texture de relief créée au démarrage (0x444c0, réglages 5 et 0,18). Dessiné après les filtres d'écran (§4.3), à
 chaque image (0x44c80).
 ### 4.3 Effets d'écran pilotés par le script
 
 **Filtres.** Un mot de drapeaux par fenêtre de joueur (0x3d5ae8) : 0x100 négatif, 0x200 noir et blanc (seuil de
-luminance 0,5), 0x400 niveaux de gris (luminance 0,3/0,59/0,11), 0x1000 et 0x2000 (contours et flou, à confirmer) ;
-le quartet bas, avec une valeur en 0x3d5ad8, règle un autre mode (0x42b30). Une passe plein écran (0x42cf0) avec le
+luminance 0,5), 0x400 niveaux de gris (luminance 0,3/0,59/0,11), 0x1000 et 0x2000 (contours `Edge1` et `Edge2`) ;
+le quartet bas, avec une valeur en 0x3d5ad8, règle le flou (0x42b30, 0x43a80). Une passe plein écran (0x42cf0) avec le
 nuanceur choisi (0x43070), à chaque image avant les gouttes (0x436b0, qui contient aussi la passe `blur`).
 Posés par 0x42b70 (code 1 à 255 par une table d'aiguillage, 0 efface).
 
@@ -160,10 +161,8 @@ intermédiaires bornés à [−1, 1]) × (2·L₂ + 0,35 × couleur de l'étage 
 Vidéo de la version Xbox : à la libération d'une cage de ptizêtres, l'image passe en contours désaturés pendant
 l'affichage des cages libérées, interface non filtrée (effet appliqué avant la 2D). Le calque bleu additif des versions PC et Mac pour le même moment (`sfx\freeze_back.tga`, 2D plein écran) n'existe pas sur Xbox (absent de son `fix.lvl`) : les contours le remplacent.
 
-**Ancienne note.** Filtres et effet réglable sont commandés depuis un grand aiguillage (vers 0xa3b1d–0xa7800) sur
-des codes 5001, 5010 à 5013, 7001… ; un second effet (0x60780) y est aussi appelé. Ces codes ne figurent pas dans
-notre décompilation Mac : commandes propres à la Xbox, sans doute des procédures de script. **À lire** : nature de
-l'aiguillage, liste des codes, niveaux et scènes qui les emploient.
+**À lire** : le second effet (0x60780), et les niveaux et scènes qui lancent chacun de ces types.
+
 ## 5. Reflets
 
 Même principe que le Mac (`src/sct/sct_mirror.c` : caméra symétrique par rapport au plan du miroir, secteur
@@ -192,7 +191,7 @@ et plus saturé, elles ressortent davantage (impression confirmée en jeu dans x
 ## 7. Reste à faire
 
 1. Reflets (§5) : constantes de correction de `Mirrors`.
-2. Effets d'écran (§4.3) : nature de l'aiguillage et liste des codes, second effet 0x60780, modes 0x1000/0x2000.
-3. Chaleur `_heatfx` (aucun niveau Xbox ne l'emploie) et drapeau 0x1f0004 des gouttes.
+2. Effets d'écran (§4.3) : second effet 0x60780, niveaux et scènes qui emploient chaque type.
+3. Chaleur `_heatfx` (aucun niveau Xbox ne l'emploie).
 4. Nuanceurs des personnages (`C_PERSO`, `A_PERSO`, `T_PERSO`, `C_PERSO_AM`, vers 0x67dba) : comparer à
    l'éclairage du Mac.

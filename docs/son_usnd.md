@@ -23,8 +23,8 @@ port/sound/r3_sound.h  couche de son abstraite : banques, événements, bus en d
 port/sound/<R3_SOUND>/ dorsal : sdl3 (mixeur, 3D, thèmes ; depuis le 2026-12-10) ou null (silence, état tenu)
 ```
 
-- La construction choisit le dorsal avec `R3_SOUND=sdl3 tools/native/build.sh` (`null` par défaut dans
-  `build.sh`).
+- La construction choisit le dorsal avec `R3_SOUND` : `sdl3` par défaut dans tous les scripts de construction,
+  `R3_SOUND=null` pour le silence.
 - Hors d'un dorsal, aucun code n'appelle une API audio.
 
 ## Le modèle d'usnd tel que le jeu le voit

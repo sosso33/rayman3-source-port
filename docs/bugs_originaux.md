@@ -262,8 +262,10 @@ ou f1), ou qui rendent une valeur malgré un préfixe « v ». Le code de réfé
   a 7 340 faces, mais sa liste `d_xListOfFacesEdges` n'a que 12 574 entrées (au lieu de 3 × 7 340) et déborde sur
   `d_stListOfEdges` (4 191 arêtes) : le jeu PC lit des réels comme index d'arêtes (jusqu'à ±32 760) dans
   `COL_fn_vCollideStaticSphereWithFaceEdge` (`src/col/col.c`). Les données Mac, refaites, sont correctes (11 271
-  arêtes pour le même élément). Aucun autre cas dans toutes les zones Mac et PC (vague 19). Un chargeur natif des
-  données PC doit borner ces index.
+  arêtes pour le même élément). Aucun autre cas dans toutes les zones Mac et PC (vague 19). Le portage ne
+  borne pas ces index et lit donc, comme le jeu PC, des réels sans rapport (10 525 index, 3 638 faces). Calculé sur le
+  fichier (2026-12-23) : toutes ces lectures restent dans la zone du niveau (7,4 Mo), donc sans plantage attendu ;
+  l'effet sur les collisions de ce maillage n'a pas été essayé en jeu.
 
 ## Son (usnd, Ubisoft ADPCM)
 

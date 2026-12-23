@@ -351,8 +351,8 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 - **Données Mac et PC** (`docs/donnees_jeu.md`, `docs/portage_natif.md`, outils `tools/donnees/` : lecture
   .lvl/.ptr, alignement Mac/PC, archives .cnt, images GF, recherche des dépendances 64 bits) : une seule différence de
   disposition entre les niveaux Mac et PC (chemin de l'en-tête, 1024 contre 260 octets), le reste est du contenu
-  refabriqué pour le Mac ; .cnt, GF et sons petit-boutistes sur les deux. Le code ne compile pas encore en 64 bits :
-  pointeurs rangés en 32 bits, surtout dans l'IA (nœuds, dsgvar).
+  refabriqué pour le Mac ; .cnt, GF et sons petit-boutistes sur les deux. Le code compile en 64 bits depuis les
+  vagues 15 à 18 (« Passe 64 bits », plus bas) ; il en reste 3 conversions connues, dans `src/mnc/mnc.c`.
 - **Capture moor_60** (`snap_v7`, 546 instantanés, sauvegarde générée `build/sav_samples/M60.sav`, capture par identifiant
   de l'IA) : 138 fonctions et 101 identifiants de l'IA vus pour la première fois ; rejeu 330 identiques, 0 en échec
   après correction de trois conditions inversées : `fn_p_st3DProc` (drapeau r22 = vecteurs ABSOLUS, pas locaux ; et
@@ -438,7 +438,8 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
     - émulation de Direct3D 8 sur une couche de rendu, dorsal null ;
     - son : interface usnd et dorsal null, catalogue dans `docs/son_usnd.md` ;
     - classes C++ du portage Mac en C (CString, CMacGame, CFile, CMemBuffer…).
-  - Pas encore exécuté : le chargement des niveaux en 64 bits reste à écrire (`docs/portage_natif.md`).
+  - Pas encore exécuté à cette date : le chargement des niveaux en 64 bits restait à écrire (fait depuis : « Chargeur
+    natif », plus bas).
   - Suite : 2 926 identiques, 3 en échec (connus).
 - **Passe 64 bits et démarrage, 2026-12-09** :
   - Vague 15 (5 agents) : 237 → 6 problèmes 64 bits, assembleur PowerPC identique pour toutes les fonctions

@@ -258,7 +258,7 @@ d'emplacements :
   canaux, poignées, sémaphores, lignes de volume, jingles, thème, micros), objets bien formés là où `src/snd/snd.c`
   les parcourt ;
 - couche de son abstraite (banques, événements, bus en dB, voix, 3D, auditeurs, marqueurs) ; dorsal choisi par
-  `R3_SOUND` : `null` aujourd'hui (silence ; une voix est « en cours » jusqu'à l'image suivante) ;
+  `R3_SOUND` : `sdl3` par défaut, ou `null` (silence ; une voix est « en cours » jusqu'à l'image suivante) ;
 - catalogue, comportements à préserver et points 64 bits : [`docs/son_usnd.md`](son_usnd.md).
 
 **Déjà écrit** (`port/r3_services.c`) :
@@ -1273,6 +1273,8 @@ profondeur de l'émulation Direct3D 34,0 (`r3d_lCreateDevice`), zones des niveau
   à la demande) ; l'espace d'adressage, lui, baisse.
 
 **Après** : empreinte 331 à 335 Mo (pic 385 à 390) en 3024×1964, 284 Mo (pic 334) en 1024×768 ; image 16,65 ms.
+Ces 284 Mo ne se comparent pas aux 245 Mo de la première passe : `footprint` donnait déjà 245 ou 320 Mo selon l'instant
+(« Mesurer », plus haut), et rien ne montre une hausse. Les tampons du GPU et le tas, mesurés à part, ont baissé.
 
 **Ce qui reste, et ce qui a été écarté** :
 - ~52 Mo de mémoire privée du GPU hors de nos images (« Owned physical footprint (graphics) » 137 Mo pour 84 d'images

@@ -149,7 +149,7 @@ reprennent ceux de 2003), le `Default.xex` HD (`shaders_hd.md` §3.5 et §6).
 | **Glow / AutoGlow** sur les textures listées dans les `.spc` (drapeau 0x8000), réglages `[Glow]` du niveau | **fait** (`XboxGlow`, `port/render/common/r3_fx.c` ; `xbox_rendu.md` §3) | comparer à une capture de la vraie Xbox |
 | **Miroirs flous** (`Mirrors`) | **fait** pour le flou (`XboxMirrorBlur` ; `xbox_rendu.md` §5) | constantes de correction de couleur de la Xbox à relever (neutres pour l'instant) |
 | **`effect1`, `texbem`** | **fait** (`XboxLensDrops`) : ce sont des gouttes sur l'objectif, pas une distorsion d'eau (`xbox_rendu.md` §4.2) | rien pour l'eau `waterfx`, que le moteur Mac fait déjà ; chaleur `_heatfx` : aucun niveau ne l'emploie |
-| Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | **en partie** (`XboxScreenFx`) : contours à la libération des cages ; gris, noir et blanc et négatif écrits, pas encore déclenchés par le jeu | liste des codes de script de la Xbox (`xbox_rendu.md` §4.3 et §7) |
+| Effets plein écran des séquences (flou, noir et blanc, gris, négatif, contours) | **en partie** (`XboxScreenFx`) : contours à la libération des cages ; gris, noir et blanc et négatif écrits, pas encore déclenchés par le jeu | les autres types lancés par les scripts (flou, effet réglable, second effet : `xbox_rendu.md` §4.3 et §7) |
 | **Textures Xbox plus fines** : 177 textures (personnages surtout) en 256 au lieu de 128 sur PC/Mac | **fait** par les packs (profil `restaure` de `r3pack.py`, `packs.md`) | — |
 
 ### 4.4 Contenu HD (dernier, facultatif)
@@ -319,8 +319,8 @@ Priorités proposées : brouillard par pixel (S, visible tout de suite) ; préci
   (rebinarisés en décembre 2003) et les 1 052 entrées Mac en plus.
 - Les tailles en points des bitmaps 2D et des polices dépendent-elles de la taille de l'image chargée ?
 - Étalonnage Xbox : juste ou non par rapport à une capture de la vraie Xbox (neige violacée avec la retouche seule) ?
-- ~~Rôle exact des deux réels `[Glow]`~~ : lu dans `Default.xbe` (`xbox_rendu.md` §3). Effets plein écran : il reste la
-  liste des codes de script (`xbox_rendu.md` §7).
+- ~~Rôle exact des deux réels `[Glow]`~~ : lu dans `Default.xbe` (`xbox_rendu.md` §3). Effets plein écran : les
+  types de script sont relevés, il reste à lire le second effet (`xbox_rendu.md` §4.3 et §7).
 - « Mirror mode » du menu de débogage HD : monde inversé ou affichage des miroirs ?
 - Jeu de niveaux HD complet : le gain (géométrie et collision plus riches de quelques niveaux, corrections de
   2012) justifie-t-il le chargeur et les fonctions d'IA à écrire ?
