@@ -184,7 +184,7 @@ La table de `port/win32_config.c` :
 | `LanguageCode` | 00 | langue des textes (00 anglais, 01 français…) |
 | `FilmsDir` | vide | dossier de films HD ou convertis, pris en premier ; vide : `films` des données (chapitre 7) |
 | `PCVideosDir`, `VideoSource` | vides | films de la version PC ; `mac` garde ceux du Mac (chapitre 7) |
-| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | 0 | effets de la Xbox (chapitre 8) |
+| `XboxGrading`, `XboxGlow`, `XboxScreenFx`, `XboxLensDrops`, `XboxMirrorBlur` | 0 | effets de la Xbox (chapitre 8) ; `XboxGlow` ne fait rien sans les `.spc`, `XboxGrading` y perd la teinte du niveau (`docs/packs.md`) |
 | `XboxDataDir` | vide | extraction de la version Xbox, lue sur place |
 | `TexturesAlpha32` | 0 (1) | en 16 bits, textures à dégradé de transparence prises dans `tex32` |
 | `TexturePack` | 1 | textures remplaçantes d'un pack, si présentes |
