@@ -30,7 +30,7 @@ complète (lecture **et** référence de comportement), pour quatre raisons :
   Windows, il aurait fallu injecter le code dans le jeu sous CrossOver, sans moyen de comparer fonction par fonction
   de façon reproductible.
 - **Le code produit est portable** : c'est du C ordinaire, sans assembleur ni dépendance au PowerPC ; les règles de
-  compilation (README, plus bas) le rendent exact aussi sur ARM64 et x86-64.
+  compilation (plus bas, « Règles de compilation ») le rendent exact aussi sur ARM64 et x86-64.
 
 Limites connues :
 - la référence de comportement est le couple exe Mac 1.0.2 + données Mac (build de décembre 2003, moteur compilé en
@@ -454,7 +454,7 @@ coup chargé), visée Ctrl (59), observation X (7), roulade W, menu Échap.
 - **Chargeur natif, 2026-12-09 et 10** (`docs/portage_natif.md`, `tools/loader/`) :
   - étude : données des niveaux presque toutes utilisées en place, stratégie hybride (vrac laissé dans le tampon,
     structures à pointeurs recopiées en disposition native) ;
-  - vagues 17 et 18 (7 agents) : schéma de types de 175 zones, 99,996 % des 1,8 million de pointeurs relogés
+  - vagues 17 et 18 (7 agents) : schéma de types de 123 zones, 99,996 % des 1,8 million de pointeurs relogés
     typés, aucune instance rejetée ; troncatures 64 bits corrigées (variables de conception, événements sonores) ;
     traducteur de référence `translate.py` (fixe et intro_15 vers arm64, auto-vérification sans erreur) ;
   - portage : libjpeg de l'hôte, vrais modes d'affichage (SDL3), textes STR# 1004 de l'application.
@@ -542,7 +542,7 @@ Correspondance d'adresses : section de code IDA = décalage dans la section de c
   réel**, 3 écarts propres au banc (code d'origine non recompilé qui lit une zone de pile jamais remplie :
   `SND_fn_lCreateMicroSound` via `fn_vAddMicro`/`fn_vMicroInit`, et le débit d'affichage demandé au pilote par un
   appel natif non exécuté dans `GLI_DRV_vFlipDeviceWithSyncro` via `fn_v_EngMain_GlobalInitAfterCreateFrame`),
-  14 non vérifiées. Capture arrêtée faute de place : le disque Crucial_X8 est plein (l'image `r3env` ne peut plus
+  14 non vérifiées (le relevé de ce jour ne détaille pas les 10 autres). Capture arrêtée faute de place : le disque Crucial_X8 est plein (l'image `r3env` ne peut plus
   grossir). Restent ~890 cibles jamais atteintes (`build/snap_targets_ai2.txt` moins `snap_r5`).
 - 2026-12-07 : types définis en double réunis (une définition par structure, voir « Structures » : `gam_object.h`,
   `gam_engine_struct.h`, `ai.h`, `*_types.h` de CS, CAM, DNM, WP ; `GLD_tdstViewportAttributes`, `GEO_tdstColor`,

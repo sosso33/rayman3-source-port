@@ -63,7 +63,7 @@ Same layout as the `.hxc` (`son_banques.md` §2.1), but **all integers and float
 | Class | HD | Mac (same banks) |
 |---|---|---|
 | `CEventResData` | 10,546 | identical field for field, except 1 |
-| `CPS3WavResData` / `CPCWavResData` | 17,278 | same names (17,275 found; 1 extra HD sound: `VO_KN50_Ref1_01_05`, SEA_10) |
+| `CPS3WavResData` / `CPCWavResData` | 17,278 | same names for 17,277 (17,281 on Mac); 1 extra HD sound: `VO_KN50_Ref1_01_05`, SEA_10; 4 Mac sounds missing: `MJ_Rm_01TrickC`, SEA_10, and three `VD_SW51_Razo_00_*`, SWAMP_51 |
 | `CRandomResData`, `CSwitchResData` | 1,729, 74 | same counts |
 | `CProgramResData` | 803 | version 3 instead of 9, longer by 150 to 6,600 bytes, same strings (not studied) |
 | `CPS3StaticAC3WaveFileIdObj` | 11,694 (1,817 distinct) | ≈ `CPCWaveFileIdObj` to `Data.hos` |

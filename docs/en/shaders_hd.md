@@ -11,7 +11,7 @@ names of files, constants and registers.
 
 ## 1. Inventory
 
-130 files: 80 `.psh`, 29 `.vsh`, 9 `.vc`, 6 `.h`, 4 `.hlsl`, 1 `.cg`, and 4 compiled caches
+130 files: 79 `.psh`, 28 `.vsh`, 9 `.vc`, 5 `.h`, 4 `.hlsl`, 1 `.cg`, and 4 compiled caches
 (`pixelShaderCache_ps3.bin`, `…_xenon.bin`, `vertexShaderCache_ps3.bin`, `…_xenon.bin`). `jconfig.vc` is not a
 shader: it is the `jconfig.h` of libjpeg for Visual C++, stray there.
 
@@ -29,7 +29,7 @@ swap of the colors under `#ifdef PS3`). A file **without** Xbox assembly is an H
 | Xbox, pixels (layer combinations) | `a`, `a_perso`, `a_t`, `avt`, `avt_avt`, `avt_avt_avt`, `avt_cvt`, `C`, `C_AVT`, `c_avt_avt`, `C_aVT_CVT`, `C_cit`, `C_CVT`, `C_CVT_AVT`, `C_CVT_CVT`, `C_CVT_CVT_CVT`, `c_gouraud`, `c_m`, `C_m2x`, `c_mvt`, `c_noov`, `c_nvt`, `C_perso`, `C_perso_am`, `c_sprite`, `C_tVT`, `C_TVT_TVT`, `cvt`, `cvt_avt`, `Cvt_CVT`, `cvt_cvt_avt`, `CVT_CVT_AVT_AVT`, `cvt_tvt`, `cvt_tvt_avt`, `n`, `n_a`, `n_cvt`, `n_perso`, `t`, `t_a`, `t_avt`, `t_cvt`, `T_M2x`, `t_perso`, `tvt_a`, `tvt_aVT`, `tvt_tVT` |
 | Xbox, full-screen effects (already in the Xbox game, absent from the PC/Mac) | `Glow`, `AutoGlow`, `AutoGlow0`, `Mirrors`, `blur`, `bw`, `negative`, `grey`, `effect1` (`texbem` bump mapping), `Edge`, `Edge1`, `Edge2`, `__Edge`, `_Edge2` (edge detection) |
 | HD (PS3/Xbox 360, 2012) | `MLAA_Edge/Weight/Blend` (+ `.vsh`), `ShadowMap.psh`, `ShadowMap.cg`, `ShadowBlur`, `ShadowBlendScene`, `copy`, `copy_depth`, `copy_quarter_depth`, `copySceneAndDepth`, `redcorrection`, `blendTexs`, `loading` (loading bar, the assembly is only a leftover), `GlowSimple` (+ `.vsh`), `simple` (+ `.vsh`), `basic.psh`, `2dLine` (+ `.vsh`), `sprite2dt4.vsh`, `4t_d_sppt.vsh`, `skinningshadow.vsh`, and the four `.hlsl` files (`skinning`, `morphskinning`, `chromeSkinning`, `skinningshadow`) that combine vertices and pixels |
-| Mixed | `c_noov_soft`: Xbox base (texture × color) + HD soft particles (see § 5); `1t_d_soft.vsh`: Xbox base + screen position for these particles |
+| Mixed | `c_noov_soft`: Xbox base (texture × color) + HD soft particles (see § 4.1); `1t_d_soft.vsh`: Xbox base + screen position for these particles |
 
 Caches: `MLAA_*` and `ShadowMap.psh` exist only in the **Xenon** (Xbox 360) caches; on PS3 the antialiasing
 goes through Sony's SPU MLAA and the shadows through `ShadowMap.cg`.

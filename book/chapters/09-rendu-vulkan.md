@@ -57,7 +57,7 @@ comparer automatiquement une image du portage à une capture de l'original. Le p
 donnait un écart moyen de 2,6 sur 255 par rapport à l'image de l'original dans rppc ; 4,8 sur l'écran titre, dont le
 fond 3D sortait alors un peu plus sombre que la référence.
 
-## Trois écarts de fidélité, et leur leçon
+## Les écarts de fidélité, et leur leçon
 
 ### Les normales
 

@@ -72,7 +72,7 @@ widespread functions execute only in precise situations: playing the level is no
 | errors and debugging | 10 | error paths (file missing, CD missing): rarely reached |
 | multiplayer and screens | 9 | split screen (if the game offers it in a bonus mode) |
 | camera | 8 | particular camera cinematics |
-| demo | 5 | let the automatic demo run |
+| demo | 5 | none: dead code (see "Recorded demos", below) |
 | video | 1 | loss of focus during a video |
 | others | 120 | to be examined case by case |
 
@@ -80,7 +80,6 @@ widespread functions execute only in precise situations: playing the level is no
 
 1. Target only the 846 capturable functions (engine, common AI, level AI), not the 402 dead ones.
 2. In the game:
-   - let the **automatic demo** run on the title screen;
    - go through **all the menu pages**: options, volumes, key redefinition, saving, loading, deletion, photo,
      bonus;
    - use the **mouse** and a **force feedback gamepad** if possible;

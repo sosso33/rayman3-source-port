@@ -214,7 +214,7 @@ d'emplacements :
   d'uniformes par dessin ; cache de pipelines par clé (disposition, primitive, fusion, profondeur, gabarit, faces) ;
   tampons circulaires de sommets, index et uniformes par image en vol (2) ; textures envoyées par un tampon de
   transit avant l'image ; tampon arrière hors écran à la résolution du jeu, copié à l'échelle dans la chaîne
-  d'échange. Variables : `R3_VK_VALIDATION=1` (avec `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` sous Homebrew),
+  d'échange. Validation : `R3_VK_VALIDATION=1` (avec `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` sous Homebrew).
   `r3 --help` (ou `-h`, `port/glue/r3_glue.c`) résume dossiers, réglages de l'ini et variables utiles, puis sort
   sans démarrer le jeu.
   Réglages du portage (`\Preferences\Rayman3Port.ini` du dossier de l'utilisateur, section `[Rayman3]`,
@@ -521,7 +521,7 @@ jeu (`jpeg_stdio_src/dest` de l'original) sont dans `port/glue/jpeg.c`.
 
 ### Chargeur natif, vague 18 (2026-12-10) : schéma complet, troncatures 64 bits, traducteur de référence
 
-**Schéma** : 175 zones (fixe, 61 niveaux, 53 transitions non vides, 8 vides) : 99,996 % des 1 821 796 pointeurs
+**Schéma** : 123 zones (fixe, 61 niveaux, 53 transitions avec pointeurs, 8 sans) : 99,996 % des 1 821 796 pointeurs
 relogés atteints, 99,99 % typés, aucune instance rejetée ; transitions de 48,7 % à 100 %. La zone de transition
 n'est désignée que par son niveau : walk.py reprend comme racines les pointeurs typés du niveau vers elle
 (`ROOTS_EXT`). Pointeurs externes (`MNC_tdstPtrExternal`, 412 par niveau) lus : environ 405 sont écrits dans la
@@ -964,7 +964,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   (7 pour les voix : une voix de Rayman en cours refuse une réplique, comme dans l'original). Cas signalé non
   reproduit : à confirmer en jouant. **Confirmé en jouant le 2026-12-13.**
 - **Musique arrêtée en cours de jeu (Intro_20)** : `Play_MIt_Con_01ExploInB` (programmes 005b00c0 et 005b0187)
-  contient une partie de 10 images (`005b0131`). Le mixeur finissait le thème quand une partie se terminait avant que
+  contient une partie de 10 échantillons (`005b0131`). Le mixeur finissait le thème quand une partie se terminait avant que
   le fil du jeu ait préparé la suivante ; il rend maintenant du silence le temps d'une image tant que le thème n'est pas
   fini (`OnEndPart` de l'original redemande toujours une partie). Sur les 799 programmes de thème relevés alors (803
   recomptés le 2026-12-12, `docs/son_banques.md` §4.3), ce sont les deux seuls à partie aussi courte. `R3_SOUND_STATS=1` signale un thème fini sans successeur.
@@ -1012,7 +1012,7 @@ Retours de l'utilisateur sur la version jouable (Vulkan, son SDL3), et correctio
   scriptée jusqu'à Intro_15 sans plantage (écran de score de fin d'Intro_10 affiché). La cadence ne change pas : elle
   est fixée par les limiteurs du jeu (`FrameRateLimit` de la boucle principale, et surtout la synchronisation
   adaptative `GLI_DRV_vFlipDeviceWithSyncro`, qui attend en tournant à vide et se cale sur la moitié de la fréquence
-  d'affichage + 20 % (36 i/s à 60 Hz) dès qu'une des 60 dernières images a été lente ; la fausse Direct3D annonce
+  d'affichage + 20 % (36 i/s à 60 Hz) dès qu'une des 59 dernières images a été lente ; la fausse Direct3D annonce
   toujours 60 Hz). Le rendu Vulkan prend 0,4 à 0,7 ms par image (≈ 400 dessins).
 - **Limite d'images par seconde** : réglage `MaxFPS` de `\Preferences\Rayman3Port.ini` (section `Rayman3`),
   remplacé par la variable d'environnement `R3_MAX_FPS` ; 60 par défaut, 0 : pas de limite. Appliquée à la fin de
@@ -1589,7 +1589,7 @@ zonic.mov ; en fin de niveau, le film retenu par `VID_fn_vNextVideoToPlay`.
 |---|---|---|---|
 | Mac `.mov`/`.mp4` | intro, trailer, ubi, petits films (balloon, bulb…) | MPEG-4 part 2 320×240 (zonic : Sorenson 1), feral.mov 1024×576 | AAC ou PCM dans le fichier |
 | Mac `.smil` | menu10/20/30, fact22, kna60, outro, swamp51 | `data/<nom>.mov` sans son | `data/<nom>_<langue + 1>.mp3` |
-| PC `.bik` | les 20 films sauf feral et zonic (propres au Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio, **une piste par langue** |
+| PC `.bik` | les 20 films (feral et zonic n'existent que sur Mac) | Bink 320×400 : image 4:3 de 320×300 au centre, meilleure que le Mac | Bink audio, **une piste par langue** |
 
 Piste k d'un .bik = langue k + 1 des .smil Mac (vérifié par corrélation des enveloppes sur kna60 : 0,997 sur la
 diagonale, ≤ 0,86 ailleurs). Dans la copie Mac de r3env, les mp3 de menu10, menu20 et menu30 (toutes langues) ont

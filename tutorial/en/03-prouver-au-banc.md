@@ -125,7 +125,7 @@ durée : 2 s (1 testée(s), 0 du cache)
 
 How to read the line: 49 cases out of 3,000 differ; the first is case 55; its two arguments are pointers (`'p'`) into the
 test zone; the register that differs is **f1**, the floating-point result; the original returns `-19025.38671875`, the C
-`-19025.390625`. A single mantissa bit of difference.
+`-19025.390625`. The difference is two units in the last place of the mantissa (2 ulp).
 
 Two lessons, which hold for the whole project:
 

@@ -26,7 +26,7 @@ from Ubisoft in the repository.
 |---|---|---|
 | Executable | `EBOOT.BIN` (encrypted) | `Default.xex` 9.1 MB, plus `ArcadeInfo.xml` (achievements, leaderboard) |
 | Levels `GAMEDATAbin` | `.lvl` `.ptr` `.dbg`, 797 MB | the same, **plus** `.btf`/`.bhf` (textures), 1.4 GB |
-| Textures | `Gamedata/World/Graphics/TexturesDDS/`, 2,542 DDS, 584 MB | in `GAMEDATAbin`: 115 pairs `.btf`/`.bhf` |
+| Textures | `Gamedata/World/Graphics/TexturesDDS/`, 2,528 DDS, 584 MB | in `GAMEDATAbin`: 115 pairs `.btf`/`.bhf` |
 | Videos | 12 Bink 1280×720 | the same 12 |
 | Shaders `psm` | 130 files | 128 (without `blendTexs.psh` or `copy_quarter_depth.psh`) |
 | Sound `WORLD/SOUND` | `.HX3`, `STATIC.HSX`, `STREAM.H00/H01` (ATRAC3) | `.hxx`, `Static.hsx`, `Stream.h00/H01` (XMA2) |

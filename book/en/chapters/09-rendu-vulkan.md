@@ -57,7 +57,7 @@ possible to compare a frame of the port with a capture of the original automatic
 menu, gave a mean difference of 2.6 out of 255 from the original's picture in rppc; 4.8 on the title screen, whose 3D
 background then came out a little darker than the reference.
 
-## Three fidelity gaps, and their lesson
+## The fidelity gaps, and their lesson
 
 ### Normals
 

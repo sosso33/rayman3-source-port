@@ -109,8 +109,8 @@ cat src/*/*.c | grep -cw "sic"
 ```
 
 * « **supposé** » marque un nom ou un rôle deviné. Le code est exact ; le nom peut être faux. Exemple vécu à
-  la leçon 4 : le mode moteur 9 s'appelle `MAIN_C_ucEngineModeChangeLevel` dans `src/main/main.c` et
-  `R3GLUE_C_ucEngineModePlaying` dans `port/glue/r3_glue.c`.
+  la leçon 4 : le mode moteur 9 a longtemps porté le nom de « changement de niveau » dans
+  `src/main/main.c`, alors qu'il veut dire « en jeu » (`MAIN_C_ucEngineModePlaying` aujourd'hui).
 * « **sic** » marque un comportement fautif de l'original reproduit exprès. Le code de référence reproduit les
   bugs ; ils sont recensés dans `docs/bugs_originaux.md`. Ne les « corrige » pas dans `src/` : ce serait une
   divergence que le banc signalerait, et le comportement du jeu changerait.

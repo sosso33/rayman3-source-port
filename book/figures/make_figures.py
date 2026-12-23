@@ -94,7 +94,7 @@ ANGLAIS = {
     "tout le reste utilisé en place": "everything else used in place",
     "Portage natif (64 bits, ordre des octets de l'hôte)": "Native port (64-bit, host byte order)",
     "Schéma de types": "Type schema",
-    "175 zones décrites,": "175 zones described,",
+    "123 zones décrites,": "123 zones described,",
     "chaque mot du .ptr": "each word of the .ptr",
     "réclamé par un": "claimed by a",
     "champ pointeur": "pointer field",
@@ -274,7 +274,7 @@ def fig03_chargement():
     s.fleche(220, 165, 290, 140)
     s.fleche(530, 115, 570, 115)
     s.cadre(260, 240, 580, 215, "Portage natif (64 bits, ordre des octets de l'hôte)")
-    s.boite(290, 280, 160, 150, ["Schéma de types", "175 zones décrites,", "chaque mot du .ptr", "réclamé par un",
+    s.boite(290, 280, 160, 150, ["Schéma de types", "123 zones décrites,", "chaque mot du .ptr", "réclamé par un",
                                   "champ pointeur"], TEINTE["recomp"])
     s.boite(480, 275, 160, 70, ["Tampon (vrac)", "sommets, index, clés :", "en place, retournés"], TEINTE["gris"])
     s.boite(480, 365, 160, 70, ["Arène", "structures à pointeurs", "recopiées champ par champ"], TEINTE["recomp"])

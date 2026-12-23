@@ -26,7 +26,7 @@ d'Ubisoft dans le dépôt.
 |---|---|---|
 | Exécutable | `EBOOT.BIN` (chiffré) | `Default.xex` 9,1 Mo, plus `ArcadeInfo.xml` (succès, classement) |
 | Niveaux `GAMEDATAbin` | `.lvl` `.ptr` `.dbg`, 797 Mo | les mêmes, **plus** `.btf`/`.bhf` (textures), 1,4 Go |
-| Textures | `Gamedata/World/Graphics/TexturesDDS/`, 2 542 DDS, 584 Mo | dans `GAMEDATAbin` : 115 paires `.btf`/`.bhf` |
+| Textures | `Gamedata/World/Graphics/TexturesDDS/`, 2 528 DDS, 584 Mo | dans `GAMEDATAbin` : 115 paires `.btf`/`.bhf` |
 | Vidéos | 12 Bink 1280×720 | les mêmes 12 |
 | Nuanceurs `psm` | 130 fichiers | 128 (sans `blendTexs.psh` ni `copy_quarter_depth.psh`) |
 | Son `WORLD/SOUND` | `.HX3`, `STATIC.HSX`, `STREAM.H00/H01` (ATRAC3) | `.hxx`, `Static.hsx`, `Stream.h00/H01` (XMA2) |

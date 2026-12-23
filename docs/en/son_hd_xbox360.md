@@ -281,7 +281,7 @@ hxxread.py mesure [--paquets] [--mac] [--ps3]
     this is the whole sound, loopable as is;
   - play at the **sample rate of the header**, which is not standard: the mixer already resamples (`son_banques.md`
     §6.1), otherwise convert to 48 kHz at import. Never force 11,025 or 22,050 Hz: the pitch would be
-    off by 0.6% at most;
+    off, by up to 1.8% for ordinary sounds and far more for the very short ones (§3);
   - **do not invert the polarity** (unlike the PS3);
   - per-sound **gain**, computed at import against the Mac: in general −2 dB on mono, 0 on 22 kHz stereo;
   - **markers**: keep the Mac ones and convert them by position × `LoopLength` / `PlayLength`; those of the Xbox

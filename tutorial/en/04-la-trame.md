@@ -94,12 +94,13 @@ the game, `Intro_15`:
 tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 60 $T/l04.log \
     R3_NO_VIDEO=1 R3_TUTO_TRAME=1 R3_LEVEL=Intro_15 R3_DEBUG_WHERE=Rayman
-head -16 $T/l04.log
+head -17 $T/l04.log
 ```
 
 ## Verify
 
 ```
+stopped after 60 s
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [tuto] trame 0 niveau  mode 1
 [loader] big-endian (Mac) data (byte order detected on fix)
@@ -129,9 +130,9 @@ Read it line by line, it is the whole lesson:
 * `[hud] t100` **again**: the engine frame counter restarted from 0 at load time;
 * `[tuto] trame 300 … mode 9`, then every 300 engine frames: in game, the mode is 9.
 
-This 9 is a good occasion to be wary of names. `src/main/main.c` calls it `MAIN_C_ucEngineModeChangeLevel`;
-`port/glue/r3_glue.c` calls it `R3GLUE_C_ucEngineModePlaying`, and `src/gam/gam_engine_struct.h` says "9 : changement de
-niveau, supposé" (9: level change, assumed). Your trace settles it: it is the value throughout the game. The code is
+This 9 is a good occasion to be wary of names. `src/main/main.c` long called it "level change", an assumed role; it is
+now named `MAIN_C_ucEngineModePlaying` there. Your trace confirms the correction: it is the value throughout the game
+(level change is 5). The code is
 verified; the names, however, are sometimes hypotheses (lesson 2).
 
 Further on in the log, without any input, Rayman moves once (`t1700 where Rayman (-95.90 56.43 -9.09)`): the start of

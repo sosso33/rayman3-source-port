@@ -17,13 +17,13 @@ Point de départ : **728 fonctions écrites jamais capturées** après la v9. Po
 
 ## Arrêt des captures (2026-12-09)
 
-Les captures en jeu s'arrêtent après v12 (wood_19 et son boss). v12 a donné 84 instantanés et 51 fonctions nouvelles, toutes identiques. Sur les 531 fonctions visées par les étapes ci-dessous, 85 sont capturées.
+Les captures en jeu s'arrêtent après v12 (wood_19 et son boss). v12 a donné 84 instantanés et 51 fonctions nouvelles, toutes identiques. Sur les 531 fonctions nommées dans les étapes ci-dessous (les 493 visées et d'autres citées comme point de passage, dont certaines déjà capturées avant ce plan), 85 sont capturées.
 
 Les étapes déjà jouées ont peu rapporté, parce que l'action ne prend pas la branche qui appelle la fonction :
 
 | Étape | Capturées / visées |
 |---|---|
-| Changer de niveau (M02) | 2 / 36 |
+| Changer de niveau (M02 ; 37 entrées, dont une en double) | 2 / 36 |
 | Focus (M04) | 4 / 16 |
 | Menu Options (M06) | 1 / 7 |
 | Mort par les coups (M03) | 0 / 10 |

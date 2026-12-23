@@ -979,7 +979,7 @@ Cette silhouette va décider de la stratégie du portage.
 ### Détecter
 
 Les données Mac sont gros-boutistes, les données PC petit-boutistes. La détection est triviale et vérifiée sur
-les 460 fichiers `.lvl` et `.ptr` des deux versions : on prend le premier mot non nul parmi les deux premiers du
+les 476 fichiers `.lvl` et `.ptr` des deux versions : on prend le premier mot non nul parmi les deux premiers du
 fichier ; il est petit dans un seul des deux ordres, et c'est celui du fichier. Une signature fixe dans l'en-tête
 des niveaux sert de contrôle supplémentaire.
 
@@ -1088,7 +1088,7 @@ Le schéma de types vit dans `tools/loader/schema/`, en Python. Chaque annotatio
 le champ. `tools/loader/walk.py` l'applique à une zone et mesure ce qu'il atteint.
 
 - **Vague 17** : le fixe passe à 100 % de ses 18 563 pointeurs ; les niveaux à 99,9 %.
-- **Vague 18** : 175 zones (fixe, 61 niveaux, leurs transitions), 99,996 % des 1,8 million de pointeurs relogés,
+- **Vague 18** : 123 zones (fixe, 61 niveaux, leurs transitions), 99,996 % des 1,8 million de pointeurs relogés,
   aucune instance rejetée. Un **traducteur de référence**, `tools/loader/translate.py`, produit l'image native et se
   vérifie lui-même : retraduite vers 32 bits gros-boutiste, elle redonne la zone d'origine.
 - **Vague 19** : les données PC sont lues par le même schéma (une seule différence, le chemin de 1 024 ou
@@ -1754,7 +1754,7 @@ comparer automatiquement une image du portage à une capture de l'original. Le p
 donnait un écart moyen de 2,6 sur 255 par rapport à l'image de l'original dans rppc ; 4,8 sur l'écran titre, dont le
 fond 3D sortait alors un peu plus sombre que la référence.
 
-## Trois écarts de fidélité, et leur leçon
+## Les écarts de fidélité, et leur leçon
 
 ### Les normales
 
@@ -2017,7 +2017,7 @@ Trois épisodes montrent pourquoi il faut aller jusque-là :
 - sur l'écran titre, sans machine virtuelle, la musique **bouclait sur son introduction d'une seconde** ;
 - au début d'un niveau, le thème est demandé **deux fois dans la même trame** : sans gestionnaire, deux musiques se
   superposaient ;
-- dans Intro_20, un thème contient une partie de **dix images** ; le mixeur finissait le thème quand une partie se
+- dans Intro_20, un thème, présent sous la forme de deux programmes, contient une partie de **dix échantillons** ; le mixeur finissait le thème quand une partie se
   terminait avant que le jeu ait fourni la suivante. Il rend maintenant une image de silence. Sur près de huit cents
   programmes, ce sont les deux seuls à partie aussi courte.
 

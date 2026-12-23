@@ -73,7 +73,7 @@ suffit pas forcément.
 | erreurs et débogage | 10 | chemins d'erreur (fichier absent, CD absent) : rarement atteints |
 | multijoueur et écrans | 9 | écran partagé (si le jeu le propose dans un mode bonus) |
 | caméra | 8 | cinématiques de caméra particulières |
-| démo | 5 | laisser tourner la démo automatique |
+| démo | 5 | aucun : code mort (voir « Démos enregistrées », plus bas) |
 | vidéo | 1 | perte du focus pendant une vidéo |
 | autres | 120 | à examiner au cas par cas |
 
@@ -81,7 +81,6 @@ suffit pas forcément.
 
 1. Viser seulement les 846 fonctions capturables (moteur, IA commune, IA de niveau), pas les 402 mortes.
 2. Dans le jeu :
-   - laisser tourner la **démo automatique** sur l'écran titre ;
    - parcourir **toutes les pages du menu** : options, volumes, redéfinition des touches, sauvegarde, chargement,
      effacement, photo, bonus ;
    - utiliser la **souris** et une **manette avec retour de force** si possible ;

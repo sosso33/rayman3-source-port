@@ -80,12 +80,12 @@ To read, in order:
 * `done` and not "stopped after 55 s": the `quit` closed the game cleanly, before the time limit. It is the only way to
   get the reports written at closing time (`R3_RENDER_STATS`, `R3_SOUND_STATS`…), since `run.sh` kills the process
   otherwise;
-* `7 événements` (7 events): a `press` makes two of them (press, release), plus the `quit`;
+* `7 events`: a `press` makes two of them (press, release), plus the `quit`;
 * `down 0x01`: `Escape` is the DIK key `0x01`; `Down` is `0xD0`, `Up` `0xC8`, `Return` `0x1C`;
 * frame 2400 was not captured: the game closed before.
 
-**Two frame counters, again.** The `image 655` of the `[script]` lines counts the event **pumps** of the SDL3 backend;
-the `image 1200` of the `[d3d]` lines counts the `Present` calls of the game, the counter of `R3_RENDER_CAPTURE`. They do
+**Two frame counters, again.** The `frame 655` of the `[script]` lines counts the event **pumps** of the SDL3 backend;
+the `frame 1200` of the `[d3d]` lines counts the `Present` calls of the game, the counter of `R3_RENDER_CAPTURE`. They do
 not coincide; that is why the script is written in seconds here. The `[script]` lines go through `SDL_Log`, hence the
 timestamp.
 

@@ -987,7 +987,7 @@ This silhouette will decide the strategy of the port.
 ### Detecting
 
 The Mac data are big-endian, the PC data little-endian. Detection is trivial and verified on
-the 460 `.lvl` and `.ptr` files of the two versions: take the first non-zero word among the first two of the
+the 476 `.lvl` and `.ptr` files of the two versions: take the first non-zero word among the first two of the
 file; it is small in only one of the two orders, and that is the file's order. A fixed signature in the header
 of the levels serves as an additional check.
 
@@ -1096,7 +1096,7 @@ The type schema lives in `tools/loader/schema/`, in Python. Each annotation in i
 the field. `tools/loader/walk.py` applies it to a zone and measures what it reaches.
 
 - **Wave 17**: the fix goes to 100% of its 18,563 pointers; the levels to 99.9%.
-- **Wave 18**: 175 zones (fix, 61 levels, their transitions), 99.996% of the 1.8 million relocated pointers,
+- **Wave 18**: 123 zones (fix, 61 levels, their transitions), 99.996% of the 1.8 million relocated pointers,
   no instance rejected. A **reference translator**, `tools/loader/translate.py`, produces the native image and
   verifies itself: translated back to 32-bit big-endian, it gives the original zone again.
 - **Wave 19**: the PC data are read by the same schema (a single difference, the path of 1,024 or
@@ -1764,7 +1764,7 @@ possible to compare a frame of the port with a capture of the original automatic
 menu, gave a mean difference of 2.6 out of 255 from the original's picture in rppc; 4.8 on the title screen, whose 3D
 background then came out a little darker than the reference.
 
-## Three fidelity gaps, and their lesson
+## The fidelity gaps, and their lesson
 
 ### Normals
 
@@ -2018,7 +2018,7 @@ Three episodes show why it is necessary to go that far:
 - on the title screen, without a virtual machine, the music **looped on its one-second introduction**;
 - at the start of a level, the theme is requested **twice in the same tick**: without a manager, two pieces of music
   overlapped;
-- in Intro_20, a theme contains a part of **ten frames**; the mixer ended the theme when a part finished before the
+- in Intro_20, a theme, present as two programs, contains a part of **ten samples**; the mixer ended the theme when a part finished before the
   game had supplied the next one. It now returns one frame of silence. Out of nearly eight hundred programs, these are
   the only two with so short a part.
 

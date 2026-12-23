@@ -17,13 +17,13 @@ Starting point: **728 written functions never captured** after v9. For each one,
 
 ## End of the captures (2026-12-09)
 
-The in-game captures stop after v12 (wood_19 and its boss). v12 gave 84 snapshots and 51 new functions, all identical. Of the 531 functions targeted by the steps below, 85 are captured.
+The in-game captures stop after v12 (wood_19 and its boss). v12 gave 84 snapshots and 51 new functions, all identical. Of the 531 functions named in the steps below (the 493 targeted and others cited as a way in, some of them captured before this plan), 85 are captured.
 
 The steps already played yielded little, because the action does not take the branch that calls the function:
 
 | Step | Captured / targeted |
 |---|---|
-| Change level (M02) | 2 / 36 |
+| Change level (M02; 37 entries, one of them twice) | 2 / 36 |
 | Focus (M04) | 4 / 16 |
 | Options menu (M06) | 1 / 7 |
 | Death by hits (M03) | 0 / 10 |

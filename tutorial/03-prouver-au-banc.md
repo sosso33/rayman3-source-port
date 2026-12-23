@@ -126,7 +126,7 @@ durée : 2 s (1 testée(s), 0 du cache)
 
 Comment lire la ligne : 49 cas sur 3 000 diffèrent ; le premier est le cas 55 ; ses deux arguments sont des
 pointeurs (`'p'`) dans la zone de test ; le registre qui diffère est **f1**, le résultat flottant ; l'original
-rend `-19025.38671875`, le C `-19025.390625`. Un seul bit de mantisse d'écart.
+rend `-19025.38671875`, le C `-19025.390625`. L'écart est de deux unités du dernier rang de la mantisse (2 ulp).
 
 Deux enseignements, qui valent pour tout le projet :
 

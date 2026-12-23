@@ -150,7 +150,8 @@ The flags, by bit:
   (`CWavResObj::f_vSet2DParams`, 0x26cd30, same test on PC; established on 2026-12-11, `docs/en/portage_natif.md`,
   "Cinematic voice silent at a distance": the `VD_` lines in 0x16 or 0x6 are not attenuated).
 - **0x10**: the panning applies to the sound (same function); set to 1 by default for old versions.
-- **0x20**: `f_vSet2DParams` associates it with the game's pitch (`C2DParams[1]`); the detail has not been read.
+- **0x20**: the 3D pitch (Doppler, `C2DParams[1]`) applies to the sound (same function); the PC applies it
+  unconditionally (read on 2026-12-11, §9).
 
 Frequent values: 0x1c (11,464), 0x1e (2,698), 0x14, 0x16, 0x1d…
 
@@ -347,7 +348,7 @@ the same resource as the corresponding "play". **`mfn_bPlay` (0x1e4aa0):**
 - `lType`: the type field.
 - `xSemaphore`: the field +0x1c.
 - `ulResId`: the low word of the resource, which is unique within kind 3.
-- `bLoop`: bit 1 of the flags for a sound. For a random or a switch, it depends on the element drawn.
+- `bLoop`: flag 1 (bit 0) for a sound. For a random or a switch, it depends on the element drawn.
 - `bIsTheme`: the resource is a program that contains the `OnIsTheme` handler. This is the case of the 803
   level programs (804 programs in all: these 803 and the manager of `themeprog.hxc`).
 
@@ -399,8 +400,8 @@ no part data in the body), and 42 are written by hand, from 3 to 18 KB (Intro_10
 Sk8_20, Menu_00, Staff, Tower_40; for example `Play_MIt_Mur_01Flight`, below). The template:
 - same strings: `OnIsTheme`, `GetThemeVolume`, `GetFadeLength`, `GetNextPart`, `GetOutroPart`, `OnStop`,
   `oThemeManager`, `SetNewTheme`;
-- the size depends only on the number of parts: 809 bytes for 1 part, then 148 more bytes per part,
-  up to 17 parts (3,029 bytes);
+- the size depends only on the number of parts: 809 bytes for 1 or 2 parts, then 148 more bytes per
+  part (3,029 bytes for 17 parts);
 - from one program to another of the same size, only the uuids of the parts change (at most 7 variable bytes for
   1 part), and one parameter byte (on the one-part themes: 1 in 387 cases, 0 in 27). It is no
   doubt the transition type.
@@ -552,7 +553,7 @@ To be carried over to `docs/en/bugs_originaux.md` if desired.
 ## 8. Uncertainties
 
 - Exact role of several fields:
-  - flags 4 and 0x20 of the sounds (8 and 0x10 are established, §2);
+  - flag 4 of the sounds (8, 0x10 and 0x20 are established, §2);
   - f38 = 0.5 and f1c = 1.0 of the sounds;
   - f20 and f24 of the events;
   - first float of the randoms.
@@ -572,5 +573,5 @@ for an "HD sounds" mode: `docs/en/son_hd.md`, reader `tools/sound/hx3read.py`.
 **3D flags of `CPCWavResData`** (`f_vSet2DParams`, 0x26cd30; PC around 0x41C02x): 8 = 3D volume applied (without it,
 the sound keeps its volume at any distance: `VD_` lines in 0x6 or 0x16, `RSb_Helico01` in 0x15); 0x10 =
 3D panning; 0x20 = 3D pitch (Doppler) on Mac, applied unconditionally on PC. A theme part can last
-less than one game frame (`005b0131`, 10 sample frames, Intro_20): the backend returns silence while waiting for the next part
+less than one game frame (`005b0131`, 10 samples, Intro_20): the backend returns silence while waiting for the next part
 instead of ending the theme.

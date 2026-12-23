@@ -5,7 +5,7 @@
 ## Objectif
 
 Vérifier que l'environnement est complet, compiler le jeu natif dans ton propre dossier, et le lancer 40
-secondes sans fenêtre ni son, en sachant lire les trois lignes qu'il écrit.
+secondes sans fenêtre ni son, en sachant lire les quelques lignes qu'il écrit.
 
 ## Lire
 
@@ -117,16 +117,16 @@ level checksum doesn't match with fix checksum !!!
 `run.sh` règle tout ce qu'un lancement sans surveillance demande :
 
 * `SDL_VIDEO_DRIVER=dummy` : pas de fenêtre. Vulkan rend alors **hors écran** (« offscreen » dans la
-  première ligne) : les images existent, on peut les capturer (leçon 8), personne ne les voit ;
+  ligne `[vulkan]`) : les images existent, on peut les capturer (leçon 8), personne ne les voit ;
 * `SDL_AUDIO_DRIVER=dummy` : aucun son sur les haut-parleurs, même avec le dorsal SDL3 ;
 * `R3_DATA_DIR` : les données Mac de `$R3ENV` ;
 * `R3_USER_DIR` : où le jeu range sauvegardes et options. Donne toujours le tien : par défaut ce serait
   `$R3_NATIVE_OUT/user`, que la prochaine compilation effacerait ;
-* le journal est coupé à 20 Mo, et le processus est **toujours tué** à la fin du délai (`kill -9`) : « arrêté
-  après 40 s ». Si le jeu s'arrête de lui-même, la ligne devient « terminé ».
+* le journal est coupé à 20 Mo, et le processus est **toujours tué** à la fin du délai (`kill -9`) : « stopped
+  after 40 s ». Si le jeu s'arrête de lui-même, la ligne devient « done ».
 
 `[settings]` : au premier lancement, le portage crée son fichier de réglages dans `$T/user`. `[pack]` : aucun pack de
-textures dans les données. Les trois autres lignes du jeu :
+textures dans les données. Les trois autres lignes :
 
 * `[vulkan] … offscreen` : le dorsal de rendu a trouvé un périphérique Vulkan (ici par MoltenVK) ;
 * `[loader] big-endian (Mac) data` : le **chargeur natif** (`port/loader/`) a reconnu l'ordre des

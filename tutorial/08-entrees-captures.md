@@ -81,12 +81,12 @@ level checksum doesn't match with fix checksum !!!
 * `done` et non « stopped after 55 s » : le `quit` a fermé le jeu proprement, avant le délai. C'est la seule
   façon d'obtenir les bilans écrits à la fermeture (`R3_RENDER_STATS`, `R3_SOUND_STATS`…), puisque `run.sh`
   tue le processus sinon ;
-* `7 événements` : un `press` en fait deux (appui, relâche), plus le `quit` ;
+* `7 events` : un `press` en fait deux (appui, relâche), plus le `quit` ;
 * `down 0x01` : `Escape` est la touche DIK `0x01` ; `Down` est `0xD0`, `Up` `0xC8`, `Return` `0x1C` ;
 * l'image 2400 n'a pas été capturée : le jeu a fermé avant.
 
-**Deux compteurs d'images, encore.** Le `image 655` des lignes `[script]` compte les **pompages** d'événements
-du dorsal SDL3 ; le `image 1200` des lignes `[d3d]` compte les `Present` du jeu, celui de `R3_RENDER_CAPTURE`.
+**Deux compteurs d'images, encore.** Le `frame 655` des lignes `[script]` compte les **pompages** d'événements
+du dorsal SDL3 ; le `frame 1200` des lignes `[d3d]` compte les `Present` du jeu, celui de `R3_RENDER_CAPTURE`.
 Ils ne coïncident pas ; c'est pourquoi le script est écrit en secondes ici. Les lignes `[script]` passent par
 `SDL_Log`, d'où l'horodatage.
 

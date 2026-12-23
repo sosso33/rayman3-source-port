@@ -68,7 +68,7 @@ maillages plus fins ou des objets de collision supplémentaires, sans changement
 
 Le jeu de niveaux HD apporte peu au joueur du portage :
 - la plupart des retouches d'IA servent les succès et la manette de console, qui demanderaient du code à nous ;
-- collision et géométrie ne changent que dans 5 niveaux, sans différence visible nette aux endroits essayés ;
+- collision et géométrie ne changent nettement que dans 5 niveaux (petites retouches ailleurs, §2), sans différence visible nette aux endroits essayés ;
 - textes illisibles, ombres absentes et tests de non-régression perdus restent à payer.
 
 Recommandation : garder `--jeu=hd` comme option expérimentale, sans y investir pour l'instant. Les succès HD peuvent

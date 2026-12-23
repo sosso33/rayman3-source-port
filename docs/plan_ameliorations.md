@@ -31,7 +31,7 @@ jeu de niveaux HD converti, expérimental. Le reste est à faire (§6).
 | **PC (GOG)** | vidéos Bink 320×400 meilleures que le Mac | déjà branché (`PCVideosDir`) | `portage_natif.md` « Vidéos » |
 | **Better Rayman 3** (installateur Inno, mod de RibShark) | d'après ses chaînes : correctif écran large (`Rayman3.WidescreenFix`), pilote `dinput8` qui présente une manette XInput comme un périphérique DirectInput (sticks, gâchettes, boutons), `d3d8` → `d3d9` (dxwrapper), outil de réglage : résolution, qualité et compression des textures, trilinéaire, langue, **inversion des axes de caméra**, **zone morte**, qualité vidéo ; avertit que TnL casse des textures | **idées seulement** (correctifs binaires de l'exe PC) ; écran large déjà fait chez nous | ci-dessous |
 | **Better Rayman 3 HD** (pack de MadderX3M, v1.1.0, 2,7 Go décompressé) | 2 044 images `.gf` rangées comme `tex32_1.cnt`/`tex32_2.cnt` (mêmes fichiers dans les deux), plus `vignette.cnt` (33 : écrans de chargement `loadingb_01…08`, titre, logo, `FRANCAIS`) ; « Rayman HD for PC v2.1 » + packs 4K ; tailles surtout 512 à 1 024, 67 en 2 048, 9 en 3 840 ; en-têtes GF 32 bits (1 155) et 24 bits (889) ; contient des `._*` (métadonnées macOS) à ignorer | **oui** : premier pack de textures du remaster | ci-dessous |
-| **Rayman 3 HD PS3** (trial déchiffré) | 2 542 DDS (1 458 utilisés, surtout 512), vidéos Bink 1280×720, sons ATRAC3 48 kHz (bande ≈ 15 kHz), nuanceurs HLSL/Cg, `.dbg` | textures, vidéos, **sons** (seule source HD), algorithmes des effets | `format_dbg_hd.md`, `shaders_hd.md`, `son_hd.md` |
+| **Rayman 3 HD PS3** (trial déchiffré) | 2 528 DDS (1 458 utilisés, surtout 512), vidéos Bink 1280×720, sons ATRAC3 48 kHz (bande ≈ 15 kHz), nuanceurs HLSL/Cg, `.dbg` | textures, vidéos, **sons** (seule source HD), algorithmes des effets | `format_dbg_hd.md`, `shaders_hd.md`, `son_hd.md` |
 | **Rayman 3 HD Xbox 360** | mêmes textures/vidéos que la PS3, mais fichiers **intacts** (les copies de la démo PS3, nuanceurs compris, ont la fin de chaque fichier abîmée) ; `Default.xex` déchiffré (PowerPC, hors dépôt : `xbox360/Default.exe`), référence du moteur HD ; ombre à 4 cascades ; liste exacte des textures utilisées par niveau ; 12 succès (`ACH_*.png`, `ArcadeInfo.xml`) ; sons XMA2 sans gain | vidéos et textures (copie propre), conception des ombres | `hd_xbox360.md`, `son_hd_xbox360.md` |
 | **Contenu propre à la HD** | `artbook/` (34 images), `keygendoors/`, invites de manette `controller_x360_*`, `controller_ps3`, menus `mnu_gen_*`/`mnu_xb512_*` par langue, écran de chargement à barre | images seulement ; la logique (galerie, succès) n'est pas dans notre code | à inventorier |
 | **Effets de la Xbox 2003**, décrits dans les commentaires des nuanceurs HD | Glow/AutoGlow, Mirrors (reflet flou), relief d'eau (`texbem`), contours, flou, noir et blanc | réécriture de notre côté, comme « restauré » | `shaders_hd.md` §3.5 |
@@ -209,7 +209,7 @@ les nombres d'instances par zone, puis vérification à la main des principaux t
   Une même taille ne prouve pas une même disposition : à contrôler au chargement (comme pour les données PC).
 - **Le contenu diffère aussi** : les tailles des niveaux ne s'expliquent pas par ces types. Exemples : mount_4x a
   la même géométrie (index, couleurs, UV, clés d'animation identiques à quelques octets près) mais un octree de
-  collision recalculé (la géométrie de collision, elle, ne change que dans quelques niveaux : mesure 2 ci-dessous) ;
+  collision recalculé (la géométrie de collision, elle, ne change que dans quelques niveaux : mesures 3 et suivantes, ci-dessous) ;
   snipe_00 +54 %, fact_22 +26 %, menumap +20 %, intro_10 +11 % ;
   la plupart des niveaux −5 à −8 %. Un jeu de niveaux HD est donc un autre contenu : pas de comparaison possible
   avec les captures Mac, vérification en jouant.
@@ -244,7 +244,7 @@ sans plantage ; intégré aux packs (`r3pack.py --jeu=hd`, `packs.md`). Restent 
 les succès.
 
 **Mesures 3 et suivantes (14 décembre 2026)** : `hd_niveaux.md`. IA : 92 % des comportements identiques, l'essentiel
-des retouches sert les succès et la manette ; collision et géométrie ne changent que dans 5 niveaux (fact_22,
+des retouches sert les succès et la manette ; collision et géométrie ne changent nettement que dans 5 niveaux (fact_22,
 snipe_00, intro_10, intro_15, menumap), sans différence visible nette aux endroits essayés. Gain faible : option
 expérimentale, pas d'investissement pour l'instant ; les succès HD peuvent inspirer des succès du portage.
 

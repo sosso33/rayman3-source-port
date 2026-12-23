@@ -11,7 +11,7 @@ Les données Mac sont en **gros-boutiste**, les données PC en **petit-boutiste*
 - les données Mac servent aux tests, car le code de référence vient de la version Mac ;
 - les données PC sont plus faciles à trouver, et la plupart des plateformes visées sont petit-boutistes.
 
-**Détection par l'en-tête**, vérifiée sur les 460 `.lvl` et `.ptr` des deux versions, sans exception : on prend le
+**Détection par l'en-tête**, vérifiée sur les 476 `.lvl` et `.ptr` des deux versions, sans exception : on prend le
 premier mot non nul parmi les deux premiers mots du fichier. Il est petit (< 0x10000) dans un seul des deux ordres, et
 c'est celui du fichier.
 

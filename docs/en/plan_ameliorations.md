@@ -31,7 +31,7 @@ HD level set converted, experimental. The rest is to do (§6).
 | **PC (GOG)** | Bink videos 320×400, better than the Mac | already connected (`PCVideosDir`) | `portage_natif.md` "Videos" |
 | **Better Rayman 3** (Inno installer, mod by RibShark) | according to its strings: widescreen fix (`Rayman3.WidescreenFix`), `dinput8` driver that presents an XInput controller as a DirectInput device (sticks, triggers, buttons), `d3d8` → `d3d9` (dxwrapper), settings tool: resolution, texture quality and compression, trilinear, language, **camera axis inversion**, **dead zone**, video quality; warns that TnL breaks textures | **ideas only** (binary patches of the PC exe); widescreen already done on our side | below |
 | **Better Rayman 3 HD** (pack by MadderX3M, v1.1.0, 2.7 GB uncompressed) | 2,044 `.gf` images arranged like `tex32_1.cnt`/`tex32_2.cnt` (same files in both), plus `vignette.cnt` (33: loading screens `loadingb_01…08`, title, logo, `FRANCAIS`); "Rayman HD for PC v2.1" + 4K packs; sizes mostly 512 to 1,024, 67 at 2,048, 9 at 3,840; GF headers 32-bit (1,155) and 24-bit (889); contains `._*` files (macOS metadata) to be ignored | **yes**: first texture pack of the remaster | below |
-| **Rayman 3 HD PS3** (decrypted trial) | 2,542 DDS (1,458 used, mostly 512), Bink videos 1280×720, ATRAC3 48 kHz sounds (bandwidth ≈ 15 kHz), HLSL/Cg shaders, `.dbg` | textures, videos, **sounds** (only HD source), algorithms of the effects | `format_dbg_hd.md`, `shaders_hd.md`, `son_hd.md` |
+| **Rayman 3 HD PS3** (decrypted trial) | 2,528 DDS (1,458 used, mostly 512), Bink videos 1280×720, ATRAC3 48 kHz sounds (bandwidth ≈ 15 kHz), HLSL/Cg shaders, `.dbg` | textures, videos, **sounds** (only HD source), algorithms of the effects | `format_dbg_hd.md`, `shaders_hd.md`, `son_hd.md` |
 | **Rayman 3 HD Xbox 360** | same textures/videos as the PS3, but **intact** files (the copies of the PS3 demo, shaders included, have the end of each file damaged); `Default.xex` decrypted (PowerPC, outside the repository: `xbox360/Default.exe`), reference for the HD engine; 4-cascade shadow; exact list of the textures used per level; 12 achievements (`ACH_*.png`, `ArcadeInfo.xml`); XMA2 sounds, no gain | videos and textures (clean copy), design of the shadows | `hd_xbox360.md`, `son_hd_xbox360.md` |
 | **Content specific to the HD version** | `artbook/` (34 images), `keygendoors/`, controller prompts `controller_x360_*`, `controller_ps3`, menus `mnu_gen_*`/`mnu_xb512_*` per language, loading screen with a bar | images only; the logic (gallery, achievements) is not in our code | to be inventoried |
 | **Xbox 2003 effects**, described in the comments of the HD shaders | Glow/AutoGlow, Mirrors (blurred reflection), water relief (`texbem`), outlines, blur, black and white | rewrite on our side, as "restored" | `shaders_hd.md` §3.5 |
@@ -209,7 +209,7 @@ the instance counts per zone, then manual verification of the main remaining typ
   The same size does not prove the same layout: to be checked at loading (as for the PC data).
 - **The content differs too**: the sizes of the levels are not explained by these types. Examples: mount_4x has
   the same geometry (indices, colors, UV, animation keys identical to within a few bytes) but a recomputed collision
-  octree (the collision geometry itself changes only in a few levels: measurement 2 below);
+  octree (the collision geometry itself changes only in a few levels: measurements 3 and following, below);
   snipe_00 +54 %, fact_22 +26 %, menumap +20 %, intro_10 +11 %;
   most of the levels −5 to −8 %. An HD level set is therefore different content: no possible comparison
   with the Mac captures, verification by playing.
@@ -244,7 +244,7 @@ without a crash; integrated into the packs (`r3pack.py --jeu=hd`, `packs.md`). W
 the achievements.
 
 **Measurements 3 and following (14 December 2026)**: `hd_niveaux.md`. AI: 92 % of the behaviors identical, most
-of the alterations serve the achievements and the controller; collision and geometry change only in 5 levels (fact_22,
+of the alterations serve the achievements and the controller; collision and geometry change clearly only in 5 levels (fact_22,
 snipe_00, intro_10, intro_15, menumap), with no clear visible difference at the places tried. Small gain: experimental
 option, no investment for now; the HD achievements may inspire achievements for the port.
 

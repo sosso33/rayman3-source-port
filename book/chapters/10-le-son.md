@@ -140,7 +140,7 @@ Trois épisodes montrent pourquoi il faut aller jusque-là :
 - sur l'écran titre, sans machine virtuelle, la musique **bouclait sur son introduction d'une seconde** ;
 - au début d'un niveau, le thème est demandé **deux fois dans la même trame** : sans gestionnaire, deux musiques se
   superposaient ;
-- dans Intro_20, un thème contient une partie de **dix images** ; le mixeur finissait le thème quand une partie se
+- dans Intro_20, un thème, présent sous la forme de deux programmes, contient une partie de **dix échantillons** ; le mixeur finissait le thème quand une partie se
   terminait avant que le jeu ait fourni la suivante. Il rend maintenant une image de silence. Sur près de huit cents
   programmes, ce sont les deux seuls à partie aussi courte.
 

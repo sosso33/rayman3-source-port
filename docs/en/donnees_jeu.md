@@ -11,7 +11,7 @@ The Mac data is **big-endian**, the PC data **little-endian**. The port must loa
 - the Mac data is used for tests, because the reference code comes from the Mac version;
 - the PC data is easier to find, and most of the target platforms are little-endian.
 
-**Detection by the header**, verified on the 460 `.lvl` and `.ptr` of both versions, without exception: take the
+**Detection by the header**, verified on the 476 `.lvl` and `.ptr` of both versions, without exception: take the
 first non-zero word among the first two words of the file. It is small (< 0x10000) in only one of the two orders, and
 that one is the file's.
 

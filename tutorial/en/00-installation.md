@@ -5,7 +5,7 @@
 ## Goal
 
 Check that the environment is complete, compile the native game into your own folder, and run it for 40 seconds
-without a window or sound, knowing how to read the three lines it writes.
+without a window or sound, knowing how to read the few lines it writes.
 
 ## Read
 
@@ -116,7 +116,7 @@ level checksum doesn't match with fix checksum !!!
 
 `run.sh` sets everything an unattended launch requires:
 
-* `SDL_VIDEO_DRIVER=dummy`: no window. Vulkan then renders **offscreen** ("offscreen" in the first line): the frames
+* `SDL_VIDEO_DRIVER=dummy`: no window. Vulkan then renders **offscreen** ("offscreen" in the `[vulkan]` line): the frames
   exist, they can be captured (lesson 8), nobody sees them;
 * `SDL_AUDIO_DRIVER=dummy`: no sound on the speakers, even with the SDL3 backend;
 * `R3_DATA_DIR`: the Mac data of `$R3ENV`;

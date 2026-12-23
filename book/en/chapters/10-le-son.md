@@ -136,7 +136,7 @@ Three episodes show why it is necessary to go that far:
 - on the title screen, without a virtual machine, the music **looped on its one-second introduction**;
 - at the start of a level, the theme is requested **twice in the same tick**: without a manager, two pieces of music
   overlapped;
-- in Intro_20, a theme contains a part of **ten frames**; the mixer ended the theme when a part finished before the
+- in Intro_20, a theme, present as two programs, contains a part of **ten samples**; the mixer ended the theme when a part finished before the
   game had supplied the next one. It now returns one frame of silence. Out of nearly eight hundred programs, these are
   the only two with so short a part.
 

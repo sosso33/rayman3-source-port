@@ -74,8 +74,8 @@ typedef struct GAM_tdstLanguage {
 } GAM_tdstLanguage;
 
 typedef struct tdstEngineStructure {
-    ubiU8 eEngineMode;                        /* +0x000 (9 : changement de niveau, supposé)
-                                               * EN: +0x000 (9: level change, assumed) */
+    ubiU8 eEngineMode;                        /* +0x000 (9 : en jeu, 5 : changement de niveau)
+                                               * EN: +0x000 (9: in game, 5: level change) */
     char szLevelName[C_lLevelNameLength];     /* +0x001 */
     char szNextLevelName[C_lLevelNameLength]; /* +0x01f */
     char szFirstLevelName[C_lLevelNameLength]; /* +0x03d */

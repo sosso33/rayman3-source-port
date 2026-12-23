@@ -281,7 +281,7 @@ hxxread.py mesure [--paquets] [--mac] [--ps3]
     c'est le son entier, bouclable tel quel ;
   - jouer à la **fréquence de l'en-tête**, qui n'est pas standard : le mixeur rééchantillonne déjà (`son_banques.md`
     §6.1), sinon on convertit vers 48 kHz à l'import. Ne jamais forcer 11 025 ou 22 050 Hz : la hauteur serait
-    faussée de 0,6 % au plus ;
+    faussée, jusqu'à 1,8 % pour les sons ordinaires et bien plus pour les très courts (§3) ;
   - **ne pas inverser la polarité** (contrairement à la PS3) ;
   - **gain** par son, calculé à l'import contre le Mac : en général −2 dB sur le mono, 0 sur la stéréo 22 kHz ;
   - **repères** : garder ceux du Mac et les convertir par position × `LoopLength` / `PlayLength` ; ceux de la Xbox

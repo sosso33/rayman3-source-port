@@ -95,12 +95,13 @@ deuxième niveau du jeu, `Intro_15` :
 tools/native/build.sh $T/build
 R3_NATIVE_OUT=$T/build R3_USER_DIR=$T/user tools/native/run.sh 60 $T/l04.log \
     R3_NO_VIDEO=1 R3_TUTO_TRAME=1 R3_LEVEL=Intro_15 R3_DEBUG_WHERE=Rayman
-head -16 $T/l04.log
+head -17 $T/l04.log
 ```
 
 ## Vérifier
 
 ```
+stopped after 60 s
 [vulkan] Apple M3 (API 1.1.357), offscreen
 [tuto] trame 0 niveau  mode 1
 [loader] big-endian (Mac) data (byte order detected on fix)
@@ -130,10 +131,9 @@ Lis-le ligne par ligne, c'est toute la leçon :
 * `[hud] t100` **de nouveau** : le compteur de trames est reparti de 0 au chargement ;
 * `[tuto] trame 300 … mode 9`, puis toutes les 300 trames : en jeu, le mode vaut 9.
 
-Ce 9 est une bonne occasion de te méfier des noms. `src/main/main.c` l'appelle
-`MAIN_C_ucEngineModeChangeLevel` ; `port/glue/r3_glue.c` l'appelle `R3GLUE_C_ucEngineModePlaying`, et
-`src/gam/gam_engine_struct.h` dit « 9 : changement de niveau, supposé ». Ta trace tranche : c'est la valeur
-pendant tout le jeu. Le code est vérifié ; les noms, eux, sont parfois des hypothèses (leçon 2).
+Ce 9 est une bonne occasion de te méfier des noms. `src/main/main.c` l'a longtemps appelé « changement de
+niveau », un rôle supposé ; il s'y appelle aujourd'hui `MAIN_C_ucEngineModePlaying`. Ta trace confirme la
+correction : c'est la valeur pendant tout le jeu (le changement de niveau, c'est 5). Le code est vérifié ; les noms, eux, sont parfois des hypothèses (leçon 2).
 
 Plus loin dans le journal, sans aucune entrée, Rayman bouge une fois (`t1700 where Rayman (-95.90 56.43 -9.09)`) :
 le début d'`Intro_15` est une cinématique qui le déplace. Pour le piloter, il faut des entrées (leçon 8).

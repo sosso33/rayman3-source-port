@@ -68,7 +68,7 @@ finer meshes or extra collision objects, without a clear visible change at the p
 
 The HD level set brings little to the player of the port:
 - most of the AI touch-ups serve the achievements and the console gamepad, which would require code of our own;
-- collision and geometry change in only 5 levels, without a clear visible difference at the places tried;
+- collision and geometry change clearly in only 5 levels (small touch-ups elsewhere, §2), without a clear visible difference at the places tried;
 - unreadable texts, missing shadows and lost regression tests remain to be paid for.
 
 Recommendation: keep `--jeu=hd` as an experimental option, without investing in it for now. The HD achievements can

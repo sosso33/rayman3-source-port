@@ -30,7 +30,7 @@ basis (reading **and** behavior reference), for four reasons:
   the Windows side, the code would have had to be injected into the game under CrossOver, with no way to compare
   function by function reproducibly.
 - **The code produced is portable**: it is ordinary C, without assembly or dependence on PowerPC; the compilation
-  rules (README, below) make it exact on ARM64 and x86-64 too.
+  rules (below, "Compilation rules") make it exact on ARM64 and x86-64 too.
 
 Known limits:
 - the behavior reference is the pair Mac exe 1.0.2 + Mac data (build of December 2003, engine compiled in
@@ -454,7 +454,7 @@ charged punch), aim Ctrl (59), look X (7), roll W, menu Escape.
 - **Native loader, 2026-12-09 and 10** (`docs/en/portage_natif.md`, `tools/loader/`):
   - study: level data almost all used in place, hybrid strategy (bulk left in the buffer,
     structures with pointers copied into native layout);
-  - waves 17 and 18 (7 agents): type schema of 175 zones, 99.996% of the 1.8 million relocated pointers
+  - waves 17 and 18 (7 agents): type schema of 123 zones, 99.996% of the 1.8 million relocated pointers
     typed, no instance rejected; 64-bit truncations fixed (design variables, sound events);
     reference translator `translate.py` (fix and intro_15 to arm64, self-check without error);
   - port: host libjpeg, real display modes (SDL3), STR# 1004 texts of the application.
@@ -542,7 +542,7 @@ Address mapping: IDA code section = offset in the code section; IDA data = offse
   state**, 3 differences specific to the bench (non-recompiled original code that reads a stack zone never filled:
   `SND_fn_lCreateMicroSound` via `fn_vAddMicro`/`fn_vMicroInit`, and the display rate requested from the driver by a
   native call not executed in `GLI_DRV_vFlipDeviceWithSyncro` via `fn_v_EngMain_GlobalInitAfterCreateFrame`),
-  14 unverified. Capture stopped for lack of space: the Crucial_X8 disk is full (the `r3env` image can no longer
+  14 unverified (that day's record does not detail the other 10). Capture stopped for lack of space: the Crucial_X8 disk is full (the `r3env` image can no longer
   grow). ~890 targets never reached remain (`build/snap_targets_ai2.txt` minus `snap_r5`).
 - 2026-12-07: types defined twice merged (one definition per structure, see "Structures": `gam_object.h`,
   `gam_engine_struct.h`, `ai.h`, `*_types.h` of CS, CAM, DNM, WP; `GLD_tdstViewportAttributes`, `GEO_tdstColor`,

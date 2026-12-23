@@ -194,7 +194,7 @@ and `game.c`. The identifier `lObject` is the superobject stored in a `ubiS32`.
 | 9 | `fn_bObjectTypeAnimationLink(lObject, lMicro)` | Audible from the mic: main perso, same sector, or sector in sound interaction with a non-zero volume |
 | 10 | `fn_bObjectTypeAnimationPosition(lObject, lAutre, *v)` | Position. That of the object of the channel if there is one |
 | 11 | `fn_bObjectTypeAnimationVelocity` | Velocity |
-| 12 | `fn_bObjectTypeAnimationLinkBis` | — |
+| 12 | `fn_bObjectTypeAnimationLinkBis(lObject, lAutre, lMicro)` | Calls callback 9; this is the one usnd uses to test audibility (0x1e5b30) |
 | 13 | `fn_bObjectTypeAnimationRollOff` | Rolloff specific to the object |
 | 14 | `fn_bObjectType…Info(lObject, lParam, sz, taille)` | Debug text |
 

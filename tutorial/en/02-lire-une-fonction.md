@@ -107,8 +107,8 @@ cat src/*/*.c | grep -cw "sic"
 ```
 
 * "**supposé**" (assumed) marks a guessed name or role. The code is exact; the name may be wrong. Real example in
-  lesson 4: engine mode 9 is called `MAIN_C_ucEngineModeChangeLevel` in `src/main/main.c` and
-  `R3GLUE_C_ucEngineModePlaying` in `port/glue/r3_glue.c`.
+  lesson 4: engine mode 9 was long named "level change" in `src/main/main.c`, whereas it means "in game"
+  (`MAIN_C_ucEngineModePlaying` today).
 * "**sic**" marks a faulty behavior of the original reproduced on purpose. The reference code reproduces the bugs; they
   are listed in `docs/en/bugs_originaux.md`. Do not "fix" them in `src/`: it would be a divergence that the bench would
   report, and the behavior of the game would change.

@@ -150,7 +150,8 @@ Les drapeaux, par bit :
   (`CWavResObj::f_vSet2DParams`, 0x26cd30, même test sur PC ; établi le 2026-12-11, `docs/portage_natif.md`,
   « Voix de cinématique muettes au loin » : les répliques `VD_` en 0x16 ou 0x6 ne sont pas atténuées).
 - **0x10** : le panoramique s'applique au son (même fonction) ; mis à 1 par défaut pour les anciennes versions.
-- **0x20** : `f_vSet2DParams` l'associe à la hauteur (`C2DParams[1]`) du jeu ; le détail n'a pas été lu.
+- **0x20** : la hauteur 3D (Doppler, `C2DParams[1]`) s'applique au son (même fonction) ; le PC l'applique sans condition
+  (lu le 2026-12-11, §9).
 
 Valeurs fréquentes : 0x1c (11 464), 0x1e (2 698), 0x14, 0x16, 0x1d…
 
@@ -347,7 +348,7 @@ la même ressource que le « jouer » correspondant. **`mfn_bPlay` (0x1e4aa0) :*
 - `lType` : le champ type.
 - `xSemaphore` : le champ +0x1c.
 - `ulResId` : le mot bas de la ressource, qui est unique parmi le genre 3.
-- `bLoop` : bit 1 des drapeaux pour un son. Pour un aléatoire ou un commutateur, il dépend de l'élément tiré.
+- `bLoop` : drapeau 1 (bit 0) pour un son. Pour un aléatoire ou un commutateur, il dépend de l'élément tiré.
 - `bIsTheme` : la ressource est un programme qui contient le gestionnaire `OnIsTheme`. C'est le cas des 803
   programmes de niveau (804 programmes en tout : ces 803 et le gestionnaire de `themeprog.hxc`).
 
@@ -399,8 +400,8 @@ aucune donnée de partie dans le corps), et 42 sont écrits à la main, de 3 à 
 Sk8_20, Menu_00, Staff, Tower_40 ; par exemple `Play_MIt_Mur_01Flight`, ci-dessous). Le modèle :
 - mêmes chaînes : `OnIsTheme`, `GetThemeVolume`, `GetFadeLength`, `GetNextPart`, `GetOutroPart`, `OnStop`,
   `oThemeManager`, `SetNewTheme` ;
-- la taille ne dépend que du nombre de parties : 809 octets pour 1 partie, puis 148 octets de plus par partie,
-  jusqu'à 17 parties (3 029 octets) ;
+- la taille ne dépend que du nombre de parties : 809 octets pour 1 ou 2 parties, puis 148 octets de plus par
+  partie (3 029 octets pour 17 parties) ;
 - d'un programme à l'autre de même taille, seuls changent les uuid des parties (au plus 7 octets variables pour
   1 partie), et un octet de paramètre (sur les thèmes d'une partie : 1 dans 387 cas, 0 dans 27). C'est sans
   doute le type de transition.
@@ -552,7 +553,7 @@ de la casse.
 ## 8. Incertitudes
 
 - Rôle exact de plusieurs champs :
-  - drapeaux 4 et 0x20 des sons (8 et 0x10 sont établis, §2) ;
+  - drapeau 4 des sons (8, 0x10 et 0x20 sont établis, §2) ;
   - f38 = 0,5 et f1c = 1,0 des sons ;
   - f20 et f24 des événements ;
   - premier flottant des aléatoires.
@@ -572,5 +573,5 @@ pour un mode « sons HD » : `docs/son_hd.md`, lecteur `tools/sound/hx3read.py`.
 **Drapeaux 3D de `CPCWavResData`** (`f_vSet2DParams`, 0x26cd30 ; PC vers 0x41C02x) : 8 = volume 3D appliqué (sans lui,
 le son garde son volume à toute distance : répliques `VD_` en 0x6 ou 0x16, `RSb_Helico01` en 0x15) ; 0x10 =
 panoramique 3D ; 0x20 = hauteur 3D (Doppler) sur Mac, appliquée sans condition sur PC. Une partie de thème peut durer
-moins d'une image du jeu (`005b0131`, 10 images, Intro_20) : le dorsal rend du silence en attendant la partie suivante
+moins d'une image du jeu (`005b0131`, 10 échantillons, Intro_20) : le dorsal rend du silence en attendant la partie suivante
 au lieu de finir le thème.
